@@ -706,3 +706,44 @@ class OptiMinimizer (POIMinimizer) :
         self.alt_method = None
         return self.tmu(hypo, data, init_hypo)
     return tmu
+
+class EvalNLL :
+  """Environment to evaluate profiled NLL values
+
+  Attributes:
+     model      (Model)       : the likelihood model
+     data       (Data)        : the dataset
+     pars       (Parameters)  : the current parameter values
+     np_min     (NPMinimizer) : NP minimizer object
+  """
+
+  def __init__(self, model : str, data : str = None, verbosity : int = 0) :
+    """Initialize the environment with a model and dataset
+
+      Args:
+         model : model filename 
+         data  : dataset filename, if different from the above
+         verbosity: the output level
+    """
+    self.verbosity = verbosity
+    self.model = Model.create(model, verbosity)
+    self.data = Data(self.model).load(data if data is not None else model)
+    self.pars = self.model.ref_pars.clone()
+    self.np_min = NPMinimizer(self.data, verbosity=self.verbosity)
+
+  def pois(self) :
+    """Access the model POIs"""
+    return self.model.pois
+  
+  def nll(self, pois : np.ndarray) :
+    """Evaluate the NLL
+      Args:
+         pois : the POI values 
+      Returns:
+         the NLL
+    """
+    if isinstance(pois, (int, float)) : pois = np.array([ pois ])
+    if isinstance(pois, list) : pois = np.array(pois)
+    self.pars.set_pois(pois)
+    return self.np_min.profile_nll(self.pars)
+

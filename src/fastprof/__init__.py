@@ -5,7 +5,7 @@ from .sample          import Sample
 from .channels        import Channel, SingleBinChannel, BinnedRangeChannel, GaussianChannel
 from .core            import Model, Parameters, Data
 from .test_statistics import TMu, DMu, QMu, QMuTilda
-from .minimizers      import NPMinimizer, OptiMinimizer, ScanMinimizer
+from .minimizers      import NPMinimizer, OptiMinimizer, ScanMinimizer, EvalNLL
 from .sampling        import SamplingDistribution, Samples, CLsSamples
 from .samplers        import PValueSampler, ParameterSampler
 from .fit_data        import POIHypo, FitParameter, FitResult, Raster, PLRData
