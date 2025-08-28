@@ -56,19 +56,18 @@ def run(argv = None) :
   results_file = options.output_file + '_results.json'
   raster_file = options.output_file + '_raster.json'
 
-  model = make_model(options)
-  data = make_data(model, options)
+  llh = make_llh(options)
   hypos = make_hypos(model, options)
   
-  raster = try_loading_results(model, raster_file, options, hypos)
-  if options.hypos is None : hypos = [ hypo for hypo in raster.plr_data ]
+  raster = try_loading_results(llh, raster_file, options, hypos)
+  if options.hypos is None : hypos = [ hypo for hypo in raster.lrs ]
   pois = Raster.have_compatible_pois(hypos)
   if pois is None : raise ValueError("Hypotheses '%s' are not compatible (different POIs or different POI ordering)." % ', '.join([str(hypo) for hypo in hypos]))
   if options.verbosity > 1 : 
     print('Will scan the following hypotheses : \n- %s' % '\n- '.join([str(hypo) for hypo in hypos]))
 
   if raster is None :
-    calc = TMuCalculator(OptiMinimizer(niter=options.iterations, verbosity=options.verbosity).set_pois(model), verbosity=options.verbosity)
+    calc = TMuCalculator(OptiMinimizer(niter=options.iterations, verbosity=options.verbosity).set_pois(llh), verbosity=options.verbosity)
     if options.verbosity > 1 : 
       prof_pois = set(calc.minimizer.free_pois()) - set(pois)
       if len(prof_pois) > 0 : print('Will profile over POI(s) %s.' % ','.join(prof_pois)) 

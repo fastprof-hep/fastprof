@@ -1,6 +1,8 @@
-from fastprof import POIHypo, Parameters, Model, Data, OptiMinimizer, NPMinimizer, Raster, ParBound
+from fastprof import POIHypo, Parameters, Model, Data, OptiMinimizer, NPMinimizer, Raster, ParBound, POI
 
 from fastprof_utils import process_setval_list, process_setvals, process_setranges
+
+from importlib import import_module
 
 def make_model(options) :
   model = Model.create(options.model_file, verbosity=options.verbosity)
@@ -31,23 +33,55 @@ def make_data(model, options) :
     print('INFO: Using observed dataset from file %s.' % options.model_file)
   return data
 
-def make_hypos(model, options) :
+
+def read_pois(poi_specs) :
+  if not isinstance(poi_specs, list) :
+    raise ValueError('ERROR: expected a list of POI specifications, got {poi_spec} instead.')
+  pois = {}
+  for poi_spec in poi_specs :
+    try :
+      poi = POI(poi_spec['name'])
+      if 'description' in poi_spec : poi.description = poi_spec['description']
+      if 'min_value' in poi_spec : poi.min_value = poi_spec['min_value']
+      if 'max_value' in poi_spec : poi.max_value = poi_spec['max_value']
+      if 'nominal_value' in poi_spec : poi.nominal_value = poi_spec['nominal_value']
+      if 'initial_value' in poi_spec : poi.initial_value = poi_spec['initial_value']
+      if 'unit' in poi_spec : poi.unit = poi_spec['unit']
+      pois[poi_spec['name']] = poi
+    except :
+      raise KeyError('ERROR: cannot build POI from invalid spec {poi_spec}')
+  return pois
+
+def make_llh(data, options) :
+  model = make_model(options)
+  data = make_data(model, options)
+  llh = ProfileLikelihood(data)
+  if not options.reparam : return llh
+  try :
+    reparam_module = import_module(options.reparam)
+    pois = read_pois(reparam_module.pois)
+    reparam_function = reparam_module.parameterization
+  except :
+    raise ValueError('ERROR: cannot import reparameterization from module {options.reparam}')
+  return ReparamLikelihood(llh.name + "_reparam", llh, pois, reparam, 'Reparameterization of ' + llh.name)
+
+def make_hypos(llh, options) :
   if not hasattr(options, 'hypos') : return None
   try :
-    hypos = [ POIHypo(setval_dict) for setval_dict in process_setval_list(options.hypos, model) ]
+    hypos = [ POIHypo(setval_dict) for setval_dict in process_setval_list(options.hypos, llh) ]
   except Exception as inst :
     print(inst)
     raise ValueError("Could not parse list of hypothesis values '%s' : expected |-separated list of variable assignments" % options.hypos)
   return hypos
 
-def set_pois(model, data, options) :
+def set_pois(llh, data, options) :
   if options.setval is not None :
     try :
-      poi_dict = process_setvals(options.setval, model, match_nps = False)
+      poi_dict = process_setvals(options.setval, llh, match_nps = False)
     except Exception as inst :
       print(inst)
       raise ValueError("ERROR : invalid POI specification string '%s'." % options.setval)
-    pars = model.expected_pars(poi_dict)
+    pars = llh.pars(poi_dict)
     if options.profile :
       mini = OptiMinimizer()
       mini.profile_nps(pars, data)

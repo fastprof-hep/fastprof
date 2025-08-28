@@ -1,0 +1,273 @@
+"""Module containing the algorithms for negative log-likelihood (NLL) minimization of NPs
+
+  The minimization is performed with respect to *nuisance parameters* (NPs).
+  fastprof models are by definition linear in the NPs, and minimization wrt
+  the NPs is therefore a linear problem.
+
+  Minimizing wrt NPs for a given set of POI values is called "profiling",
+  and the :class:`Profiler` class performs the linear minimization.
+
+  Profiling over NPs allows to define the profile likelihood (PL) of a given
+  likelihood model, where all the NPs are profiled over and only the POIs remain
+  as parameters of the PL.
+"""
+
+import numpy as np
+from .core import Model, Parameters, Data
+
+# -------------------------------------------------------------------------
+class Profiler :
+  """Minimizer algorithm for NPs
+
+  The class implements NLL minimization for linear parameters, following
+  the algorithm described in the package documentation.
+
+  The main inputs to the computation are stored in the likelihood model
+  (class :class:`.core.Model`). The algorithm performs the minimally
+  required computations of the quantities that depend on the provided dataset
+  and POI values.
+
+  Attributes:
+     data (Data)           : the dataset used to compute the NLL
+     min_pars (Parameters) : best-fit parameter values (stored by the
+                             minimization routine)
+     min_deltas (np.ndarray) : difference between the best-fit NP values
+        and the hypothesis NP values used as reference point (stored by the
+        minimization routine).
+  """
+  optimize_einsum = True
+
+  def __init__(self, data : Data, verbosity : int = 0) :
+    """Initialize the Profiler object
+
+      Args:
+         data     : the dataset used for the NLL computation
+    """
+    self.data = data
+    self.verbosity = verbosity
+    self.min_pars = None
+    self.min_deltas = None
+
+  def pq_einsum(self, hypo : Parameters) -> (np.ndarray, np.ndarray) :
+    """Non-public helper function to compute minimization inputs
+
+      Computes the matrix P and the vector Q that enter into the
+      lienar equation providing the best-fit NP balues
+
+      Args:
+         hypo : the POI hypothesis at which to perform the minimization
+      Returns:
+         the pair (P, Q)
+    """
+    model = self.data.model
+    n_nom = model.n_exp(hypo)
+    # i : bin index
+    # k,l : sample indices
+    # a,b,c : NP indices
+    impacts = model.impacts
+    # print('njpb', model.nbins_poisson, model.nbins_gaussian, model.nbins)
+    if model.nbins_poisson > 0 :
+      (p_pois, q_pois) = self.pq_einsum_poisson (n_nom[:,:model.nbins_poisson], self.data.counts[:model.nbins_poisson], impacts[:,:model.nbins_poisson,:])
+    else :
+      (p_pois, q_pois) = (np.zeros((model.nnps, model.nnps)), np.zeros(model.nnps))
+    if model.nbins_gaussian > 0 :
+      (p_gaus, q_gaus) = self.pq_einsum_gaussian(n_nom[:,model.nbins_poisson:], self.data.counts[model.nbins_poisson:], impacts[:,model.nbins_poisson:,:])
+    else :
+      (p_gaus, q_gaus) = (np.zeros((model.nnps, model.nnps)), np.zeros(model.nnps))
+    # print('njpb', p_pois, q_pois, p_gaus, q_gaus, model.constraint_hessian, model.constraint_hessian.dot(hypo.nps - self.data.aux_obs))
+    p = p_pois + p_gaus + model.constraint_hessian
+    q = q_pois + q_gaus + model.constraint_hessian.dot(hypo.nps - self.data.aux_obs)
+    if self.verbosity > 4 :
+      print('== Profiler: using profile matrices')
+      print('P_pois = \n', p_pois)
+      print('P_gaus = \n', p_gaus)
+      print('C      = \n', model.constraint_hessian)
+      print('Q_pois = \n', q_pois)
+      print('Q_gaus = \n', q_gaus)
+      print('C.daux = \n', model.constraint_hessian.dot(hypo.nps - self.data.aux_obs))
+    return (p,q)
+
+  def pq_einsum_poisson(self, n_nom : np.ndarray, obs : np.ndarray,impacts : np.ndarray) -> (np.ndarray, np.ndarray) :
+    """Non-public helper function to compute minimization inputs for Poisson channels
+
+      The P and Q matrices (see previous method) take separate contributions from
+      channels with Poisson and Gaussian distributions. This function
+      computes the Poisson contributions.
+
+      The `obs` and `impacts` arguments are passed so that they can be computed
+      only once and then used twice for the Poisson and Gaussian contributions
+
+      Args:
+         hypo : the POI hypothesis at which to perform the minimization
+         obs : the observed event yields
+         impacts : the NP impact values
+      Returns:
+         the pair (P, Q) for Poisson channels
+    """
+    # i : bin index
+    # k,l : sample indices
+    # a,b,c : NP indices
+    t_nom = n_nom.sum(axis=0)
+    delta_obs = t_nom - obs
+    ratio_nom = n_nom / t_nom
+    ratio_impacts = np.einsum('ki,kia->ia', ratio_nom, impacts, optimize=self.optimize_einsum)
+    if self.verbosity > 5 :
+      print('== Profiler: using Poisson profile matrices')
+      print('t_nom = \n', t_nom)
+      print('delta_obs = \n', delta_obs)
+      print('ratio_nom = \n', ratio_nom)
+      print('ratio_impacts = \n', ratio_impacts)
+    q = np.einsum('i,ia->a', delta_obs, ratio_impacts, optimize=self.optimize_einsum)
+    p = np.einsum('i,ia,ib->ab', obs, ratio_impacts, ratio_impacts, optimize=self.optimize_einsum)
+    return (p,q)
+
+  def pq_einsum_gaussian(self, n_nom : np.ndarray, obs : np.ndarray, impacts : np.ndarray) -> (np.ndarray, np.ndarray) :
+    """Non-public helper function to compute minimization inputs for Gaussian channels
+
+      The P and Q matrices (see previous method) take separate contributions from
+      channels with Poisson and Gaussian distributions. This function
+      computes the Gaussian contributions.
+
+      The `obs` and `impacts` arguments are passed so that they can be computed
+      only once and then used twice for the Poisson and Gaussian contributions
+
+      Args:
+         hypo : the POI hypothesis at which to perform the minimization
+         obs : the observed event yields
+         impacts : the NP impact values
+      Returns:
+         the pair (P, Q) for Gaussian channels
+    """
+    # i,j : bin indices
+    # k,l : sample indices
+    # a,b,c : NP indices
+    t_nom = n_nom.sum(axis=0)
+    delta_obs = t_nom - obs
+    hessian = self.data.model.poi_hessian
+    #print('njpb', n_nom.shape, impacts.shape)
+    n_nom_impacts = np.einsum('ki,kia->ia', n_nom, impacts, optimize=self.optimize_einsum)
+    #print('njpb', n_nom_impacts.shape, hessian.shape, delta_obs.shape)
+    q = np.einsum('ia,ij,j->a', n_nom_impacts, hessian, delta_obs, optimize=self.optimize_einsum)
+    p = np.einsum('ia,ij,jb->ab', n_nom_impacts, hessian, n_nom_impacts, optimize=self.optimize_einsum)
+    return (p,q)
+
+  def profile(self, hypo : Parameters) -> Parameters :
+    """Compute the best-fit NP values for a given POI hypothesis
+
+      The hypothesis provided as input can be a :class:`Parameters`
+      object, or any input that can be used to build one (see
+      :meth:`Parameters.__init__`).
+      If only POIs are provided, the NPs will initially be set
+      to the aux. obs. values in the dataset.
+
+      The return value is a copy of the input object with NP
+      set to their profile values (best-fit values of the NP for
+      the given POI values)
+
+      Args:
+         hypo : the POI hypothesis at which to perform the minimization
+      Returns:
+         the profiled values
+    """
+    self.p, self.q = self.pq_einsum(hypo)
+    if self.verbosity > 3 :
+      print('== Profiler: profiling using')
+      print('P = \n', self.p)
+      print('Q = \n', self.q)
+    d = np.linalg.det(self.p)
+    if abs(d) < (1E-3)**self.q.size :
+      print('== Linear system has an ill-conditioned coefficient matrix (det=%g), returning null result' % d)
+      print('Profiling at hypothesis', hypo)
+      print('P = \n', self.p)
+      deltas = np.zeros(self.data.model.nnps)
+    else :
+      # all of the lines below should give the same results
+      deltas = scipy.linalg.solve(self.p, self.q, assume_a='sym')
+      # deltas = scipy.sparse.linalg.cg(self.p, self.q)[0]
+      # deltas = np.linalg.inv(self.p).dot(self.q)
+    nps = hypo.nps - deltas
+    self.min_deltas = Parameters(hypo.pois, deltas, self.data.model)
+    self.min_pars   = Parameters(hypo.pois, nps   , self.data.model)
+    if self.verbosity > 2 :
+      print('== Profiler:')
+      print('for hypo = ', hypo)
+      print('obtained deltas = ', deltas)
+      print('profiled nps = ', nps)
+    return self.min_pars
+
+  def profile_nll(self, hypo : Parameters, floor : float = None) -> float :
+    """Compute the best-fit NLL for a given POI hypothesis
+
+      Same as :meth:`Profiler.profile` above, but returns the
+      best-fit NLL value instead of the best-fit parameters. The
+      best-fit parameters can still be accessed through the
+      `min_pars` attribute
+      Args:
+         hypo  : the POI hypothesis at which to perform the minimization
+         floor : minimal event yield to use in the NLL computation (see
+         :meth:`.Model.nll` for details).
+      Returns:
+         The best-fit NLL value
+    """
+    self.profile(hypo)
+    return self.data.model.nll(self.min_pars, self.data, floor=floor)
+
+
+class ProfileLikelihood (Likelihood) :
+  """Class representing the profile likelihood of a fastprof model
+
+  Returns the profile likelihood after profiling away the NPs.
+
+  Attributes:
+    data          (Data)  : the dataset of the PL
+    model         (Model) : the statistical model of the PL
+ """
+
+  def __init__(self, data : Data, name : str = None) :
+    """Initialize object attributes
+      Args:
+        data : the data (and model) of the fastprof model
+        name : a name for the likelihood
+    """
+    super().__init__(data.model.name if name is None else name, data.model.description)
+    self.data = data
+    self.model = data.model
+    self.prof = Profiler(self.data, verbosity=self.verbosity)
+    self.pois = { poi.name : poi for poi in model.pois }
+
+  def profile_nps(self, pois : np.ndarray) -> float :
+    """Compute best-fit NP values for given POI values
+
+      This method computes the best-fit NPs for given POI values
+      ("profiling"). The heavy lifting is delegated to :class:`Profiler`.
+
+      Args:
+         pois : array of POI values
+      Returns:
+         the profile NLL value
+    """
+    pars = Parameters(pois=pois, nps=None, self.model)
+    self.nll = self.prof.profile_nll(pars)
+    return self.nll
+
+  def eval_nll(self, pois : np.ndarray) -> float :
+    """Conpute the -2 log L value
+      Args:
+        pois : array of POI values
+    """
+    self.profile_nps(pois)
+    if self.verbosity > 2 : print('== ProfileLikelihood: eval at %s -> %g%s' % (str(pois), self.nll, ' with parameters' if self.verbosity > 3 else ''))
+    if self.verbosity > 4 : print(self.prof.min_pars)
+    return self.nll
+
+  def jacobian(self, pois) :
+    self.profile_nps(pois)
+    if self.verbosity > 2 : print('== ProfileLikelihood: jacobian at:', self.model.gradient(self.prof.min_pars, self.data))
+    return self.model.gradient(self.prof.min_pars, self.data)
+
+  def asimov(self) :
+    asimov_data = self.model.generate_asimov(0, self.prof)
+    return ProfileLikelihood(asimov_data, self.model.name + '_asimov')
+
+  def nps(self) -> dict :
+    return self.prof.min_pars.partial_dict(list(self.model.nps.keys()), unscaled_nps = True)
