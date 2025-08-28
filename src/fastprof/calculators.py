@@ -16,9 +16,9 @@ from abc import abstractmethod
 from timeit import default_timer as timer
 from itertools import chain
 
-from .core import Model, Likelihood, Parameters, ModelPOI
-from .fit_data import POIHypo, FitResult, PLRData, Raster
-from .minimizers import NPMinimizer, POIMinimizer, OptiMinimizer
+from .likelihood import Likelihood, POI
+from .fit_data import POIValues, ParValue, LikelihoodRatio, Raster
+from .minimizers import POIMinimizer, OptiMinimizer
 from .test_statistics import TMu, QMu, QMuTilda
 
 
@@ -105,7 +105,7 @@ class TestStatisticCalculator :
     """
     pass
 
-  def compute_fast_plr(self, hypo : POIHypo, llh : Likelihood, name : str = 'fast') -> LikelihoodRatio :
+  def compute_fast_plr(self, hypo : POIValues, llh : Likelihood, name : str = 'fast') -> LikelihoodRatio :
     """Compute `tmu` from a dataset
 
     The computation is performed in the linear approximation
@@ -131,7 +131,7 @@ class TestStatisticCalculator :
     lr.update() # includes `tmu` computation
     return lr
 
-  def compute_fast_q(self, hypo : POIHypo, llh : Likelihood, name : str = 'fast') -> LikelihoodRatio :
+  def compute_fast_q(self, hypo : POIValues, llh : Likelihood, name : str = 'fast') -> LikelihoodRatio :
     """Compute `tmu` and the associated p-value from a dataset
 
     Computes `tmu` using the :meth:`compute_fast_plr`
@@ -145,7 +145,7 @@ class TestStatisticCalculator :
     Returns:
       an object containing the PLR information
     """
-    poi_hypo = POIHypo(hypo) if isinstance(hypo, dict) else hypo
+    poi_hypo = POIValues(hypo) if isinstance(hypo, dict) else hypo
     if self.verbosity >= 2 : print('Computing data PLR')
     fast_lr = self.compute_fast_plr(poi_hypo, llh, name)
     if self.verbosity >= 2 : print('Generating Asimov')
@@ -178,7 +178,7 @@ class TestStatisticCalculator :
     using a linear model.
 
     Args:
-      hypos  : a list of POIHypo objects (or just POI dicts)
+      hypos  : a list of POIValues objects (or just POI dicts)
       data   : the input dataset
       name   : name of the output :class:`PLRData` objects
       bands : if not None, produce -bands...+bands error bands
@@ -188,7 +188,7 @@ class TestStatisticCalculator :
     fast_lr = {}
     start_time = timer()
     for i, hypo in enumerate(hypos) :
-      if isinstance(hypo, dict) : hypo = POIHypo(hypo)
+      if isinstance(hypo, dict) : hypo = POIValues(hypo)
       if self.verbosity >= 1 :
         print('Processing hypothesis point %d of %d : %s %s' % (i+1, len(hypos), str(hypo), ('[so far %g s/point]' % ((timer() - start_time)/i)) if i > 0 else ''))
       fast_lr[hypo] = self.compute_fast_q(hypo, data, '%s_%g' % (name, i))
@@ -215,11 +215,11 @@ class TestStatisticCalculator :
 
 
 class TMuCalculator(TestStatisticCalculator) :
-  """Calculator class for :math:`t_{\mu}`
+  """Calculator class for :math:`t_{\\mu}`
 
   Implements test statistic and p-value
   computations in :class:`LikelihoodRatio` objects for
-  the :math:`t_{\mu}` test statistic defined in
+  the :math:`t_{\\mu}` test statistic defined in
   the :mod:`test_statistics.py` module.
   """
 
@@ -328,11 +328,11 @@ class TMuCalculator(TestStatisticCalculator) :
 
 
 class QMuCalculator(TestStatisticCalculator) :
-  """Calculator class for :math:`q_{\mu}`
+  """Calculator class for :math:`q_{\\mu}`
 
   Implements test statistic and p-value
   computations in :class:`LikelihoodRatio` objects for
-  the :math:`q_{\mu}` test statistic defined in
+  the :math:`q_{\\mu}` test statistic defined in
   the :mod:`test_statistics.py` module.
   """
 
@@ -388,11 +388,11 @@ class QMuCalculator(TestStatisticCalculator) :
 
 
 class QMuTildaCalculator(TestStatisticCalculator) :
-  """Calculator class for :math:`\tilde{q}_{\mu}`
+  """Calculator class for :math:`\tilde{q}_{\\mu}`
 
   Implements test statistic and p-value
   computations in :class:`PLRData` objects for
-  the :math:`\tilde)q}_{\mu}` test statistic defined
+  the :math:`\tilde)q}_{\\mu}` test statistic defined
   in the :mod:`test_statistics.py` module.
   """
   def __init__(self, minimizer, verbosity : int = 0) :

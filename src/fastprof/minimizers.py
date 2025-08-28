@@ -37,7 +37,9 @@ from scipy.interpolate import InterpolatedUnivariateSpline
 import scipy.optimize
 from abc import abstractmethod
 
-from .core import Model, Parameters, Data
+from .likelihood import POI, Likelihood
+from .params import Parameters
+from .core import Model, Data
 from .model_tools import ParBound
 
 

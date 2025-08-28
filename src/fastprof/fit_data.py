@@ -17,7 +17,9 @@ Classes defining the result of likelihood fits
 import numpy as np
 
 from .base import Serializable
-from .core import Model, Parameters, ModelPOI
+from .likelihood import POI, Likelihood
+from .params import Parameters
+from .core import Model
 from .minimizers import OptiMinimizer
 
 #TODO: remove POIValues, replace with dict. Only issue seems to be in Raster, where
@@ -110,7 +112,7 @@ class POIValues(Serializable) :
 
 # -------------------------------------------------------------------------
 class ParValue(POI) :
-  """Class representing a fit parameter
+  """Class representing a POI value (from a fit result)
 
   Attributes:
      name          (str)   : the name of the parameter

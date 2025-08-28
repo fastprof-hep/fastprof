@@ -9,7 +9,8 @@
 
 """
 
-from .base import Serializable, ModelNP
+from .base import Serializable
+from .params import ModelNP
 import numpy as np
 from abc import abstractmethod
 

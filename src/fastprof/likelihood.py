@@ -11,9 +11,10 @@ import json, yaml
 from abc import abstractmethod
 from inspect import signature
 
+from .base import Serializable
 
 # -------------------------------------------------------------------------
-class POI(Serializable) :
+class POI (Serializable) :
   """Class representing a POI of the model
 
   Stores the information relevant for POIs (see attributes),
@@ -157,7 +158,7 @@ class Likelihood :
     poi_array = check_pois(pois)
     return eval_nll(poi_array)
 
-  def check_pois(self : pois : dict) :
+  def check_pois(self, pois : dict) :
     """Check if the provided POI values correspond to the declared POIs of the likelihood function
       Args:
         pois : np.ndarray or { name : value } dictionary of POI values
@@ -202,15 +203,15 @@ class ReparamLikelihood (Likelihood) :
     other_pars    (dict)  : dict of (name : values) for non-POI numerical values
  """
 
-  def __init__(self, name = '', llh : Likelihood, pois : dict, reparam : function, description : str = None) :
+  def __init__(self, llh : Likelihood, new_pois : dict, reparam, name : str = None, description : str = None) :
     """Initialize object attributes
       Args:
         name          : the name of the function
         pois          : list of POI objects for the function
         description   : a description string for the object
     """
-    super().__init__(name, description)
-    self.pois = dict(pois)
+    super().__init__(name if name is not None else llh.name + '_reparam', description)
+    self.pois = dict(new_pois)
     if list(signature(reparam).parameters.keys()) != list(llh.pois.keys()) :
       raise KeyError("Cannot reparameterize likelihood {llh.name} using function {reparam} since the signature of the function {signature(reparam).parameters.keys()} does not match the expected POIs {llh.pois}.")
     self.llh = llh

@@ -33,8 +33,10 @@ import numpy as np
 import matplotlib.pyplot as plt
 from itertools import chain
 
-from .core import Model, Data, Parameters, ModelPOI
-from .fit_data import PLRData, Raster
+from .likelihood import POI
+from .params import Parameters
+from .core import Model, Data
+from .fit_data import LikelihoodRatio, Raster
 from .calculators import TestStatisticCalculator
 from .plot_tools import PlotBands
 
@@ -70,7 +72,7 @@ class Scan :
       raise KeyError("No p-value information with key '%s' found in raster '%s'." % (key, raster.name)) 
     self.key = key
 
-  def find_poi(self, poi_name : str, index : int = 0) -> ModelPOI :
+  def find_poi(self, poi_name : str, index : int = 0) -> POI :
     """Identify the POIs
 
       Return a POI in the raster, identified either from
@@ -96,7 +98,7 @@ class Scan :
   def value(self, plr_data, variation : int = 0, band : int = 0) :
     """Extract a value from the raster
 
-      Return the target value (specified by self.key) from a PLRData object
+      Return the target value (specified by self.key) from a LikelihoodRatio object
       containing information from one point in the raster
 
       Args:
@@ -130,7 +132,7 @@ class Scan :
     """Return the minimum value in the raster
 
       Returns the mininum value of the target (specified by self.key)
-      among all PLRData objects in the raster.
+      among all LikelihoodRatio objects in the raster.
       
       Returns:
         the minimum value
@@ -141,7 +143,7 @@ class Scan :
     """Return the maximum value in the raster
 
       Returns the maximum value of the target (specified by self.key)
-      among all PLRData objects in the raster.
+      among all LikelihoodRatio objects in the raster.
       
       Returns:
         the maximum value
@@ -188,7 +190,7 @@ class Scan1D (Scan) :
     where the p-value corresponds to the target p-value.
 
     The set of interpolated p-values is made up of elements from the
-    `self.pvs` dict of each :class:`PLRData` object, at the key
+    `self.pvs` dict of each :class:`LikelihoodRatio` object, at the key
     position provided by the argument `self.key`.
 
     The current implementation works in 1D only, with defaults designed

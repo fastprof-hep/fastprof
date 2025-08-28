@@ -13,7 +13,9 @@
 """
 
 import numpy as np
-from .core import Model, Parameters, Data
+from .params import Parameters
+from .likelihood import Likelihood
+from .core import Model, Data
 
 # -------------------------------------------------------------------------
 class Profiler :
@@ -246,7 +248,7 @@ class ProfileLikelihood (Likelihood) :
       Returns:
          the profile NLL value
     """
-    pars = Parameters(pois=pois, nps=None, self.model)
+    pars = Parameters(pois, None, pois=self.model.pois, nps=self.model.nps)
     self.nll = self.prof.profile_nll(pars)
     return self.nll
 

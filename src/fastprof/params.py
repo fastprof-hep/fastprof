@@ -31,14 +31,11 @@ import numpy as np
 import math, sys
 import matplotlib.pyplot as plt
 
-from .base import ModelPOI, ModelNP, ModelAux, Serializable
-from .sample import Sample
-from .channels import Channel, SingleBinChannel, MultiBinChannel, BinnedRangeChannel, GaussianChannel
-from .expressions import Expression, SingleParameter
+from .base import Serializable
 
 
 # -------------------------------------------------------------------------
-class ModelAux(Serializable) :
+class ModelAux (Serializable) :
   """Class representing an auxiliary observable of the model
 
   Stores the information relevant for the auxiliary observables

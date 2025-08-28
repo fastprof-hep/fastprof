@@ -24,7 +24,9 @@ import math
 import numpy as np
 import itertools
 
-from .core  import Model, Data, Parameters, ModelPOI
+from .likelihood import POI
+from .params import Parameters
+from .core  import Model, Data
 from .norms import ExpressionNorm, FixedNorm
 from .sample import Sample
 from .channels  import SingleBinChannel, MultiBinChannel, BinnedRangeChannel

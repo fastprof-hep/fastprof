@@ -7,7 +7,7 @@ The code is organized around the following classes:
 
     * The model two types of parameters:
 
-       * *Parameters of interest* (POIs), implemented as :class:`fastprof.elements.ModelPOI` objects
+       * *Parameters of interest* (POIs), implemented as :class:`fastprof.elements.POI` objects
 
        * *Nuisance parameters* (NPs), implemented as :class:`fastprof.elements.ModelNP` objects.
 
@@ -27,7 +27,8 @@ import numpy as np
 import math, sys
 import matplotlib.pyplot as plt
 
-from .base import ModelPOI, ModelNP, ModelAux, Serializable
+from .likelihood import POI
+from .params import Parameters, ModelNP, ModelAux, Serializable
 from .sample import Sample
 from .channels import Channel, SingleBinChannel, MultiBinChannel, BinnedRangeChannel, GaussianChannel
 from .expressions import Expression, SingleParameter
@@ -42,7 +43,7 @@ class Model (Serializable) :
 
   * Measurement regions, described by :class:`fastprof.channels.Channel` objects
 
-  * Model parameters, split into POIs (:class:`fastprof.base.ModelPOI` objects)
+  * Model parameters, split into POIs (:class:`fastprof.base.POI` objects)
     and NPs (:class:`fastprof.base.ModelNP` objects).
 
   The main purpose of the class is to store the inputs to the fast likelihood
@@ -66,7 +67,7 @@ class Model (Serializable) :
   Attributes:
      name (str) : the name of the model
      description   (str)  : a description string for the model
-     pois (dict): the model POIs (as a dict mapping POI name to :class:`fastprof.base.ModelPOI` object)
+     pois (dict): the model POIs (as a dict mapping POI name to :class:`fastprof.base.POI` object)
      nps  (dict): the model NPs (as a dict mapping NP name to :class:`fastprof.base.ModelNP` object)
      aux_obs (dict): the model auxiliary observables that constrain the NPs
         (as a dict mapping aux. obs. name to :class:`fastprof.base.ModelAux` object)
@@ -112,7 +113,7 @@ class Model (Serializable) :
     """Initialize a Model object
 
       Args:
-        pois     : the model POIs, as a dict mapping POI names to :class:`fastprof.elements.ModelPOI` objects
+        pois     : the model POIs, as a dict mapping POI names to :class:`fastprof.elements.POI` objects
         nps      : the model NPs, as a dict mapping NP names to :class:`fastprof.elements.ModelNP` objects
         aux_obs  : the model aux. obs., as a dict mapping names to :class:`fastprof.elements.ModelAux` objects
         channels : the model channels, as a dict mapping channel names to :class:`fastprof.elements.Channel` objects
@@ -179,7 +180,7 @@ class Model (Serializable) :
     poi_nominal_values = np.array([ poi.nominal_value for poi in self.pois.values() ], dtype=float)
     self.np_nominal_values  = np.array([ par.nominal_value for par in self.nps.values() ], dtype=float)
     self.np_variations      = np.array([ par.variation     for par in self.nps.values() ], dtype=float)
-    self.ref_pars = Parameters(poi_nominal_values, np.zeros(len(self.nps)), self) # for NPs, this is the scaled value, so 0 -> nominal.
+    self.ref_pars = Parameters(poi_nominal_values, np.zeros(len(self.nps)), self.pois, self.nps) # for NPs, this is the scaled value, so 0 -> nominal.
     for p, par in enumerate(self.nps.values()) :
       if par.constraint is not None :
         self.constraint_hessian[p,p] = 1/par.scaled_constraint()**2
@@ -232,7 +233,7 @@ class Model (Serializable) :
     if self.verbosity > 0 : sys.stderr.write('\n')
     self.ref_yields = self.n_exp(self.ref_pars)
 
-  def poi(self, index : int) -> ModelPOI :
+  def poi(self, index : int) -> POI :
     """Return a POI object by index
 
       Args:
@@ -646,7 +647,7 @@ class Model (Serializable) :
     else :
       fig, axs = canvas
     if logy: axs.set_yscale('log')
-    if isinstance(pars, dict) : pars = Parameters(pars, model=self)
+    if isinstance(pars, dict) : pars = Parameters(pars, pois=self.pois, nps=self.nps)
     xvals = [ (grid[i] + grid[i+1])/2 for i in range(0, len(grid) - 1) ]
     nexp = self.channel_n_exp(pars=pars, channel=channel.name)
     tot_exp = nexp.sum(axis=0)
@@ -736,7 +737,7 @@ class Model (Serializable) :
     if isinstance(pois, Parameters) :
       pars = pois
     else :
-      pars = Parameters(pois, model=self)
+      pars = Parameters(pois, pois=self.pois, nps=self.nps)
     if minimizer is not None :
       return minimizer.profile(pars)
     else :
@@ -844,7 +845,7 @@ class Model (Serializable) :
     self.description = self.load_field('description', sdict['model'], None, str)
     self.pois = {}
     for dict_poi in sdict['model']['POIs'] :
-      poi = ModelPOI()
+      poi = POI()
       poi.load_dict(dict_poi)
       if poi.name in self.pois :
         raise ValueError('ERROR: multiple POIs defined with the same name (%s)' % poi.name)
