@@ -29,7 +29,7 @@ class POIValues(Serializable) :
   """Class describing an hypothesis on some or all of the likelihood POIs
 
   Attributes:
-    pars (dict)  : the hypothesis parameter values, in { name: value } format
+    pois (dict)  : the hypothesis parameter values, in { name: value } format
   """
 
   def __init__(self, hypo : dict = {}) :
@@ -39,7 +39,7 @@ class POIValues(Serializable) :
       hypo : the hypothesis parameters, in { name: value } format
     """
     super().__init__()
-    self.pars = { par: val for par, val in hypo.items() }
+    self.pois = { par: val for par, val in hypo.items() }
 
   def __contains__(self, par : str) -> bool :
     """Tests if a parameter is present
@@ -50,7 +50,7 @@ class POIValues(Serializable) :
       Returns:
         True if a parameter of this name is present, False otherwise
     """
-    return par in self.pars
+    return par in self.pois
 
   def __getitem__(self, par : str) -> float :
     """Implement [] lookup of POI and NP names
@@ -61,7 +61,7 @@ class POIValues(Serializable) :
       Returns:
         The value of the parameter
     """
-    return self.pars[par]
+    return self.pois[par]
 
   def __setitem__(self, par : str, value : float) :
     """Implement [] lookup of POI and NP names
@@ -70,17 +70,17 @@ class POIValues(Serializable) :
         par : name of a parameter (either POI or NP)
         value : the value to set
     """
-    self.pars[par] = value
+    self.pois[par] = value
 
   def __eq__(self, other) :
-    return self.pars == other.pars
+    return self.pois == other.pois
 
   def __hash__(self) :
-    return hash(tuple(self.pars))
+    return hash(tuple(self.pois))
 
-  def keys(self)   : return self.pars.keys()
-  def values(self) : return self.pars.values()
-  def items(self)  : return self.pars.items()
+  def keys(self)   : return self.pois.keys()
+  def values(self) : return self.pois.values()
+  def items(self)  : return self.pois.items()
 
   def load_dict(self, sdict : dict) -> 'POIValues' :
     """Loads the object data
@@ -90,7 +90,7 @@ class POIValues(Serializable) :
     Returns:
       self
     """
-    for par_name, par_value in sdict.items() : self.pars[par_name] = float(par_value)
+    for par_name, par_value in sdict.items() : self.pois[par_name] = float(par_value)
     return self
 
   def fill_dict(self, sdict : dict) :
@@ -99,7 +99,7 @@ class POIValues(Serializable) :
     Args:
       sdict : a dictionary of markup data in which to store the object information
     """
-    for par_name, par_value in self.pars.items() : sdict[par_name] = par_value
+    for par_name, par_value in self.pois.items() : sdict[par_name] = par_value
 
   def __str__(self) -> str :
     """A description string
@@ -107,7 +107,7 @@ class POIValues(Serializable) :
     Returns:
       A description string for the object
     """
-    return '\n'.join([ '%s = %g' % (par_name, par_value) for par_name, par_value in self.pars.items() ])
+    return '\n'.join([ '%s = %g' % (par_name, par_value) for par_name, par_value in self.pois.items() ])
 
 
 # -------------------------------------------------------------------------
@@ -216,15 +216,6 @@ class LLHValue(Serializable) :
     self.nll = nll
     self.llh = llh
 
-  def pars(self) -> Parameters :
-    """The best-fit parameters
-
-    Returns:
-      best-fit parameters, as a :class:`Parameters` object
-    """
-    par_dict = { par.name : par.value for par in self.fitpars.values() }
-    return Parameters(par_dict, model=self.model).set_from_dict(par_dict, unscaled_nps=True)
-
   def set_poi_values_and_ranges(self, minimizer : OptiMinimizer) :
     """Set POI initial values and ranges from the fit
 
@@ -328,7 +319,7 @@ class LikelihoodRatio(Serializable) :
     value, which is computed from the fit results and stored in the
     `test_statistics` array under the `tmu` key.
     """
-    if self.hypo is not None and self.model is not None : self.pois = { name : self.model.pois[name] for name in self.hypo.keys() }
+    if self.hypo is not None : self.pois = { name : self.llh.pois[name] for name in self.hypo.keys() }
     if self.free_llh is not None and self.hypo_llh is not None and not 'tmu' in self.test_statistics : self.compute_tmu()
 
   def compute_tmu(self) :

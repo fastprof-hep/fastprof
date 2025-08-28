@@ -17,7 +17,7 @@ from timeit import default_timer as timer
 from itertools import chain
 
 from .likelihood import Likelihood, POI
-from .fit_data import POIValues, ParValue, LikelihoodRatio, Raster
+from .fit_data import POIValues, ParValue, LLHValue, LikelihoodRatio, Raster
 from .minimizers import POIMinimizer, OptiMinimizer
 from .test_statistics import TMu, QMu, QMuTilda
 
@@ -294,8 +294,8 @@ class TMuCalculator(TestStatisticCalculator) :
         print('Processing hypothesis point %d of %d : %s %s' % (i+1, len(hypos), str(hypo), ('[so far %g s/point]' % ((timer() - start_time)/i)) if i > 0 else ''))
       lr = LikelihoodRatio(name, hypo, llh=llh)
       hypo_minimizer = self.minimizer.clone()
-      self.minimizer.set_pois(llh, init_pars=hypo.pars, bounds=self.minimizer.bounds.values(), hypo=hypo.pars, fix_hypo=False)
-      hypo_minimizer.set_pois(llh, init_pars=hypo.pars, bounds=self.minimizer.bounds.values(), hypo=hypo.pars, fix_hypo=True)
+      self.minimizer.set_pois(llh, init_pois=hypo.pois, bounds=self.minimizer.bounds.values(), hypo=hypo.pois, fix_hypo=False)
+      hypo_minimizer.set_pois(llh, init_pois=hypo.pois, bounds=self.minimizer.bounds.values(), hypo=hypo.pois, fix_hypo=True)
       # Hypo fit
       if hypo_minimizer.minimize(llh) is None : return None
       fixed_pars[hypo] = hypo_minimizer.min_pars
@@ -307,6 +307,7 @@ class TMuCalculator(TestStatisticCalculator) :
       fast_lr[hypo] = lr
     stop_time = timer()
     if self.verbosity >= 1 : print('Processed %d hypothesis points in %g s (%g s/point)' % (len(hypos), (stop_time - start_time), (stop_time - start_time)/len(hypos)))
+    for hypo, lr in fast_lr.items() : print(hypo, lr)
     if free_fit == 'single' or free_fit == 'best_fixed_fit' :
       best_fixed = min(fast_lr.items(), key=lambda lr : lr[1].hypo_fit.nll)
       if free_fit == 'best_fixed_fit' :

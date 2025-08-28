@@ -323,14 +323,14 @@ class Model (Serializable) :
     """
     if self.verbosity > 2 :
       print('== k_exp eval:')
-      print('delta = ', self.impacts.dot(pars.nps))
+      print('delta = ', self.impacts.dot(pars.np_values))
       if self.verbosity > 3 :
         print('impacts = ', self.impacts)
-        print('pars.nps = ', pars.nps)
+        print('pars.nps = ', pars.np_values)
     if self.use_linear_nps :
-      return 1 + self.impacts.dot(pars.nps)
+      return 1 + self.impacts.dot(pars.np_values)
     else :
-      return np.exp(np.log(1 + self.impacts).dot(pars.nps))
+      return np.exp(np.log(1 + self.impacts).dot(pars.np_values))
 
   def cut_k_exp(self, pars) :
     k = self.k_exp(pars)
@@ -423,7 +423,7 @@ class Model (Serializable) :
       Returns:
          The negative log-likelihood value
     """
-    delta_nps = data.aux_obs - pars.nps
+    delta_nps = data.aux_obs - pars.np_values
     ntot = self.tot_bin_exp(pars, floor)
     try :
       result = 0
@@ -778,7 +778,7 @@ class Model (Serializable) :
          an Asimov dataset
     """
     if not isinstance(pars, Parameters) : pars = Parameters(pars, model=self)
-    return Data(self).set_data(self.tot_bin_exp(pars), pars.nps)
+    return Data(self).set_data(self.tot_bin_exp(pars), pars.np_values)
 
   def generate_expected(self, pois : dict, minimizer : 'NPMinimizer' = None) :
     """Generate an Asimov dataset for expected parameter values

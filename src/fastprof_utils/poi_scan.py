@@ -13,8 +13,8 @@ import numpy as np
 import json
 import time
 
-from fastprof import Model, Data, Parameters, POIHypo, OptiMinimizer, Raster, TMuCalculator, PLRScan1D, PLRScan2D
-from fastprof_utils import make_model, make_data, make_hypos, init_calc, try_loading_results
+from fastprof import POIValues, OptiMinimizer, Raster, TMuCalculator, PLRScan1D, PLRScan2D
+from fastprof_utils import make_llh, make_hypos, init_calc, try_loading_results
 
 
 ####################################################################################################################################
@@ -25,6 +25,7 @@ def make_parser() :
   parser.description = __doc__
   parser.add_argument("-m", "--model-file"    , type=str  , required=True    , help="Name of markup file defining model")
   parser.add_argument("-d", "--data-file"     , type=str  , default=None     , help="Use the dataset stored in the specified markup file")
+  parser.add_argument("-p", "--reparam"       , type=str  , default=None     , help="Specify a reparameterization applied to the model")
   parser.add_argument("-a", "--asimov"        , type=str  , default=None     , help="Use an Asimov dataset for the specified POI values (format: 'poi1=xx,poi2=yy'")
   parser.add_argument("-y", "--hypos"         , type=str  , default=None     , help="List of POI hypothesis values (poi1=val1,poi2=val2#...)")
   parser.add_argument("-c", "--cl"            , type=str  , default="1"      , help="Confidence levels at which to compute the limit, either integers (nsigmas) or floats (CL)")
@@ -57,7 +58,7 @@ def run(argv = None) :
   raster_file = options.output_file + '_raster.json'
 
   llh = make_llh(options)
-  hypos = make_hypos(model, options)
+  hypos = make_hypos(llh, options)
   
   raster = try_loading_results(llh, raster_file, options, hypos)
   if options.hypos is None : hypos = [ hypo for hypo in raster.lrs ]
@@ -76,7 +77,7 @@ def run(argv = None) :
 
   if options.show_timing : comp_start_time = time.time()
   if raster is None :
-    raster = calc.compute_fast_results(hypos, data, free_fit=options.best_fit_mode)
+    raster = calc.compute_fast_results(hypos, llh, free_fit=options.best_fit_mode)
     raster.save(raster_file)
   if options.show_timing : comp_stop_time = time.time()
 

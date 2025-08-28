@@ -33,7 +33,8 @@ import os, sys
 import datetime
 from timeit import default_timer as timer
 
-from .core import Model, Parameters, Data
+from .params import Parameters
+from .core import Model, Data
 from .test_statistics import QMu, QMuTilda
 from .sampling import SamplingDistribution
 from .minimizers import OptiMinimizer
@@ -379,7 +380,7 @@ class ParameterSampler (Sampler) :
     """
     if self.minimizer.minimize(data, self.gen_hypo) is None : return None
     for bound in self.bounds :
-      if not bound.test(self.minimizer.np_min.min_deltas) :
+      if not bound.test(self.minimizer.prof.min_deltas) :
         print('Warning: fit parameters below fail bound %s' % str(bound))
         print(self.minimizer.np_min.min_deltas)
         return None

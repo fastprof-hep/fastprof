@@ -27,7 +27,7 @@
     to provide best-fit values of the NPs at each point in POI-space.
     The POI minimizers all derive from the :class:`POIMinimizer` base class, which
     provides a common interface. It implements  in particular the computation of
-    :math:`t_{\mu}` in :meth:`POIMinimizer::tmu`.
+    :math:`t_{\\mu}` in :meth:`POIMinimizer::tmu`.
 """
 
 import numpy as np
@@ -56,7 +56,7 @@ class POIMinimizer :
          :meth:`.Model.nll` for details).
      init_pois (Parameters) : initial values of the POI minimization
      bounds    (dict) : Bounds on the POIs, as dict of POI name -> ParBound object
-     np_min (NPMinimizer) : the NP minimization algorithm
+     prof (NPMinimizer) : the NP minimization algorithm
      min_nll (float) : the best-fit NLL stored by :meth:`POIMinimizer.profile_nps`.
      min_pars (Parameters) : the best-fit NPs stored by :meth:`POIMinimizer.profile_nps`.
      hypo_nll (float) : the NLL of the fixed-POI fit stored by :meth:`POIMinimizer.tmu`.
@@ -87,7 +87,7 @@ class POIMinimizer :
     self.floor = floor
     self.init_pois = None
     self.bounds = None
-    self.np_min = None
+    self.prof = None
     self.min_nll = None
     self.min_pars = None
     self.hypo_nll = None
@@ -135,7 +135,7 @@ class POIMinimizer :
         self
     """
     # take the initial values from `init_pars` if not None, and else from the model `ref_pars`
-    self.init_pois = llh.init_vals() if init_pois is None else dict(init_pois)
+    self.init_pois = llh.initial_values() if init_pois is None else dict(init_pois)
     if hypo is not None : # overrride the init_poi values with those in the hypo
       for par, val in hypo.items() : self.init_pois[par] = val
     # take the bounds from the model
@@ -174,14 +174,14 @@ class POIMinimizer :
 
 
   def tmu(self, hypo : dict, llh : Likelihood, init_pois : dict = None) -> float :
-    """Computes the :math:`t_{\mu}` likelihood ratio (LR) test statistic
+    """Computes the :math:`t_{\\mu}` likelihood ratio (LR) test statistic
 
       The computation requires two steps:
       * Evaluating the likelihood for the specified POI hypothesis
       * Evaluating the minimum of the likelihood over the allowed POI range.
 
       The method performs both in turn, and stored the results as class
-      attributes. The :math:`t_{\mu}` value is computed from the difference
+      attributes. The :math:`t_{\\mu}` value is computed from the difference
       in the best-fit NLL values of the two minimizations listed above.
 
       Args:
@@ -228,7 +228,7 @@ class OptiMinimizer (POIMinimizer) :
   routines.
 
   Attributes:
-     np_min     (NPMinimizer) : NP minimizer object
+     prof     (NPMinimizer) : NP minimizer object
      init_pois  (Parameters)  : Initial values for the POI optimization
      bounds     (dict)        : Bounds on the POIs, as a dict mapping the
                                 POI name to a (min, max) pair
@@ -255,7 +255,7 @@ class OptiMinimizer (POIMinimizer) :
     self.method = method
     self.alt_method = alt_method
     self.force_num_jac = force_num_jac
-    self.np_min = None
+    self.prof = None
 
   def clone(self) :
     """Clone the minimizer
@@ -307,7 +307,7 @@ class OptiMinimizer (POIMinimizer) :
       return self.llh.nll(pois)
     def jacobian(pois) :
       return self.llh.jacobian(pois)
-    jac = jacobian if self.llh(self.init_pois) is not None and self.force_num_jac is False else None
+    jac = jacobian if self.llh.nll(self.init_pois) is not None and self.force_num_jac is False else None
     if self.verbosity > 0 :
       if jac is None :
         print("== OptiMinimizer: closed-form jacobian not available, will evaluate it numerically.")
@@ -348,7 +348,7 @@ class OptiMinimizer (POIMinimizer) :
     return self.min_nll
 
   def tmu(self, hypo : dict, llh : Likelihood, init_hypo : Parameters = None) -> float :
-    """Computes the :math:`t_{\mu}` profile-likelihood ratio (PLR) test statistic
+    """Computes the :math:`t_{\\mu}` profile-likelihood ratio (PLR) test statistic
 
       This method overrides the default in :class:`POIMinimizer` by adding support
       for an alternate method, specified in the `alt_method` attribute.

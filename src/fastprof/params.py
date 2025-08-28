@@ -553,15 +553,15 @@ class Parameters :
       Returns:
         Dictionary of parameter name : value pairs
     """
-    if self.pois is None or self.nps is None : raise ValueError('ERROR: cannot perform operation without a model.')
-    if nominal_nps : return Parameters(self.poi_values, pois = self.pois).dict(nominal_nps=False, unscaled_nps=unscaled_nps)
-    dic = { poi : val for poi, val in zip(self.model.pois.keys(), self.poi_values) }
+    if self.pois is None or self.nps is None : raise ValueError('ERROR: cannot perform operation without parameter specifications.')
+    if nominal_nps : return Parameters(self.poi_values, pois = self.pois, nps = self.nps).dict(nominal_nps=False, unscaled_nps=unscaled_nps)
+    dic = { poi : val for poi, val in zip(self.pois.keys(), self.poi_values) }
     if pois_only : return dic
     for par in self.nps : dic[par] = self.unscaled(par) if unscaled_nps else self[par]
     return dic
 
   def partial_dict(self, par_names : list, nominal_nps : bool = False, unscaled_nps : bool = True) :
-    if self.model is None : raise ValueError('ERROR: cannot perform operation without a model.')
+    if self.pois is None or self.nps is None : raise ValueError('ERROR: cannot perform operation without parameter specifications.')
     dic = { par_name : self.get(par_name, unscaled = unscaled_nps) for par_name in par_names}
     return dic
 

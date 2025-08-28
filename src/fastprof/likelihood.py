@@ -137,16 +137,18 @@ class Likelihood :
     description   (str)   : a description string for the object
  """
 
-  def __init__(self, name = '', pois = None, description : str = None) :
+  def __init__(self, name = '', pois = None, description : str = None, verbosity : int = 0) :
     """Initialize object attributes
       Args:
         name          : the name of the function
         pois          : list of POI objects for the function
         description   : a description string for the object
+        verbosity     : the verbosity level of the output
     """
     self.name = name
+    self.pois = { poi.name : poi for poi in pois } if pois is not None else {}
     self.description = description
-    self.pois = { poi.name : poi for poi in pois }
+    self.verbosity = verbosity
 
   def nll(self, pois : dict) -> float :
     """Return the -2 log L value
@@ -155,8 +157,8 @@ class Likelihood :
       Returns:
         the nll value
     """
-    poi_array = check_pois(pois)
-    return eval_nll(poi_array)
+    poi_array = self.check_pois(pois)
+    return self.eval_nll(poi_array)
 
   def check_pois(self, pois : dict) :
     """Check if the provided POI values correspond to the declared POIs of the likelihood function
@@ -167,9 +169,13 @@ class Likelihood :
     """
     if isinstance(pois, np.ndarray) : return pois
     try :
-      return np.ndarray([ pois[poi] for poi in self.pois ])
-    except :
+      return np.array([ pois[poi] for poi in self.pois ])
+    except Exception as inst :
+      print(inst)
       raise KeyError(f"Cannot evaluate likelihood {self.name} from POIs {pois.keys()}, we need a dictionary with keys matching {self.pois.keys()}.")
+
+  def initial_values(self) :
+    return { poi.name : poi.initial_value for poi in self.pois.values() }
 
   @abstractmethod
   def eval_nll(self, pois : np.ndarray) -> float :
@@ -203,14 +209,14 @@ class ReparamLikelihood (Likelihood) :
     other_pars    (dict)  : dict of (name : values) for non-POI numerical values
  """
 
-  def __init__(self, llh : Likelihood, new_pois : dict, reparam, name : str = None, description : str = None) :
+  def __init__(self, llh : Likelihood, new_pois : dict, reparam, name : str = None, description : str = None, verbosity : int = 0) :
     """Initialize object attributes
       Args:
         name          : the name of the function
         pois          : list of POI objects for the function
         description   : a description string for the object
     """
-    super().__init__(name if name is not None else llh.name + '_reparam', description)
+    super().__init__(name if name is not None else llh.name + '_reparam', description, verbosity)
     self.pois = dict(new_pois)
     if list(signature(reparam).parameters.keys()) != list(llh.pois.keys()) :
       raise KeyError("Cannot reparameterize likelihood {llh.name} using function {reparam} since the signature of the function {signature(reparam).parameters.keys()} does not match the expected POIs {llh.pois}.")

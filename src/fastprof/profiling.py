@@ -13,6 +13,7 @@
 """
 
 import numpy as np
+import scipy.linalg
 from .params import Parameters
 from .likelihood import Likelihood
 from .core import Model, Data
@@ -78,7 +79,7 @@ class Profiler :
       (p_gaus, q_gaus) = (np.zeros((model.nnps, model.nnps)), np.zeros(model.nnps))
     # print('njpb', p_pois, q_pois, p_gaus, q_gaus, model.constraint_hessian, model.constraint_hessian.dot(hypo.nps - self.data.aux_obs))
     p = p_pois + p_gaus + model.constraint_hessian
-    q = q_pois + q_gaus + model.constraint_hessian.dot(hypo.nps - self.data.aux_obs)
+    q = q_pois + q_gaus + model.constraint_hessian.dot(hypo.np_values - self.data.aux_obs)
     if self.verbosity > 4 :
       print('== Profiler: using profile matrices')
       print('P_pois = \n', p_pois)
@@ -86,7 +87,7 @@ class Profiler :
       print('C      = \n', model.constraint_hessian)
       print('Q_pois = \n', q_pois)
       print('Q_gaus = \n', q_gaus)
-      print('C.daux = \n', model.constraint_hessian.dot(hypo.nps - self.data.aux_obs))
+      print('C.daux = \n', model.constraint_hessian.dot(hypo.np_values - self.data.aux_obs))
     return (p,q)
 
   def pq_einsum_poisson(self, n_nom : np.ndarray, obs : np.ndarray,impacts : np.ndarray) -> (np.ndarray, np.ndarray) :
@@ -187,9 +188,9 @@ class Profiler :
       deltas = scipy.linalg.solve(self.p, self.q, assume_a='sym')
       # deltas = scipy.sparse.linalg.cg(self.p, self.q)[0]
       # deltas = np.linalg.inv(self.p).dot(self.q)
-    nps = hypo.nps - deltas
-    self.min_deltas = Parameters(hypo.pois, deltas, self.data.model)
-    self.min_pars   = Parameters(hypo.pois, nps   , self.data.model)
+    nps = hypo.np_values - deltas
+    self.min_deltas = Parameters(hypo.poi_values, deltas, self.data.model.pois, self.data.model.nps)
+    self.min_pars   = Parameters(hypo.poi_values, nps   , self.data.model.pois, self.data.model.nps)
     if self.verbosity > 2 :
       print('== Profiler:')
       print('for hypo = ', hypo)
@@ -231,11 +232,11 @@ class ProfileLikelihood (Likelihood) :
         data : the data (and model) of the fastprof model
         name : a name for the likelihood
     """
-    super().__init__(data.model.name if name is None else name, data.model.description)
+    super().__init__(data.model.name if name is None else name, data.model.description, data.model.verbosity)
     self.data = data
     self.model = data.model
     self.prof = Profiler(self.data, verbosity=self.verbosity)
-    self.pois = { poi.name : poi for poi in model.pois }
+    self.pois = { poi.name : poi for poi in data.model.pois.values() }
 
   def profile_nps(self, pois : np.ndarray) -> float :
     """Compute best-fit NP values for given POI values
@@ -249,8 +250,8 @@ class ProfileLikelihood (Likelihood) :
          the profile NLL value
     """
     pars = Parameters(pois, None, pois=self.model.pois, nps=self.model.nps)
-    self.nll = self.prof.profile_nll(pars)
-    return self.nll
+    self.prof_nll = self.prof.profile_nll(pars)
+    return self.prof_nll
 
   def eval_nll(self, pois : np.ndarray) -> float :
     """Conpute the -2 log L value
@@ -258,9 +259,9 @@ class ProfileLikelihood (Likelihood) :
         pois : array of POI values
     """
     self.profile_nps(pois)
-    if self.verbosity > 2 : print('== ProfileLikelihood: eval at %s -> %g%s' % (str(pois), self.nll, ' with parameters' if self.verbosity > 3 else ''))
+    if self.verbosity > 2 : print('== ProfileLikelihood: eval at %s -> %g%s' % (str(pois), self.prof_nll, ' with parameters' if self.verbosity > 3 else ''))
     if self.verbosity > 4 : print(self.prof.min_pars)
-    return self.nll
+    return self.prof_nll
 
   def jacobian(self, pois) :
     self.profile_nps(pois)

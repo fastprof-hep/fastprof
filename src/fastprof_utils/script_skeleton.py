@@ -1,4 +1,4 @@
-from fastprof import POIHypo, Parameters, Model, Data, OptiMinimizer, NPMinimizer, Raster, ParBound, POI
+from fastprof import POIValues, Parameters, Model, Data, OptiMinimizer, Profiler, Raster, ParBound, POI, ProfileLikelihood
 
 from fastprof_utils import process_setval_list, process_setvals, process_setranges
 
@@ -52,26 +52,25 @@ def read_pois(poi_specs) :
       raise KeyError('ERROR: cannot build POI from invalid spec {poi_spec}')
   return pois
 
-def make_llh(data, options) :
+def make_llh(options) :
   model = make_model(options)
   data = make_data(model, options)
   llh = ProfileLikelihood(data)
-  if not options.reparam : return llh
+  if options.reparam is None : return llh
   try :
     reparam_module = import_module(options.reparam)
     pois = read_pois(reparam_module.pois)
     reparam_function = reparam_module.parameterization
-  except :
-    raise ValueError('ERROR: cannot import reparameterization from module {options.reparam}')
+  except Exception as inst :
+    raise ValueError(f'ERROR: cannot import reparameterization from module {options.reparam}, failed with exception {inst}')
   return ReparamLikelihood(llh.name + "_reparam", llh, pois, reparam, 'Reparameterization of ' + llh.name)
 
 def make_hypos(llh, options) :
   if not hasattr(options, 'hypos') : return None
   try :
-    hypos = [ POIHypo(setval_dict) for setval_dict in process_setval_list(options.hypos, llh) ]
+    hypos = [ POIValues(setval_dict) for setval_dict in process_setval_list(options.hypos, llh) ]
   except Exception as inst :
-    print(inst)
-    raise ValueError("Could not parse list of hypothesis values '%s' : expected |-separated list of variable assignments" % options.hypos)
+    raise ValueError(f"Could not parse list of hypothesis values '{options.hypos}' : expected |-separated list of variable assignments, failed with exception {inst}.")
   return hypos
 
 def set_pois(llh, data, options) :
