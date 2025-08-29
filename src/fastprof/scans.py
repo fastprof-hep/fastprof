@@ -95,14 +95,14 @@ class Scan :
     else :
       return raster_pois[list(raster_pois.keys())[index]]
 
-  def value(self, plr_data, variation : int = 0, band : int = 0) :
+  def value(self, lr, variation : int = 0, band : int = 0) :
     """Extract a value from the raster
 
       Return the target value (specified by self.key) from a LikelihoodRatio object
       containing information from one point in the raster
 
       Args:
-        plr_data : the object containing the per-point data
+        lr : the object containing the per-point likelihood ratio information
         variation : if non-zero, return the +n sigma variation
             instead of the central value, using the stored error.
         band : if non-zero, return the band information stored
@@ -113,13 +113,13 @@ class Scan :
         the specified value
     """
     key = self.key if band == 0 else '%s_%+d' % (self.key, band)
-    if key in plr_data.pvs :
-      raw_value = plr_data.pvs[key]
-    elif key in plr_data.test_statistics :
-      raw_value = plr_data.test_statistics[key]
+    if key in lr.pvs :
+      raw_value = lr.pvs[key]
+    elif key in lr.test_statistics :
+      raw_value = lr.test_statistics[key]
     else :
-      print(plr_data)
-      raise KeyError("No data for key '%s' in PLR data '%s', available data above." % (key, plr_data.name))
+      print(lr)
+      raise KeyError("No data for key '%s' in PLR data '%s', available data above." % (key, lr.name))
     if not isinstance(raw_value, tuple) or len(raw_value) < 2 :
       if variation == 0 :
         return raw_value
@@ -137,7 +137,7 @@ class Scan :
       Returns:
         the minimum value
     """
-    return min([ (hypo, self.value(plr_data)) for hypo, plr_data in self.raster.plr_data.items() ], key = lambda x : x[1])
+    return min([ (hypo, self.value(lr)) for hypo, lr in self.raster.lrs.items() ], key = lambda x : x[1])
 
   def maximum(self) :
     """Return the maximum value in the raster
@@ -148,7 +148,7 @@ class Scan :
       Returns:
         the maximum value
     """
-    return max([ (hypo, self.value(plr_data)) for hypo, plr_data in self.raster.plr_data.items() ], key = lambda x : x[1])
+    return max([ (hypo, self.value(lr)) for hypo, lr in self.raster.lrs.items() ], key = lambda x : x[1])
 
 
 class Scan1D (Scan) :
@@ -700,10 +700,10 @@ class PLRScan2D (Scan) :
     poi1_values = []
     poi2_values = []
     result_values = []
-    for hypo, plr_data in self.raster.plr_data.items() :
+    for hypo, lr in self.raster.lrs.items() :
       poi1_values.append(hypo[self.poi1.name])
       poi2_values.append(hypo[self.poi2.name])
-      result_values.append(self.value(plr_data))
+      result_values.append(self.value(lr))
     return (poi1_values, poi2_values, result_values)
 
   def spline(self, order : int = 3) :
@@ -774,7 +774,7 @@ class PLRScan2D (Scan) :
     if smoothing is None :
       pts = self.points()
       cs = axs.tricontour(pts[0], pts[1], pts[2], levels=[self.ts_level], colors=[color], linestyles=[linestyle])
-      if label is not None : cs.collections[0].set_label(label)
+      if label is not None : axs.clabel(cs, levels=cs.levels[:1], fmt={ cs.levels[0] : label })
     else :
       pts = self.points()
       min1 = pts[0][0]
@@ -787,7 +787,7 @@ class PLRScan2D (Scan) :
       mesh1, mesh2 = np.meshgrid(x1, x2)
       z = spl(mesh1, mesh2, grid=False)
       cs = axs.contour(mesh1, mesh2, z, levels=[self.ts_level], colors=[color], linestyles=[linestyle], label=label)
-      if label is not None : cs.collections[0].set_label(label)
+      if label is not None : axs.clabel(cs, label)
     if best_fit :
       best1, best2 = self.best_fit()
       axs.scatter(best1, best2, marker=marker, color='k', label='Best fit')

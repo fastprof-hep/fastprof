@@ -259,7 +259,7 @@ class LLHValue(Serializable) :
     Returns:
       A description string for the object
     """
-    return  f"  Fit '{self.name}' : nll = {self.nll}, pars :\n{self.pars}"
+    return  f" LLH Value '{self.name}' : nll = {self.nll}, pars :\n" + '\n'.join(['   ' + str(par) for par in self.pars.values() ])
 
 
 class LikelihoodRatio(Serializable) :
@@ -380,7 +380,7 @@ class LikelihoodRatio(Serializable) :
     Returns:
       A string describing the object contents
     """
-    s = "Likelihood ratio data '%s' for hypothesis : %s" % (self.name, str(self.hypo))
+    s = "Likelihood ratio '%s' for hypothesis : %s" % (self.name, str(self.hypo))
     s += '\n  test statistics : %s' % str(self.test_statistics)
     s += '\n  p-values : %s' % str(self.pvs)
     s += '\n  Unconditional fit:' + str(self.free_llh)
@@ -629,7 +629,20 @@ class Raster(Serializable) :
     Args:
       keys : list of key values for fields to display
       verbosity : verbosity level -- 0,1 or 2 (default: 1)
-      print_limits: if True, diplay interpolated 95% CL limits
+      other : another raster object for which to display the
+              same results (default: None)
+    """
+    print(self.string_repr(keys, verbosity, other))
+
+
+  def string_repr(self, keys : list = None, verbosity : int = 0, other : 'Raster' = None) -> str :
+    """Create a string description of the stored information
+
+    See the print method above for details
+
+    Args:
+      keys : list of key values for fields to display
+      verbosity : verbosity level -- 0,1 or 2 (default: 1)
       other : another raster object for which to display the
               same results (default: None)
     Returns:
@@ -658,7 +671,6 @@ class Raster(Serializable) :
     if verbosity > 2 :
       for hypo, lr in self.lrs.items() :
         s += '\n------------------------------------------------'
-        s += '\nHypo :' + str(hypo)
+        s += '\nHypo : ' + str(hypo)
         s += '\n' + str(lr)
-    print(s)
     return s

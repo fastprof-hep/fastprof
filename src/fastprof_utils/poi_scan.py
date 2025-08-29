@@ -66,7 +66,6 @@ def run(argv = None) :
   if pois is None : raise ValueError("Hypotheses '%s' are not compatible (different POIs or different POI ordering)." % ', '.join([str(hypo) for hypo in hypos]))
   if options.verbosity > 1 : 
     print('Will scan the following hypotheses : \n- %s' % '\n- '.join([str(hypo) for hypo in hypos]))
-
   if raster is None :
     calc = TMuCalculator(OptiMinimizer(llh, niter=options.iterations, verbosity=options.verbosity))
     if options.verbosity > 1 : 
@@ -74,7 +73,6 @@ def run(argv = None) :
       if len(prof_pois) > 0 : print('Will profile over POI(s) %s.' % ','.join(prof_pois))
     if len(pois) > 2 : raise ValueError('Currently not supporting more than 2 POIs for this operation')
     print('Producing PLR scan with POI(s) %s, bounds %s.' % (str(pois), str(calc.minimizer.bounds)))
-
   if options.show_timing : comp_start_time = time.time()
   if raster is None :
     raster = calc.compute_fast_results(hypos, free_fit=options.best_fit_mode)
@@ -90,7 +88,7 @@ def run(argv = None) :
     print(inst)
     print("Could not parse CL/nsigmas specification, expected comma-separated list of float values, got '%s'." % options.cl)
     return
-  
+
   linestyles = options.linestyle.split(',')
   if len(linestyles) == 0 : linestyles = [ 'solid' ]
   if len(linestyles) < len(cl_values) : linestyles.extend([linestyles[-1]]*(len(cl_values) - len(linestyles)))
