@@ -68,10 +68,10 @@ def run(argv = None) :
     print('Will scan the following hypotheses : \n- %s' % '\n- '.join([str(hypo) for hypo in hypos]))
 
   if raster is None :
-    calc = TMuCalculator(OptiMinimizer(llh, niter=options.iterations, verbosity=options.verbosity), verbosity=options.verbosity)
+    calc = TMuCalculator(OptiMinimizer(llh, niter=options.iterations, verbosity=options.verbosity))
     if options.verbosity > 1 : 
       prof_pois = set(calc.minimizer.free_pois()) - set(pois)
-      if len(prof_pois) > 0 : print('Will profile over POI(s) %s.' % ','.join(prof_pois)) 
+      if len(prof_pois) > 0 : print('Will profile over POI(s) %s.' % ','.join(prof_pois))
     if len(pois) > 2 : raise ValueError('Currently not supporting more than 2 POIs for this operation')
     print('Producing PLR scan with POI(s) %s, bounds %s.' % (str(pois), str(calc.minimizer.bounds)))
 
@@ -119,7 +119,7 @@ def run(argv = None) :
       cl_dict = {}
       cl_dict['cl'] = poi_scan.cl()
       cl_dict['poi_name'] = poi_name
-      cl_dict['poi_unit'] = model.pois[poi_name].unit
+      cl_dict['poi_unit'] = llh.pois[poi_name].unit
       cl_dict['central_value']  = interval[0] if interval is not None else None
       cl_dict['uncertainty_up'] = interval[1] if interval is not None else None
       cl_dict['uncertainty_dn'] = interval[2] if interval is not None else None

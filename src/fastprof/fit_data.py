@@ -18,8 +18,6 @@ import numpy as np
 
 from .base import Serializable
 from .likelihood import POI, Likelihood
-from .params import Parameters
-from .core import Model
 from .minimizers import OptiMinimizer
 
 #TODO: remove POIValues, replace with dict. Only issue seems to be in Raster, where
@@ -188,12 +186,12 @@ class LLHValue(Serializable) :
 
   Attributes:
     name    (str)   : a name for the object
-    fitpars (dict)  : the best-fit parameters in { name: FitParameter } format.
+    pars (dict)  : the best-fit parameters in { name: FitParameter } format.
     nll     (float) : the best-fit NLL value
     llh     (Likelihood) : the likelihood function
   """
 
-  def __init__(self, name : str = '', pars : dict = None, nll : float = None, llh : Likelihood = None, hypo : POIValues = None) :
+  def __init__(self, name : str = '', nll : float = None, pars : dict = None, llh : Likelihood = None, hypo : POIValues = None) :
     """Initialize the `LLHValue` object
 
     Args:
@@ -209,10 +207,10 @@ class LLHValue(Serializable) :
     self.name = name
     self.pars = {}
     if pars is not None and llh is not None :
-      for name in llh.pars : self.pars[name] = ParValue(name, value=pars[name])
-      for name in llh.nps  : self.pars[name] = ParValue(name, value=pars[name])
-    if hypo is not None :
-      for name, value in hypo.items() : self.pars[name] = ParValue(name, value=value)
+      for name in llh.pois : self.pars[name] = ParValue(name, value=pars[name])
+      nps = llh.np_values()
+      if nps is not None :
+        for name, value in nps.items() : self.pars[name] = ParValue(name, value)
     self.nll = nll
     self.llh = llh
 
@@ -229,7 +227,7 @@ class LLHValue(Serializable) :
       minimizer.init_pois = self.pars()
     else :
       minimizer.init_pois.set_from_dict(self.pars().dict(pois_only=True))
-    minimizer.bounds = { poi_name : (self.fitpars[poi_name].min_value, self.fitpars[poi_name].max_value) for poi_name in self.model.pois }
+    minimizer.bounds = { poi_name : (self.pars[poi_name].min_value, self.pars[poi_name].max_value) for poi_name in self.pois }
     return self
 
   def load_dict(self, sdict : dict) -> 'LLHValue' :
@@ -240,9 +238,9 @@ class LLHValue(Serializable) :
     Returns:
       self
     """
-    for par_name, par_dict in sdict['fit_pars'].items() :
-      fitpar = FitParameter(par_name).load_dict(par_dict)
-      self.fitpars[fitpar.name] = fitpar
+    for par_name, par_dict in sdict['pars'].items() :
+      par = ParValue(par_name).load_dict(par_dict)
+      self.pars[par.name] = par
     self.nll = sdict['nll']
     return self
 
@@ -252,7 +250,7 @@ class LLHValue(Serializable) :
     Args:
       sdict : a dictionary of markup data in which to store the object information
     """
-    sdict['fit_pars'] = { par.name : par.dump_dict() for par in self.fitpars.values() }
+    sdict['pars'] = { par.name : par.dump_dict() for par in self.pars.values() }
     sdict['nll'] = self.nll
 
   def __str__(self) -> str :
@@ -325,7 +323,7 @@ class LikelihoodRatio(Serializable) :
   def compute_tmu(self) :
     """Computes the basic PLR test statistic `tmu`.
 
-    `tmu` is defined as :math:`-2\log(L(hypo_poi)/L(free_poi))` and
+    `tmu` is defined as :math:`-2\\log(L(hypo_poi)/L(free_poi))` and
     is computed directly from the fit results. The value is stored
     under the `tmu` key in `test_statistics`.
     """
@@ -355,8 +353,8 @@ class LikelihoodRatio(Serializable) :
       self
     """
     self.hypo = POIValues().load_dict(sdict['hypo'])
-    self.free_llh = LLHValue('free_llh', model=self.model).load_dict(sdict['free_llh'])
-    self.hypo_llh = LLHValue('hypo_llh', model=self.model, hypo=self.hypo).load_dict(sdict['hypo_llh'])
+    self.free_llh = LLHValue('free', llh=self.llh).load_dict(sdict['free_llh'])
+    self.hypo_llh = LLHValue('hypo', llh=self.llh, hypo=self.hypo).load_dict(sdict['hypo_llh'])
     self.test_statistics = sdict['test_statistics'] if 'test_statistics' in sdict else {}
     self.pvs = sdict['pvs'] if 'pvs' in sdict else {}
     self.update()
@@ -395,7 +393,7 @@ class Raster(Serializable) :
 
   Attributes:
     name     (str)   : a name for the object
-    model    (Model) : the statistical model
+    llh      (Likelihood) : the likelihood function
     lrs (dict)  : the LR information for each hypothesis
         in the form { hypo : LikelihoodRatio }, mapping
         :class:`POIValues` objects to :class:`LikelihoodRatio`.
@@ -407,7 +405,7 @@ class Raster(Serializable) :
   """
 
   def __init__(self, name : str = '', lrs : dict = None, use_global_best_fit : bool = True, fill_missing : bool = True, filename : str = None,
-              load_asimov : str = 'asimov', model : Model = None) :
+              load_asimov : str = 'asimov', llh : Likelihood = None) :
     """Initialize the `Raster` object
 
     Args:
@@ -425,11 +423,11 @@ class Raster(Serializable) :
       load_asimov : if not `None`, also load Asimov information from `filename`
         and set the `asimov` pointers in the :classs:`LikelihoodRatio` objects to this
         information.
-      model : the statistical model
+      llh      : the likelihood function
     """
     super().__init__()
     self.name = name
-    self.model = model
+    self.llh = llh
     self.lrs = lrs if lrs is not None else {}
     self.use_global_best_fit = use_global_best_fit
     self.fill_missing = fill_missing
@@ -465,7 +463,7 @@ class Raster(Serializable) :
     Method called by :meth:`print` to access various numerical values
     in the PLR data object indexed by `hypo`. `key` can be either a
     key in the `pvs` and `test_statistics` collections, a best-fit
-    parameter value in the form 'best\_' + par_name, or a hypothesis
+    parameter value in the form 'best\\_' + par_name, or a hypothesis
     parameter value in the form par_name.
 
     Args:
@@ -477,7 +475,7 @@ class Raster(Serializable) :
     if not hypo in self.lrs : raise KeyError('While trying to access key %s, hypo %s was not found in raster %s.' % (key, str(hypo), self.name))
     for poi in self.pois :
       if key == poi and poi in hypo : return hypo[poi]
-      if key == 'best_' + poi : return self.lrs[hypo].free_llh.fitpars[poi].value
+      if key == 'best_' + poi : return self.lrs[hypo].free_llh.pars[poi].value
     if key in self.lrs[hypo].pvs :
       value = self.lrs[hypo].pvs[key]
       return value if not isinstance(value, tuple) else value[0]
@@ -510,7 +508,7 @@ class Raster(Serializable) :
       POIs as a { par_name : par_value } dictionary.
     """
     hypo_pois = self.have_compatible_pois(list(self.lrs.keys()))
-    self.pois = { poi_name : self.model.pois[poi_name] for poi_name in hypo_pois }
+    self.pois = { poi_name : self.llh.pois[poi_name] for poi_name in hypo_pois }
 
   def set_global_best_fit(self) :
     """Set the same best-fit results across all points
@@ -551,7 +549,7 @@ class Raster(Serializable) :
     """Computes the PLR test statistic `tmu`.
 
     Calls :meth:`LikelihoodRatio.compute_tmu` at each raster point.
-    `tmu` is defined as :math:`-2\log(L(hypo_poi)/L(free_poi))` and
+    `tmu` is defined as :math:`-2\\log(L(hypo_poi)/L(free_poi))` and
     is computed directly from the fit results. The value is stored
     under the `tmu` key in `test_statistics`.
     """
@@ -566,7 +564,7 @@ class Raster(Serializable) :
       self
     """
     for i, plr_dict in enumerate(sdict[self.name]) :
-      lr = LikelihoodRatio('%s_%d' % (self.name, i), model=self.model).load_dict(plr_dict)
+      lr = LikelihoodRatio('%s_%d' % (self.name, i), llh=self.llh).load_dict(plr_dict)
       self.lrs[lr.hypo] = lr
     self.set_pois()
     if self.use_global_best_fit : self.set_global_best_fit()
@@ -593,7 +591,7 @@ class Raster(Serializable) :
       self
     """
     self.load(filename)
-    asimov_raster = Raster(asimov_key, model=self.model).load(filename)
+    asimov_raster = Raster(asimov_key, llh=self.llh).load(filename)
     self.set_asimov(asimov_raster)
     return self
 

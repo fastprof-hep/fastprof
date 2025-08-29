@@ -53,7 +53,7 @@ class POIMinimizer :
      bounds    (dict) : Bounds on the POIs, as dict of POI name -> ParBound object
      prof (NPMinimizer) : the NP minimization algorithm
      min_nll (float) : the best-fit NLL stored by :meth:`POIMinimizer.profile_nps`.
-     min_pars (Parameters) : the best-fit NPs stored by :meth:`POIMinimizer.profile_nps`.
+     min_pois (Parameters) : the best-fit NPs stored by :meth:`POIMinimizer.profile_nps`.
      verbosity  (int)  : output level
   """
   def __init__(self, llh : Likelihood, niter : int = 1, floor : float = None, verbosity : int = 0) :
@@ -68,12 +68,12 @@ class POIMinimizer :
         verbosity: the output level
     """
     self.llh = llh
-    self.prof = None
-    self.min_nll = None
-    self.min_pars = None
     self.niter = niter
     self.floor = floor
     self.verbosity = verbosity
+    self.prof = None
+    self.min_nll = None
+    self.min_pois = None
     self.set_pois()
 
   def clone(self) :
@@ -171,8 +171,6 @@ class OptiMinimizer (POIMinimizer) :
 
       Args:
          method     : optimization algorithm to apply
-         init_pois  : initial values of the POI minimization
-         bounds     : Bounds on the POIs, as list of (min, max) pairs
          niter      : number of iterations to perform when minimizing over NPs
          floor      : minimal event yield to use in the NLL computation (see
                       :meth:`.Model.nll` for details).
@@ -192,7 +190,7 @@ class OptiMinimizer (POIMinimizer) :
       Returns:
          a deep copy of the minimizer
     """
-    cloned = OptiMinimizer(self.llh, self.method, self.niter, self.floor, self.alt_method, self.verbosity)
+    cloned = OptiMinimizer(self.llh, self.method, self.niter, self.floor, self.alt_method, self.force_num_jac, self.verbosity)
     if new_llh is not None :
       cloned.llh = new_llh
       cloned.set_pois()
@@ -225,9 +223,10 @@ class OptiMinimizer (POIMinimizer) :
     if len(x0) == 0 and self.method != '' :
       if self.verbosity > 0 : print("== OptiMinimizer: No free parameter of interest, will just evaluate the likelihood.")
       self.method = ''
-      self.min_pois = []
+      self.min_pois = dict(self.init_pois)
       self.nfev = 0
-      return self.llh.nll(self.init_pois)
+      self.min_nll = self.llh.nll(self.init_pois)
+      return self.min_nll
     if len(x0) > 1 and self.method == 'scalar' :
       print("== OptiMinimizer: cannot use method 'scalar' for multiple POIs, switching to 'L-BFGS-B'.")
       self.method = 'L-BFGS-B'
@@ -236,6 +235,7 @@ class OptiMinimizer (POIMinimizer) :
       return self.llh.nll(pois)
     def jacobian(pois) :
       return self.llh.jacobian(pois)
+
     jac = jacobian if self.llh.nll(self.init_pois) is not None and self.force_num_jac is False else None
     if self.verbosity > 0 :
       if jac is None :
@@ -260,15 +260,14 @@ class OptiMinimizer (POIMinimizer) :
     if not self.result.success :
       print('Minimization failed, details below')
       print(dir(self.result))
-      print('Current NPs:')
-      print(self.min_pars)
       if hasattr(self.result, 'x')       : print('x       =', self.result.x)
       if hasattr(self.result, 'fun')     : print('fun     =', self.result.fun)
       if hasattr(self.result, 'status')  : print('status  =', self.result.status)
       if hasattr(self.result, 'message') : print('message =', self.result.message)
       return None
     self.min_nll = self.result.fun
-    self.min_pois = self.result.x if isinstance(self.result.x, np.ndarray) else np.array([self.result.x])
+    min_poi_values = self.result.x if isinstance(self.result.x, np.ndarray) else np.array([self.result.x])
+    self.min_pois = { name : value for name, value in zip(list(self.llh.pois.keys()), min_poi_values) }
     self.nfev = self.result.nfev
     if self.method == 'L-BFGS-B': 
       self.covmat = self.result.hess_inv.todense() # may not be available for

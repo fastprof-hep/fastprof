@@ -147,9 +147,7 @@ class Profiler :
     t_nom = n_nom.sum(axis=0)
     delta_obs = t_nom - obs
     hessian = self.data.model.poi_hessian
-    #print('njpb', n_nom.shape, impacts.shape)
     n_nom_impacts = np.einsum('ki,kia->ia', n_nom, impacts, optimize=self.optimize_einsum)
-    #print('njpb', n_nom_impacts.shape, hessian.shape, delta_obs.shape)
     q = np.einsum('ia,ij,j->a', n_nom_impacts, hessian, delta_obs, optimize=self.optimize_einsum)
     p = np.einsum('ia,ij,jb->ab', n_nom_impacts, hessian, n_nom_impacts, optimize=self.optimize_einsum)
     return (p,q)
@@ -232,7 +230,7 @@ class ProfileLikelihood (Likelihood) :
         data : the data (and model) of the fastprof model
         name : a name for the likelihood
     """
-    super().__init__(data.model.name if name is None else name, data.model.description, data.model.verbosity)
+    super().__init__(data.model.name if name is None else name, data.model.pois, data.model.description, data.model.verbosity)
     self.data = data
     self.model = data.model
     self.prof = Profiler(self.data, verbosity=self.verbosity)
@@ -260,7 +258,7 @@ class ProfileLikelihood (Likelihood) :
     """
     self.profile_nps(pois)
     if self.verbosity > 2 : print('== ProfileLikelihood: eval at %s -> %g%s' % (str(pois), self.prof_nll, ' with parameters' if self.verbosity > 3 else ''))
-    if self.verbosity > 4 : print(self.prof.min_pars)
+    if self.verbosity > 3 : print(self.prof.min_pars)
     return self.prof_nll
 
   def jacobian(self, pois) :
@@ -272,5 +270,5 @@ class ProfileLikelihood (Likelihood) :
     asimov_data = self.model.generate_asimov(0, self.prof)
     return ProfileLikelihood(asimov_data, self.model.name + '_asimov')
 
-  def nps(self) -> dict :
+  def np_values(self) -> dict :
     return self.prof.min_pars.partial_dict(list(self.model.nps.keys()), unscaled_nps = True)

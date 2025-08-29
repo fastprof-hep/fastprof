@@ -53,7 +53,7 @@ class TestStatisticCalculator :
     verbosity : the levelf of verbosity of the output (0 or 1 currently)
   """
 
-  def __init__(self, minimizer : POIMinimizer, verbosity : int = 0) :
+  def __init__(self, minimizer : POIMinimizer, verbosity : int = None) :
     """Initialize the `TestStatisticCalculator` object
 
     Args:
@@ -61,7 +61,7 @@ class TestStatisticCalculator :
     """
     self.minimizer = minimizer
     self.llh = minimizer.llh
-    self.verbosity = verbosity
+    self.verbosity = verbosity if verbosity is not None else minimizer.verbosity
 
   @classmethod
   def pois(cls, lr : LikelihoodRatio) -> str  :
@@ -112,11 +112,12 @@ class TestStatisticCalculator :
     hypo_minimizer.set_pois(init_pois=hypo.pois, bounds=self.minimizer.bounds.values(), hypo=hypo.pois, fix_hypo=True)
     # Hypo fit
     if hypo_minimizer.minimize() is None : return None
-    lr.hypo_llh = LLHValue('hypo', hypo_minimizer.min_pars, hypo_minimizer.min_nll, llh=self.llh)
+    lr.hypo_llh = LLHValue('hypo', hypo_minimizer.min_nll, hypo_minimizer.min_pois, llh=self.llh)
       # Free fit
     if do_free_fit is True :
-      if self.minimizer.minimize() is None : return None
       self.minimizer.set_pois(init_pois=hypo.pois, bounds=self.minimizer.bounds.values(), hypo=hypo.pois, fix_hypo=False)
+      if self.minimizer.minimize() is None : return None
+      lr.free_llh = LLHValue('free', self.minimizer.min_nll, self.minimizer.min_pois, llh=self.llh)
       lr.update()
     return lr
 
@@ -178,7 +179,7 @@ class TestStatisticCalculator :
     Returns:
       self
     """
-    for lr in raster.lr.values() : self.fill_pv(lr, bands)
+    for lr in raster.lrs.values() : self.fill_pv(lr, bands)
 
 
   def compute_fast_results(self, hypos : list, llh : Likelihood, name : str = 'fast', bands : int = None) -> Raster :
@@ -236,7 +237,7 @@ class TMuCalculator(TestStatisticCalculator) :
   the :mod:`test_statistics.py` module.
   """
 
-  def __init__(self, minimizer : POIMinimizer, verbosity : int = 0) :
+  def __init__(self, minimizer : POIMinimizer, verbosity : int = None) :
     """Initialize the `TMuCalculator` object
 
     Args:
@@ -324,22 +325,21 @@ class TMuCalculator(TestStatisticCalculator) :
       fast_lr[hypo] = lr
     stop_time = timer()
     if self.verbosity >= 1 : print('Processed %d hypothesis points in %g s (%g s/point)' % (len(hypos), (stop_time - start_time), (stop_time - start_time)/len(hypos)))
-    for hypo, lr in fast_lr.items() : print('njpb', hypo, lr)
     if free_fit == 'single' or free_fit == 'best_fixed_fit' :
       best_fixed = min(fast_lr.items(), key=lambda lr : lr[1].hypo_llh.nll)
       if free_fit == 'best_fixed_fit' :
-        common_free_fit = LLHValue('free_fit', fixed_pars[best_fixed[0]], best_fixed[1].hypo_llh.nll, llh=self.llh)
-      else :
+        common_free_fit = LLHValue('free', best_fixed[1].hypo_llh.nll, fixed_pars[best_fixed[0]], llh=self.llh)
+      else : # 'single' case
         start_time = timer()
         if self.verbosity >= 1 : print('Performing global free-POI fit at hypothesis %s' % best_fixed[0])
         self.minimizer.set_pois(bounds=self.minimizer.bounds.values(), hypo=best_fixed[0])
         if self.minimizer.minimize() is None : return None
         if self.verbosity >= 1 : print('Performed free-POI fit in %g s' % (timer() - start_time))
-        common_free_fit = LLHValue('free_fit', self.minimizer.min_pars, self.minimizer.min_nll, llh=self.llh)
+        common_free_fit = LLHValue('free', self.minimizer.min_nll, self.minimizer.min_pois, llh=self.llh)
       for hypo in hypos :
         fast_lr[hypo].free_llh = common_free_fit
         fast_lr[hypo].update() # performs `tmu` computation
-    fast = Raster(name, fast_lr, model=data.model)
+    fast = Raster(name, fast_lr, llh=self.llh)
     self.fill_all_pv(fast, bands)
     return fast
 
@@ -353,7 +353,7 @@ class QMuCalculator(TestStatisticCalculator) :
   the :mod:`test_statistics.py` module.
   """
 
-  def __init__(self, minimizer : POIMinimizer, verbosity : int = 0) :
+  def __init__(self, minimizer : POIMinimizer, verbosity : int = None) :
     """Initialize the `QMuCalculator` object
 
     Args:
@@ -425,7 +425,7 @@ class QMuTildaCalculator(TestStatisticCalculator) :
   the :math:`\tilde)q}_{\\mu}` test statistic defined
   in the :mod:`test_statistics.py` module.
   """
-  def __init__(self, minimizer, verbosity : int = 0) :
+  def __init__(self, minimizer, verbosity : int = None) :
     """Initialize the `QMuTildaCalculator` object
 
     Args:

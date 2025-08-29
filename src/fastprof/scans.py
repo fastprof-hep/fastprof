@@ -251,12 +251,12 @@ class Scan1D (Scan) :
     if bands > 0 :
       for b in chain(range(bands, 0, -1), range(-1, -bands - 1, -1)) :        
         result_values[b] = []
-    for hypo, plr_data in self.raster.plr_data.items() :
+    for hypo, lr in self.raster.lrs.items() :
       poi_values.append(hypo[self.poi.name])
-      result_values[0].append(self.value(plr_data))
+      result_values[0].append(self.value(lr))
       if bands :
         for b in chain(range(bands, 0, -1), range(-1, -bands - 1, -1)) :        
-          result_values[b].append(self.value(plr_data, band=b))
+          result_values[b].append(self.value(lr, band=b))
     return (poi_values, result_values)
 
   def spline(self, order : int = 3) :

@@ -133,7 +133,8 @@ class Likelihood :
 
   Attributes:
     name          (str)   : the name of the likelihood
-    pois          (list)  : the list of POIs
+    pois          (dict)  : the POIs, as a { name : POI} dict
+    nps           (list)  : a list of other parameters to keep track of
     description   (str)   : a description string for the object
  """
 
@@ -146,7 +147,7 @@ class Likelihood :
         verbosity     : the verbosity level of the output
     """
     self.name = name
-    self.pois = { poi.name : poi for poi in pois } if pois is not None else {}
+    self.pois = { poi.name : poi for poi in pois.values() } if pois is not None else {}
     self.description = description
     self.verbosity = verbosity
 
@@ -168,14 +169,18 @@ class Likelihood :
         POI values in np.ndarray format
     """
     if isinstance(pois, np.ndarray) : return pois
+    if isinstance(pois, (float, int)) and len(self.pois) == 1 : return np.array([ pois ])
     try :
       return np.array([ pois[poi] for poi in self.pois ])
     except Exception as inst :
       print(inst)
-      raise KeyError(f"Cannot evaluate likelihood {self.name} from POIs {pois.keys()}, we need a dictionary with keys matching {self.pois.keys()}.")
+      raise KeyError(f"Cannot evaluate likelihood {self.name} from POIs {pois}, we need a dictionary with keys matching {self.pois.keys()}.")
 
   def initial_values(self) :
     return { poi.name : poi.initial_value for poi in self.pois.values() }
+
+  def np_values(self) -> dict :
+    return {}
 
   @abstractmethod
   def eval_nll(self, pois : np.ndarray) -> float :
@@ -184,9 +189,6 @@ class Likelihood :
         pois : array of POI values
     """
     pass
-
-  def nps(self) -> dict :
-    return {}
 
   def asimov(self) -> 'Likelihood' :
     return None
@@ -230,11 +232,10 @@ class ReparamLikelihood (Likelihood) :
     """
     return self.llh.eval_nll(*self.reparam(pois))
 
-  def nps(self) -> dict :
-    return self.llh.nps()
 
   def asimov(self) -> 'Likelihood' :
     return ReparamLikelihood(self.name + '_asimov', self.llh.asimov(), self.pois, self.reparam, 'Asimov likelihood of {self.name}')
+
 
   def jacobian(self, pois) -> float :
     return None
