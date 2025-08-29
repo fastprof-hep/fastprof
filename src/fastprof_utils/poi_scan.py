@@ -68,7 +68,7 @@ def run(argv = None) :
     print('Will scan the following hypotheses : \n- %s' % '\n- '.join([str(hypo) for hypo in hypos]))
 
   if raster is None :
-    calc = TMuCalculator(OptiMinimizer(niter=options.iterations, verbosity=options.verbosity).set_pois(llh), verbosity=options.verbosity)
+    calc = TMuCalculator(OptiMinimizer(llh, niter=options.iterations, verbosity=options.verbosity), verbosity=options.verbosity)
     if options.verbosity > 1 : 
       prof_pois = set(calc.minimizer.free_pois()) - set(pois)
       if len(prof_pois) > 0 : print('Will profile over POI(s) %s.' % ','.join(prof_pois)) 
@@ -77,7 +77,7 @@ def run(argv = None) :
 
   if options.show_timing : comp_start_time = time.time()
   if raster is None :
-    raster = calc.compute_fast_results(hypos, llh, free_fit=options.best_fit_mode)
+    raster = calc.compute_fast_results(hypos, free_fit=options.best_fit_mode)
     raster.save(raster_file)
   if options.show_timing : comp_stop_time = time.time()
 

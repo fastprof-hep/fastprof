@@ -193,12 +193,12 @@ class LLHValue(Serializable) :
     llh     (Likelihood) : the likelihood function
   """
 
-  def __init__(self, name : str = '', fitpars : dict = None, nll : float = None, llh : Likelihood = None, hypo : POIValues = None) :
+  def __init__(self, name : str = '', pars : dict = None, nll : float = None, llh : Likelihood = None, hypo : POIValues = None) :
     """Initialize the `LLHValue` object
 
     Args:
       name    : a name for the object
-      fitpars : the best-fit parameter values
+      pars    : the best-fit parameter values
       nll     : the best-fit NLL value
       llh     : the likelihood function
       hypo    : the fit hypothesis, for fixed-POI fits.
@@ -207,12 +207,12 @@ class LLHValue(Serializable) :
     """
     super().__init__()
     self.name = name
-    self.fitpars = {}
-    if fitpars is not None and llh is not None :
-      for name in llh.pars : self.fitpars[name] = ParValue(name, value=fitpars[name])
-      for name in llh.other_pars : self.fitpars[name] = ParValue(name, value=fitpars[name])
+    self.pars = {}
+    if pars is not None and llh is not None :
+      for name in llh.pars : self.pars[name] = ParValue(name, value=pars[name])
+      for name in llh.nps  : self.pars[name] = ParValue(name, value=pars[name])
     if hypo is not None :
-      for name, value in hypo.items() : self.fitpars[name] = ParValue(name, value=value)
+      for name, value in hypo.items() : self.pars[name] = ParValue(name, value=value)
     self.nll = nll
     self.llh = llh
 
@@ -261,7 +261,7 @@ class LLHValue(Serializable) :
     Returns:
       A description string for the object
     """
-    return  "  Fit '%s' : nll = %g, pars :\n%s" % (self.name, self.nll, str(self.pars()))
+    return  f"  Fit '{self.name}' : nll = {self.nll}, pars :\n{self.pars}"
 
 
 class LikelihoodRatio(Serializable) :
@@ -382,7 +382,7 @@ class LikelihoodRatio(Serializable) :
     Returns:
       A string describing the object contents
     """
-    s = "Profile-likelihood ratio data '%s' for hypothesis : %s" % (self.name, str(self.hypo))
+    s = "Likelihood ratio data '%s' for hypothesis : %s" % (self.name, str(self.hypo))
     s += '\n  test statistics : %s' % str(self.test_statistics)
     s += '\n  p-values : %s' % str(self.pvs)
     s += '\n  Unconditional fit:' + str(self.free_llh)

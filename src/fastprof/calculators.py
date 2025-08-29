@@ -60,6 +60,7 @@ class TestStatisticCalculator :
       minimizer : a minimizer algorithm.
     """
     self.minimizer = minimizer
+    self.llh = minimizer.llh
     self.verbosity = verbosity
 
   @classmethod
@@ -105,7 +106,22 @@ class TestStatisticCalculator :
     """
     pass
 
-  def compute_fast_plr(self, hypo : POIValues, llh : Likelihood, name : str = 'fast') -> LikelihoodRatio :
+  def compute_tmu(self, hypo : POIValues, do_free_fit : bool = True, name : str = '') :
+    lr = LikelihoodRatio(name, hypo, llh=self.llh)
+    hypo_minimizer = self.minimizer.clone()
+    hypo_minimizer.set_pois(init_pois=hypo.pois, bounds=self.minimizer.bounds.values(), hypo=hypo.pois, fix_hypo=True)
+    # Hypo fit
+    if hypo_minimizer.minimize() is None : return None
+    lr.hypo_llh = LLHValue('hypo', hypo_minimizer.min_pars, hypo_minimizer.min_nll, llh=self.llh)
+      # Free fit
+    if do_free_fit is True :
+      if self.minimizer.minimize() is None : return None
+      self.minimizer.set_pois(init_pois=hypo.pois, bounds=self.minimizer.bounds.values(), hypo=hypo.pois, fix_hypo=False)
+      lr.update()
+    return lr
+
+
+  def compute_fast_plr(self, hypo : POIValues, name : str = 'fast') -> LikelihoodRatio :
     """Compute `tmu` from a dataset
 
     The computation is performed in the linear approximation
@@ -118,20 +134,14 @@ class TestStatisticCalculator :
 
     Args:
       hypo : the hypothesis for which to compute the PLR
-      llh : the input likelihood
       name : name of the output :class:`PLRData` object
     Returns:
       an object containing the PLR information
     """
-    lr = LikelihoodRatio(name, hypo, llh=llh)
-    tmu = self.minimizer.tmu(hypo.pars, llh)
-    lr.test_statistics['tmu'] = tmu
-    lr.free = LLHValue('free', self.minimizer.free_pars, self.minimizer.free_nll, llh=llh)
-    lr.hypo = LLHValue('hypo', self.minimizer.hypo_pars, self.minimizer.hypo_nll, llh=llh)
-    lr.update() # includes `tmu` computation
-    return lr
+    return self.compute_tmu(hypo, name=name)
 
-  def compute_fast_q(self, hypo : POIValues, llh : Likelihood, name : str = 'fast') -> LikelihoodRatio :
+
+  def compute_fast_q(self, hypo : POIValues, name : str = 'fast') -> LikelihoodRatio :
     """Compute `tmu` and the associated p-value from a dataset
 
     Computes `tmu` using the :meth:`compute_fast_plr`
@@ -140,21 +150,21 @@ class TestStatisticCalculator :
 
     Args:
       hypo : the hypothesis for which to compute the PLR
-      llh  : the input dataset
       name : name of the output :class:`PLRData` object
     Returns:
       an object containing the PLR information
     """
     poi_hypo = POIValues(hypo) if isinstance(hypo, dict) else hypo
     if self.verbosity >= 2 : print('Computing data PLR')
-    fast_lr = self.compute_fast_plr(poi_hypo, llh, name)
+    fast_lr = self.compute_fast_plr(poi_hypo, name)
     if self.verbosity >= 2 : print('Generating Asimov')
-    asimov_llh = llh.asimov()
+    asimov_llh = self.llh.asimov()
     if self.verbosity >= 2 : print('Computing Asimov PLR')
-    asimov_lr = self.compute_fast_plr(poi_hypo, asimov_llh, name = 'fast_asimov')
+    asimov_lr = self.clione(asimov_llh).compute_fast_plr(poi_hypo, name = 'fast_asimov')
     fast_lr.set_asimov(asimov_lr)
     self.fill_pv(fast_lr)
     return fast_lr
+
 
   def fill_all_pv(self, raster : Raster, bands : int = None) :
     """Compute p-values in a raster containing PLR values
@@ -169,6 +179,7 @@ class TestStatisticCalculator :
       self
     """
     for lr in raster.lr.values() : self.fill_pv(lr, bands)
+
 
   def compute_fast_results(self, hypos : list, llh : Likelihood, name : str = 'fast', bands : int = None) -> Raster :
     """Compute fast PLR and p-values for a set of hypotheses
@@ -196,6 +207,7 @@ class TestStatisticCalculator :
     self.fill_all_pv(fast, bands)
     return fast
 
+
   def recompute_raster(self, raster : Raster, llh : Likelihood, name : str = 'fast', bands : int = None) -> Raster :
     """Compute fast PLR and p-values for a set of hypotheses
 
@@ -212,6 +224,7 @@ class TestStatisticCalculator :
       a raster object containing the fast PLR and p-value results
     """
     return self.compute_fast_results(raster.lr.keys(), data, name, bands)
+
 
 
 class TMuCalculator(TestStatisticCalculator) :
@@ -231,6 +244,18 @@ class TMuCalculator(TestStatisticCalculator) :
     """
     super().__init__(minimizer, verbosity)
 
+  def clone(self, new_llh : Likelihood = None) :
+    """Clone the calculator
+
+    If a `new_llh` argument is provided, replace
+    the likelihood with the new version.
+
+    Args:
+      new_llh: a likelihood object
+    """
+    return TMuCalculator(self.minimizer.clone(new_llh), self.verbosity)
+
+
   @classmethod
   def make_q(cls, lr : LikelihoodRatio) -> TMu :
     """Builds a :class:`QMu` test statistic object from PLR data
@@ -242,6 +267,7 @@ class TMuCalculator(TestStatisticCalculator) :
       the test statistic
     """
     return TMu([ lr.hypo[poi] for poi in cls.pois(lr) ], tmu=lr.test_statistics['tmu'])
+
 
   def fill_pv(self, lr : LikelihoodRatio, bands : int = None) -> 'TMuCalculator' :
     """Fills p-value information from PLR data
@@ -268,7 +294,8 @@ class TMuCalculator(TestStatisticCalculator) :
       raise(inst)
     return self
 
-  def compute_fast_results(self, hypos : list, llh : Likelihood, full_hypos : dict = {}, name : str = 'fast', free_fit : str = 'all',
+
+  def compute_fast_results(self, hypos : list, name : str = 'fast', free_fit : str = 'all',
                            bands : int = None) -> Raster :
     """Compute fast PLR and p-values for a set of hypotheses
 
@@ -292,37 +319,26 @@ class TMuCalculator(TestStatisticCalculator) :
     for i, hypo in enumerate(hypos) :
       if self.verbosity >= 1 :
         print('Processing hypothesis point %d of %d : %s %s' % (i+1, len(hypos), str(hypo), ('[so far %g s/point]' % ((timer() - start_time)/i)) if i > 0 else ''))
-      lr = LikelihoodRatio(name, hypo, llh=llh)
-      hypo_minimizer = self.minimizer.clone()
-      self.minimizer.set_pois(llh, init_pois=hypo.pois, bounds=self.minimizer.bounds.values(), hypo=hypo.pois, fix_hypo=False)
-      hypo_minimizer.set_pois(llh, init_pois=hypo.pois, bounds=self.minimizer.bounds.values(), hypo=hypo.pois, fix_hypo=True)
-      # Hypo fit
-      if hypo_minimizer.minimize(llh) is None : return None
-      fixed_pars[hypo] = hypo_minimizer.min_pars
-      lr.hypo_fit = LLHValue('hypo', hypo_minimizer.min_pars, hypo_minimizer.min_nll, llh=llh)
-      # Free fit
-      if free_fit == 'all' :
-        if self.minimizer.minimize(data) is None : return None
-        lr.free_fit = LLHValue('free', self.minimizer.min_pars, self.minimizer.min_nll, llh=llh)
+      lr = self.compute_tmu(hypo, do_free_fit = (free_fit == 'all'), name = f'{name}_{i}')
+      fixed_pars[hypo] = lr.hypo_llh.pars
       fast_lr[hypo] = lr
     stop_time = timer()
     if self.verbosity >= 1 : print('Processed %d hypothesis points in %g s (%g s/point)' % (len(hypos), (stop_time - start_time), (stop_time - start_time)/len(hypos)))
-    for hypo, lr in fast_lr.items() : print(hypo, lr)
+    for hypo, lr in fast_lr.items() : print('njpb', hypo, lr)
     if free_fit == 'single' or free_fit == 'best_fixed_fit' :
-      best_fixed = min(fast_lr.items(), key=lambda lr : lr[1].hypo_fit.nll)
+      best_fixed = min(fast_lr.items(), key=lambda lr : lr[1].hypo_llh.nll)
       if free_fit == 'best_fixed_fit' :
-        common_free_fit = LLHValue('free_fit', fixed_pars[best_fixed[0]], best_fixed[1].hypo_fit.nll, llh=llh)
+        common_free_fit = LLHValue('free_fit', fixed_pars[best_fixed[0]], best_fixed[1].hypo_llh.nll, llh=self.llh)
       else :
         start_time = timer()
         if self.verbosity >= 1 : print('Performing global free-POI fit at hypothesis %s' % best_fixed[0])
-        self.minimizer.set_pois(data.model, bounds=self.minimizer.bounds.values(), hypo=best_fixed[0])
-        if self.minimizer.minimize(data) is None : return None
+        self.minimizer.set_pois(bounds=self.minimizer.bounds.values(), hypo=best_fixed[0])
+        if self.minimizer.minimize() is None : return None
         if self.verbosity >= 1 : print('Performed free-POI fit in %g s' % (timer() - start_time))
-        common_free_fit = LLHValue('free_fit', self.minimizer.min_pars, self.minimizer.min_nll, llh=llh)
+        common_free_fit = LLHValue('free_fit', self.minimizer.min_pars, self.minimizer.min_nll, llh=self.llh)
       for hypo in hypos :
-        fast_lr[hypo].free_fit = common_free_fit
-    for hypo in hypos :
-      fast_lr[hypo].update() # includes `tmu` computation
+        fast_lr[hypo].free_llh = common_free_fit
+        fast_lr[hypo].update() # performs `tmu` computation
     fast = Raster(name, fast_lr, model=data.model)
     self.fill_all_pv(fast, bands)
     return fast
@@ -344,6 +360,19 @@ class QMuCalculator(TestStatisticCalculator) :
       minimizer : a minimizer algorithm.
     """
     super().__init__(minimizer, verbosity)
+
+
+  def clone(self, new_llh : Likelihood = None) :
+    """Clone the calculator
+
+    If a `new_llh` argument is provided, replace
+    the likelihood with the new version.
+
+    Args:
+      new_llh: a likelihood object
+    """
+    return QMuCalculator(self.minimizer.clone(new_llh), self.verbosity)
+
 
   @classmethod
   def make_q(cls, lr : LikelihoodRatio) -> QMu :
@@ -404,6 +433,19 @@ class QMuTildaCalculator(TestStatisticCalculator) :
     """
     super().__init__(minimizer, verbosity)
     self.qs = []
+
+
+  def clone(self, new_llh : Likelihood = None) :
+    """Clone the calculator
+
+    If a `new_llh` argument is provided, replace
+    the likelihood with the new version.
+
+    Args:
+      new_llh: a likelihood object
+    """
+    return TMuCalculator(self.minimizer.clone(new_llh), self.verbosity)
+
 
   @classmethod
   def make_q(cls, lr) :
