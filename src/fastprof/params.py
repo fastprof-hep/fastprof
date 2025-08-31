@@ -366,11 +366,11 @@ class Parameters :
         nps        : optional {name:obj} dict with obj of type ModelNP
     """
     if isinstance(poi_values, dict) :
-      if pois is None : raise ValueError('Must provide a model when initializing from a dict')
+      if pois is None : raise ValueError('Must provide a POI list when initializing from a dict')
       poi_array = np.array([ np.nan ]*len(pois))
       poi_list = list(pois)
-      for poi, val in pois.items() :
-        if poi in poi_list : poi_array[poi_list.index(poi)] = val
+      for i in range(0, len(poi_list)) :
+        if poi_list[i] in poi_values : poi_array[i] = poi_values[poi_list[i]]
       if np.isnan(poi_array).any() : raise ValueError('Input POI dictionary did not contain a valid numerical value for each POI : %s' % str(poi_values))
       poi_values = poi_array
     elif isinstance(poi_values, (float, int)) :

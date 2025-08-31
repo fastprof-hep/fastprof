@@ -224,6 +224,7 @@ class ProfileLikelihood (Likelihood) :
     model         (Model) : the statistical model of the PL
  """
 
+
   def __init__(self, data : Data, name : str = None) :
     """Initialize object attributes
       Args:
@@ -236,7 +237,8 @@ class ProfileLikelihood (Likelihood) :
     self.prof = Profiler(self.data, verbosity=self.verbosity)
     self.pois = { poi.name : poi for poi in data.model.pois.values() }
 
-  def profile_nps(self, pois : np.ndarray) -> float :
+
+  def profile_nps(self, poi_values : np.ndarray) -> Parameters :
     """Compute best-fit NP values for given POI values
 
       This method computes the best-fit NPs for given POI values
@@ -247,28 +249,38 @@ class ProfileLikelihood (Likelihood) :
       Returns:
          the profile NLL value
     """
-    pars = Parameters(pois, None, pois=self.model.pois, nps=self.model.nps)
+    pars = Parameters(self.check_pois(poi_values, array_output=True), None, pois=self.model.pois, nps=self.model.nps)
     self.prof_nll = self.prof.profile_nll(pars)
-    return self.prof_nll
+    return self.prof.min_pars
 
-  def eval_nll(self, pois : np.ndarray) -> float :
+
+  def eval_nll(self, poi_values : np.ndarray) -> float :
     """Conpute the -2 log L value
       Args:
-        pois : array of POI values
+        poi_values : array of POI values
     """
-    self.profile_nps(pois)
-    if self.verbosity > 2 : print('== ProfileLikelihood: eval at %s -> %g%s' % (str(pois), self.prof_nll, ' with parameters' if self.verbosity > 3 else ''))
+    self.profile_nps(poi_values)
+    if self.verbosity > 2 : print('== ProfileLikelihood: eval at %s -> %g%s' % (str(poi_values), self.prof_nll, ' with parameters' if self.verbosity > 3 else ''))
     if self.verbosity > 3 : print(self.prof.min_pars)
     return self.prof_nll
 
-  def jacobian(self, pois) :
-    self.profile_nps(pois)
+
+  def jacobian(self, poi_values) :
+    self.profile_nps(poi_values)
     if self.verbosity > 2 : print('== ProfileLikelihood: jacobian at:', self.model.gradient(self.prof.min_pars, self.data))
     return self.model.gradient(self.prof.min_pars, self.data)
 
-  def asimov(self) :
-    asimov_data = self.model.generate_asimov(0, self.prof)
-    return ProfileLikelihood(asimov_data, self.model.name + '_asimov')
 
   def np_values(self) -> dict :
     return self.prof.min_pars.partial_dict(list(self.model.nps.keys()), unscaled_nps = True)
+
+
+  def asimov(self) :
+    asimov_data = self.model.generate_asimov(self.model.expected_pars({ name : 0 for name in self.pois }))
+    return ProfileLikelihood(asimov_data, self.model.name + '_asimov')
+
+
+  def generate(self, poi_values : dict) -> 'ProfileLikelihood' :
+    data = self.model.generate(self.model.expected_pars(self.llh.check_pois(poi_values, )))
+    return ProfileLikelihood(data, self.model.name + '_toy')
+

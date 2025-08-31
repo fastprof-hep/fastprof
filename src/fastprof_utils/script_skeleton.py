@@ -112,7 +112,7 @@ def init_calc(calc, llh, options) :
 
   for bound in par_bounds :
     print('Overriding bound %s by user-provided %s' % (str(calc.minimizer.bounds[bound.par]), str(bound)))
-  calc.minimizer.set_pois(llh, bounds=par_bounds)
+  calc.minimizer.set_pois(bounds=par_bounds)
   return par_bounds
 
 

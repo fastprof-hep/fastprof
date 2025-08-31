@@ -186,7 +186,7 @@ class LLHValue(Serializable) :
 
   Attributes:
     name    (str)   : a name for the object
-    pars (dict)  : the best-fit parameters in { name: FitParameter } format.
+    pars    (dict)  : the best-fit parameters in { name: FitParameter } format.
     nll     (float) : the best-fit NLL value
     llh     (Likelihood) : the likelihood function
   """
@@ -206,8 +206,9 @@ class LLHValue(Serializable) :
     super().__init__()
     self.name = name
     self.pars = {}
-    if pars is not None and llh is not None :
-      for name in llh.pois : self.pars[name] = ParValue(name, value=pars[name])
+    if pars is not None :
+      for name in pars :
+        self.pars[name] = ParValue(name, value=pars[name])
       nps = llh.np_values()
       if nps is not None :
         for name, value in nps.items() : self.pars[name] = ParValue(name, value)

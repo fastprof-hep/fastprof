@@ -161,7 +161,7 @@ class TestStatisticCalculator :
     if self.verbosity >= 2 : print('Generating Asimov')
     asimov_llh = self.llh.asimov()
     if self.verbosity >= 2 : print('Computing Asimov PLR')
-    asimov_lr = self.clione(asimov_llh).compute_fast_plr(poi_hypo, name = 'fast_asimov')
+    asimov_lr = self.clone(asimov_llh).compute_fast_plr(poi_hypo, name = 'fast_asimov')
     fast_lr.set_asimov(asimov_lr)
     self.fill_pv(fast_lr)
     return fast_lr
@@ -203,8 +203,8 @@ class TestStatisticCalculator :
       if isinstance(hypo, dict) : hypo = POIValues(hypo)
       if self.verbosity >= 1 :
         print('Processing hypothesis point %d of %d : %s %s' % (i+1, len(hypos), str(hypo), ('[so far %g s/point]' % ((timer() - start_time)/i)) if i > 0 else ''))
-      fast_lr[hypo] = self.compute_fast_q(hypo, data, '%s_%g' % (name, i))
-    fast = Raster(name, fast_lr, model=data.model)
+      fast_lr[hypo] = self.compute_fast_q(hypo, f'{name}_{i}')
+    fast = Raster(name, fast_lr, llh=llh)
     self.fill_all_pv(fast, bands)
     return fast
 
@@ -458,7 +458,7 @@ class QMuTildaCalculator(TestStatisticCalculator) :
       the test statistic
     """
     return QMuTilda(test_poi = lr.hypo[cls.poi(lr)], tmu = lr.test_statistics['tmu'],
-                    best_poi = lr.free_fit.fitpars[cls.poi(lr)].value, tmu_Amu = lr.test_statistics['tmu_A0'],
+                    best_poi = lr.free_llh.pars[cls.poi(lr)].value, tmu_Amu = lr.test_statistics['tmu_A0'],
                     tmu_A0 = lr.test_statistics['tmu_A0'])
 
   def fill_pv(self, lr, bands : int = None) :

@@ -112,14 +112,18 @@ class POIMinimizer :
         self
     """
     # take the initial values from `init_pois` if not None, and else from the model initial values
-    self.init_pois = self.llh.initial_values() if init_pois is None else dict(init_pois)
+    self.init_pois = self.llh.initial_values()
+    if init_pois is not None :
+      for par, val in init_pois.items() : self.init_pois[par] = val
     if hypo is not None : # overrride the init_poi values with those in the hypo
       for par, val in hypo.items() : self.init_pois[par] = val
-    # take the bounds from the model
+    # take the bounds from the likelihood
     self.bounds = { poi.name : ParBound(poi.name, poi.min_value, poi.max_value) for poi in self.llh.pois.values() }
     # and override with the ones provided as argument
     if bounds is not None :
-      for bound in bounds : self.bounds[bound.par] = ParBound(bound.par, bound.min_value, bound.max_value)
+      for bound in bounds :
+        if bound.par not in self.llh.pois : continue
+        self.bounds[bound.par] = ParBound(bound.par, bound.min_value, bound.max_value)
     if fix_hypo :
       for poi in hypo : self.bounds[poi] = ParBound(poi, hypo[poi], hypo[poi]) # define 0-width bounds for fixed pars
     for bound in self.bounds.values() : # ensure the initial values are compatible with the bounds
@@ -216,7 +220,7 @@ class OptiMinimizer (POIMinimizer) :
       Returns:
          NLL at minimum
     """
-    current_hypo = dict(self.init_pois)
+    current_hypo = self.llh.poi_array(self.init_pois)
     free_indices = [ i for i, bound in enumerate(self.bounds.values()) if bound.is_free() ]
     x0     = [ self.init_pois[bound.par] for bound in self.bounds.values() if bound.is_free() ]
     bounds = [ bound.bounds()            for bound in self.bounds.values() if bound.is_free() ]
@@ -231,10 +235,15 @@ class OptiMinimizer (POIMinimizer) :
       print("== OptiMinimizer: cannot use method 'scalar' for multiple POIs, switching to 'L-BFGS-B'.")
       self.method = 'L-BFGS-B'
 
+    def update_current_hypo(pois) :
+      if isinstance(pois, (int, float)) : pois = np.array([ pois ])
+      for i, poi in zip(free_indices, pois) : current_hypo[i] = poi
     def objective(pois) :
-      return self.llh.nll(pois)
+      update_current_hypo(pois)
+      return self.llh.nll(current_hypo)
     def jacobian(pois) :
-      return self.llh.jacobian(pois)
+      update_current_hypo(pois)
+      return self.llh.jacobian(current_hypo)
 
     jac = jacobian if self.llh.nll(self.init_pois) is not None and self.force_num_jac is False else None
     if self.verbosity > 0 :

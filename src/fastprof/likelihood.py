@@ -151,50 +151,88 @@ class Likelihood :
     self.description = description
     self.verbosity = verbosity
 
-  def nll(self, pois : dict) -> float :
+
+  def nll(self, poi_values : dict) -> float :
     """Return the -2 log L value
       Args:
-        pois : np.ndarray or { name : value } dictionary of POI values
+        poi_values : np.ndarray or { name : value } dictionary of POI values
       Returns:
         the nll value
     """
-    poi_array = self.check_pois(pois)
+    poi_array = self.check_pois(poi_values, array_output = True)
     return self.eval_nll(poi_array)
 
-  def check_pois(self, pois : dict) :
+
+  def check_pois(self, poi_values : dict, array_output = False) :
     """Check if the provided POI values correspond to the declared POIs of the likelihood function
       Args:
-        pois : np.ndarray or { name : value } dictionary of POI values
+        poi_values : np.ndarray or { name : value } dictionary of POI values
       Returns:
         POI values in np.ndarray format
     """
-    if isinstance(pois, np.ndarray) : return pois
-    if isinstance(pois, (float, int)) and len(self.pois) == 1 : return np.array([ pois ])
+    if isinstance(poi_values, np.ndarray) and len(poi_values) == len(self.pois) :
+      return poi_values if array_output else self.poi_dict(poi_values)
+    if isinstance(poi_values, (float, int)) and len(self.pois) == 1 :
+      return np.array([ poi_values ]) if array_output else self.poi_dict([ poi_values ])
+    if isinstance(poi_values, dict) and poi_values.keys() == self.pois.keys() :
+      return self.poi_array(poi_values) if array_output else dict(poi_values)
+    raise ValueError(f'ERROR: POI values {poi_values} are invalid for likelihood {self.name}, do not match POIs {self.pois}.')
+
+
+  def poi_array(self, poi_values : dict) -> np.ndarray :
+    """Convert POI values from dictionary to array form
+      Args:
+        poi_values : { name : value } dictionary of POI values
+      Returns:
+        POI values in np.ndarray format
+    """
     try :
-      return np.array([ pois[poi] for poi in self.pois ])
+      return np.array([ poi_values[poi] for poi in self.pois ])
     except Exception as inst :
       print(inst)
-      raise KeyError(f"Cannot evaluate likelihood {self.name} from POIs {pois}, we need a dictionary with keys matching {self.pois.keys()}.")
+      raise KeyError(f"ERROR: provided POI value dict {poi_values} does not match the POIs in likelihood {self.name}: {self.pois.keys()}.")
+
+
+  def poi_dict(self, poi_values : np.ndarray) -> dict :
+    """Convert POI values from array to dictionary form
+      Args:
+        poi_values : array of POI values
+      Returns:
+        POI values in { name : value } dictionary format
+    """
+    if len(poi_values) != len(self.pois) :
+      raise ValueError(f"ERROR: length of provided POI array {poi_values} does not match the number POIs in likelihood {name}: {self.pois.keys()}.")
+    return { pois : poi_values[i] for i, poi in enumerate(self.pois) }
+
 
   def initial_values(self) :
     return { poi.name : poi.initial_value for poi in self.pois.values() }
 
+
   def np_values(self) -> dict :
     return {}
 
+
   @abstractmethod
-  def eval_nll(self, pois : np.ndarray) -> float :
+  def eval_nll(self, poi_values : np.ndarray) -> float :
     """Compute the -2 log L value
       Args:
-        pois : array of POI values
+        poi_values : array of POI values
     """
     pass
+
 
   def asimov(self) -> 'Likelihood' :
     return None
 
-  def jacobian(self, pois) -> np.ndarray :
+
+  def jacobian(self, poi_values) -> np.ndarray :
     return None
+
+
+  def generate(self, poi_values) -> 'Likelihood' :
+    return None
+
 
 
 class ReparamLikelihood (Likelihood) :
@@ -225,17 +263,21 @@ class ReparamLikelihood (Likelihood) :
     self.llh = llh
     self.reparam = reparam
 
-  def eval_nll(self, pois : np.ndarray) -> float :
+  def eval_nll(self, poi_values : np.ndarray) -> float :
     """Conpute the -2 log L value
       Args:
-        pois : array of POI values
+        poi_values : array of POI values
     """
-    return self.llh.eval_nll(*self.reparam(pois))
+    return self.llh.eval_nll(*self.reparam(poi_values))
+
+
+  def jacobian(self, poi_values) -> float :
+    return None
 
 
   def asimov(self) -> 'Likelihood' :
     return ReparamLikelihood(self.name + '_asimov', self.llh.asimov(), self.pois, self.reparam, 'Asimov likelihood of {self.name}')
 
 
-  def jacobian(self, pois) -> float :
-    return None
+  def generate(self, poi_values) -> Likelihood :
+    return ReparamLikelihood(self.name + "_toy", self.llh.generate(poi_values), self.pois, self.reparam, 'Toy likelihood for {self.name}')
