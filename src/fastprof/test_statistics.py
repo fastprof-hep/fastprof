@@ -127,6 +127,7 @@ class TMu(TestStatistic) :
     tmu(float) : the value of the profile-likelihood ratio :math:`-2\\Delta\\log L`
   """
 
+
   def __init__(self, test_poi_values : list, tmu : float) :
     """Initialize the `TMu` object
 
@@ -137,6 +138,7 @@ class TMu(TestStatistic) :
     super().__init__(test_poi_values)
     self.tmu = tmu
 
+
   def value(self) -> float :
     """Value of the test statistic
 
@@ -146,6 +148,7 @@ class TMu(TestStatistic) :
       the test statistic value
     """
     return self.tmu
+
 
   def asymptotic_pv(self, ts : float = None, variation : int = None) -> float :
     """Asymptotic p-value corresponding
@@ -164,6 +167,7 @@ class TMu(TestStatistic) :
     if ts is None : ts = self.value()
     return scipy.stats.chi2.sf(ts, self.npois())
 
+
   def asymptotic_pdf(self, ts) :
     """Value of the PDF of the test statistic, under
        asymptotic assumptions
@@ -178,6 +182,7 @@ class TMu(TestStatistic) :
     """
     if ts == None : ts = self.value()
     return scipy.stats.chi2(math.sqrt(ts), 1)
+
 
   def asymptotic_ts(self, pv) :
     """Test statistic value corresponding to a given

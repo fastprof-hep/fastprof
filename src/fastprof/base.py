@@ -208,3 +208,91 @@ class Serializable :
     """
     pass
 
+
+
+class POIValues(Serializable) :
+  """Class describing an hypothesis on some or all of the likelihood POIs
+
+  Attributes:
+    pois (dict)  : the hypothesis parameter values, in { name: value } format
+  """
+
+  def __init__(self, hypo : dict = {}) :
+    """Initialize the `POIValues` object
+
+    Args:
+      hypo : the hypothesis parameters, in { name: value } format
+    """
+    super().__init__()
+    self.pois = { par : val for par, val in hypo.items() } if hypo is not None else {}
+
+  def __contains__(self, par : str) -> bool :
+    """Tests if a parameter is present
+
+      Args:
+        par : name of a parameter (either POI or NP)
+
+      Returns:
+        True if a parameter of this name is present, False otherwise
+    """
+    return par in self.pois
+
+  def __getitem__(self, par : str) -> float :
+    """Implement [] lookup of POI and NP names
+
+      Args:
+        par : name of a parameter (either POI or NP)
+
+      Returns:
+        The value of the parameter
+    """
+    return self.pois[par]
+
+  def __setitem__(self, par : str, value : float) :
+    """Implement [] lookup of POI and NP names
+
+      Args:
+        par : name of a parameter (either POI or NP)
+        value : the value to set
+    """
+    self.pois[par] = value
+
+  def __eq__(self, other : 'POIValues') :
+    if isinstance(other, POIValues) : return self.pois == other.pois
+    if isinstance(other, dict) : return self.pois == other
+    return False
+
+
+  def __hash__(self) :
+    return hash(tuple(self.pois))
+
+  def keys(self)   : return self.pois.keys()
+  def values(self) : return self.pois.values()
+  def items(self)  : return self.pois.items()
+
+  def load_dict(self, sdict : dict) -> 'POIValues' :
+    """Loads the object data
+
+    Args:
+      sdict : a dictionary of markup data from which to load the object information
+    Returns:
+      self
+    """
+    for par_name, par_value in sdict.items() : self.pois[par_name] = float(par_value)
+    return self
+
+  def fill_dict(self, sdict : dict) :
+    """Saves the object data
+
+    Args:
+      sdict : a dictionary of markup data in which to store the object information
+    """
+    for par_name, par_value in self.pois.items() : sdict[par_name] = par_value
+
+  def __str__(self) -> str :
+    """A description string
+
+    Returns:
+      A description string for the object
+    """
+    return '\n'.join([ '%s = %g' % (par_name, par_value) for par_name, par_value in self.pois.items() ])

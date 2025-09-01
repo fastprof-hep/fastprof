@@ -51,7 +51,7 @@ import copy
 import json
 import time
 
-from fastprof import POIValues, Parameters, Model, Data, Samples, CLsSamples, PValueSampler, OptiMinimizer, Profiler, Raster, QMuCalculator, QMuTildaCalculator, ParBound, UpperLimitScan, PlotBands
+from fastprof import Parameters, Model, Data, Samples, CLsSamples, PValueSampler, OptiMinimizer, Profiler, Raster, QMuCalculator, QMuTildaCalculator, ParBound, UpperLimitScan, PlotBands
 
 from fastprof_utils import make_llh, make_hypos, init_calc, try_loading_results
 
@@ -139,11 +139,11 @@ def run(argv = None) :
     print('Running with POI %s, bounds %s, and %d iteration(s).' % (str(calc.minimizer.init_pois), str(calc.minimizer.bounds), niter))
   
     for lr in raster.lrs.values() :
-      test_hypo = lr.hypo
-      gen_hypo = llh.profile_nps(test_hypo.pois)
+      test_hypo = lr.hypo.pois
       tmu_A0 = lr.test_statistics['tmu_A0']
-      gen0_hypo = gen_hypo.clone().set(list(llh.pois)[0], 0)
-      clsb = PValueSampler(llh, test_hypo, print_freq=options.print_freq, bounds=par_bounds, debug=options.debug, niter=niter, tmu_Amu=tmu_A0, tmu_A0=tmu_A0, gen_hypo=gen_hypo)
+      gen0_hypo = dict(test_hypo)
+      gen0_hypo[list(llh.pois)[0]] = 0
+      clsb = PValueSampler(llh, test_hypo, print_freq=options.print_freq, bounds=par_bounds, debug=options.debug, niter=niter, tmu_Amu=tmu_A0, tmu_A0=tmu_A0, gen_hypo=test_hypo)
       cl_b = PValueSampler(llh, test_hypo, print_freq=options.print_freq, bounds=par_bounds, debug=options.debug, niter=niter, tmu_Amu=tmu_A0, tmu_A0=tmu_A0, gen_hypo=gen0_hypo)
       samplers_clsb.append(clsb)
       samplers_cl_b.append(cl_b)
@@ -215,8 +215,8 @@ def run(argv = None) :
 
   jdict = {}
   jdict['cl'] = options.cl
-  jdict['poi_name'] = model.poi(0).name
-  jdict['poi_unit'] = model.poi(0).unit
+  jdict['poi_name'] = llh.pois[list(llh.pois)[0]].name
+  jdict['poi_unit'] = llh.pois[list(llh.pois)[0]].unit
   if options.ntoys > 0 : 
     jdict['limit_sampling_CLs']    = limit_sampling_cls
   jdict['limit_asymptotic_CLs'] = limit_asy_fast_cls

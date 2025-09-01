@@ -19,6 +19,7 @@ import scipy.stats
 from scipy.interpolate import InterpolatedUnivariateSpline
 import os
 from abc import abstractmethod
+from .base import POIValues
 
 
 # -------------------------------------------------------------------------
@@ -204,7 +205,7 @@ class SamplesBase :
     Args:
       hypos : a list of hypothesis values at which to generate samples
     """
-    self.hypos = hypos
+    self.hypos = [ POIValues(hypo) for hypo in hypos ]
 
   @abstractmethod
   def bands(self, max_sigma : int) -> dict :
@@ -227,7 +228,7 @@ class SamplesBase :
     Returns:
       The list of all values of this parameter
     """
-    return [ hypo.pars[list(hypo.pars.keys())[par_index]] for hypo in self.hypos ]
+    return [ hypo.pois[list(hypo.pois.keys())[par_index]] for hypo in self.hypos ]
 
 
 # -------------------------------------------------------------------------
@@ -276,18 +277,19 @@ class Samples (SamplesBase) :
     self.file_root = file_root
     self.dists = {}
 
-  def file_name(self, hypo : float, suffix : str = '') -> str :
+
+  def file_name(self, hypo : dict, suffix : str = '') -> str :
     """Build the normalized file name for a hypothesis value
 
     Args:
-      hypo : a hypothesis value
+      hypo : hypothesis values
       suffix : an optional suffix (default: '')
     Returns :
       a normalized file name, without extension
     """
-    poi_vals = hypo.pars
-    fields = [ self.file_root ] + [ '%g' % val for val in poi_vals.values() ]
+    fields = [ self.file_root ] + [ '%g' % val for val in hypo.values() ]
     return '_'.join(fields) + suffix
+
 
   def generate_and_save(self, ntoys : int, break_locks : bool = False, sort_before_saving : bool = True) -> 'Samples' :
     """Generate and save the sampling distribution for all hypothesis values

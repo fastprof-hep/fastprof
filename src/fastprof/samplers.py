@@ -39,6 +39,7 @@ from .core import Model, Data
 from .test_statistics import QMu, QMuTilda
 from .sampling import SamplingDistribution
 from .minimizers import OptiMinimizer
+from .calculators import TMuCalculator
 
 
 # -------------------------------------------------------------------------
@@ -114,18 +115,18 @@ class Sampler :
       `self.dist`, the generated sampling distributions (dict mapping entries to distributions)
     """
     hypo_descr = ' ' + hypo_descr if hypo_descr is not None else ''
-    print('Generating POI hypothesis %s%s, starting at %s. Full gen hypo = ' % (str(self.gen_hypo.pois), hypo_descr, str(datetime.datetime.now())))
+    print('Generating POI hypothesis %s%s, starting at %s.' % (str(self.gen_hypo), hypo_descr, str(datetime.datetime.now())))
     start_time = timer()
     self.dist = { entry : SamplingDistribution(ntoys) for entry in self.entries }
     ntotal = 0
     for k in range(0, ntoys) :
       if k % self.print_freq == 0 or k == ntoys - 1 :
-        descr = 'in hypo %s%s [generation rate = %5.1f Hz]' % (str(self.gen_hypo.pois), hypo_descr, k/(timer() - start_time) if k > 0 else 0)
+        descr = 'in hypo %s%s [generation rate = %5.1f Hz]' % (str(self.gen_hypo), hypo_descr, k/(timer() - start_time) if k > 0 else 0)
         self.progress(k, ntoys, descr)
       success = False
       self.ntries = 0
       while not success :
-        if self.debug : print('DEBUG: iteration %d generating data for hypo %s.' % (k, str(self.gen_hypo.pois)))
+        if self.debug : print('DEBUG: iteration %d generating data for hypo %s.' % (k, str(self.gen_hypo)))
         data = self.llh.generate(self.gen_hypo)
         ntotal += 1
         self.ntries += 1
@@ -142,7 +143,7 @@ class Sampler :
         self.dist[entry].samples[k] = result[entry]
     end_time = timer()
     sys.stderr.write('\n')
-    print('Done with POI hypothesis %s, end time %s. Generated %d good toys (%d total), elapsed time = %g s' % (str(self.gen_hypo.pois), datetime.datetime.now(), ntoys, ntotal, end_time - start_time))
+    print('Done with POI hypothesis %s, end time %s. Generated %d good toys (%d total), elapsed time = %g s' % (str(self.gen_hypo), datetime.datetime.now(), ntoys, ntotal, end_time - start_time))
     return self.dist
 
 
@@ -273,7 +274,7 @@ class PValueSampler (Sampler) :
     """
     minimizer = OptiMinimizer(llh, self.method, niter=self.niter, floor=self.floor)
     lr = TMuCalculator(minimizer).compute_tmu(self.test_hypo)
-    if lr.tmu < 0 :
+    if lr.test_statistics['tmu'] < 0 :
       print('Warning: tmu <= 0 at toy iteration %d' % toy_iter)
       return None
     for bound in self.bounds :
@@ -289,9 +290,10 @@ class PValueSampler (Sampler) :
       print('DEBUG: fitting data with mu0 = %g and range = %g, %g -> t = %g, mu_hat = %g.' % (self.mu0, *self.poi_bounds, lr.tmu, lr.free_llh.pars))
       print(lr.free_llh.pars)
       print(lr.hypo_llh.pars)
-    poi = self.test_hypo.pars[list(self.test_hypo.pars.keys())[0]]
+    poi = self.test_hypo[list(self.test_hypo.keys())[0]]
     if self.use_qtilda :
-      q = QMuTilda(test_poi = poi, tmu = lr.tmu, best_poi = lr.free_llh.pars[0], tmu_Amu = self.tmu_Amu, tmu_A0 = self.tmu_A0)
+      q = QMuTilda(test_poi = poi, tmu = lr.test_statistics['tmu'], best_poi = lr.free_llh.pars[list(lr.free_llh.pars.keys())[0]].value,
+                   tmu_Amu = self.tmu_Amu, tmu_A0 = self.tmu_A0)
     else :
       q = QMu(test_poi = poi, tmu = lr.tmu, best_poi = lr.free_llh.pars[0])
     if self.debug :

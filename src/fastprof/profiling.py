@@ -281,6 +281,6 @@ class ProfileLikelihood (Likelihood) :
 
 
   def generate(self, poi_values : dict) -> 'ProfileLikelihood' :
-    data = self.model.generate(self.model.expected_pars(self.llh.check_pois(poi_values, )))
+    data = self.model.generate_data(self.model.expected_pars(self.check_pois(poi_values, )))
     return ProfileLikelihood(data, self.model.name + '_toy')
 

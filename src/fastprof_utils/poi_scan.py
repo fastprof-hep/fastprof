@@ -13,7 +13,7 @@ import numpy as np
 import json
 import time
 
-from fastprof import POIValues, OptiMinimizer, Raster, TMuCalculator, PLRScan1D, PLRScan2D
+from fastprof import OptiMinimizer, Raster, TMuCalculator, PLRScan1D, PLRScan2D
 from fastprof_utils import make_llh, make_hypos, init_calc, try_loading_results
 
 

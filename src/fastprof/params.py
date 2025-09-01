@@ -463,7 +463,7 @@ class Parameters :
       Returns:
         the value of the parameter
     """
-    return self.par_value(par)
+    return self.get(par)
 
 
   def set_pois(self, pois : np.ndarray) -> 'Parameters' :

@@ -1,4 +1,4 @@
-from fastprof import POIValues, Parameters, Model, Data, OptiMinimizer, Profiler, Raster, ParBound, POI, ProfileLikelihood
+from fastprof import Parameters, Model, Data, OptiMinimizer, Profiler, Raster, ParBound, POI, ProfileLikelihood
 
 from fastprof_utils import process_setval_list, process_setvals, process_setranges
 
@@ -68,7 +68,7 @@ def make_llh(options) :
 def make_hypos(llh, options) :
   if not hasattr(options, 'hypos') : return None
   try :
-    hypos = [ POIValues(setval_dict) for setval_dict in process_setval_list(options.hypos, llh) ]
+    hypos = [ setval_dict for setval_dict in process_setval_list(options.hypos, llh) ]
   except Exception as inst :
     raise ValueError(f"Could not parse list of hypothesis values '{options.hypos}' : expected |-separated list of variable assignments, failed with exception {inst}.")
   return hypos
