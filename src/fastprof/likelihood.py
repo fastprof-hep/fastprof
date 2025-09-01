@@ -248,6 +248,52 @@ class Likelihood :
     pass
 
 
+  def covariance_matrix(self, pois : dict) -> np.ndarray :
+    """Return the covariance matrix of the POIs
+
+      Computes the covariance matrix of the POIs at the value specified
+      by `pois`.
+
+      Args:
+         pois : parameter values at which to compute the covariance
+      Returns:
+         the covariance matrix of the POIs
+    """
+    return None
+
+
+  def parabolic_errors(self, pois : dict = None, covmat : np.array = None) -> np.ndarray :
+    """Return the parabolic uncertaintiees of the POIs
+
+      Extract the parabolic uncertainties of the POIs
+      from the diagonal of the covariance matrix.
+
+      Args:
+         pois : parameter values at which to compute the covariance
+      Returns:
+         the parabolic uncertaintiees of the POIs
+    """
+    cov = covmat if covmat is not None else self.covariance_matrix(pois)
+    errors = np.sqrt(cov.diagonal())
+    return { poi : errors[i] for i, poi in enumerate(self.pois) }
+
+
+  def correlation_matrix(self, pois : dict = None, covmat : np.array = None) -> np.ndarray :
+    """Return the correlation matrix of the POIs
+
+      Compute the correlation matrix of the POIs from their
+      covariance matrix.
+
+      Args:
+         pois : parameter values at which to compute the covariance
+      Returns:
+         the correlation matrix of the POIs
+    """
+    cov = covmat if covmat is not None else self.covariance_matrix(pois)
+    errors = np.sqrt(cov.diagonal())
+    return (cov.T / errors).T / errors
+
+
 
 # -------------------------------------------------------------------------
 class ReparamLikelihood (Likelihood) :

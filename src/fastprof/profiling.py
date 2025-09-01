@@ -300,3 +300,28 @@ class ProfileLikelihood (Likelihood) :
       self.data.save_with_model(filename, flavor)
     else :
       self.model.save(filename, flavor)
+
+
+  def covariance_matrix(self, pois : dict) -> np.ndarray :
+    """Return the covariance matrix of the POIs
+
+      Computes the covariance matrix of the POIs at the value specified
+      by `pois`.
+
+      Args:
+         pois : parameter values at which to compute the covariance
+      Returns:
+         the covariance matrix of the POIs
+    """
+    hess = self.model.hessian(self.model.expected_pars(pois), self.data)
+    try:
+      return np.linalg.inv(hess)
+    except np.linalg.LinAlgError :
+      return None
+
+
+  def plot(self, pois : dict, channel_names : str = None, only : list = None, exclude : list = None,
+           canvas : tuple = (None, None), labels : bool = True, stack : bool = False, figsize=(8,6),
+           bin_width : float = None, logy : bool = False, legend : bool = True) :
+    return self.model.plot(self.model.expected_pars(pois), data=self.data, channel_names=channel_names, only=only, exclude=exclude,
+                           canvas=canvas, labels=labels, stack=stacj, figsize=figsize, bin_width=bin_width, logy=logy, legend=legend)

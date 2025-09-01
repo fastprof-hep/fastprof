@@ -530,55 +530,6 @@ class Model (Serializable) :
       print(traceback.format_exc())
       return None
 
-  def covariance_matrix(self, pars : Parameters, data : 'Data') -> np.ndarray :
-    """Return the covariance matrix of the POIs
-
-      Computes the covariance matrix of the POIs at the value specified
-      by `pars`, in the fit of the model to `data`.
-
-      Args:
-         pars : parameter values at which to compute the covariance
-         data : observed dataset for which to compute the likelihood
-      Returns:
-         the covariance matrix of the POIs
-    """
-    hess = self.hessian(pars, data)
-    try:
-      return np.linalg.inv(hess)
-    except np.linalg.LinAlgError :
-      return None
-
-  def parabolic_errors(self, pars : Parameters = None, data : 'Data' = None, covmat : np.array = None) -> np.ndarray :
-    """Return the parabolic uncertaintiees of the POIs
-
-      Extract the parabolic uncertainties of the POIs
-      from the diagonal of the covariance matrix. 
-
-      Args:
-         pars : parameter values at which to compute the covariance
-         data : observed dataset for which to compute the likelihood
-      Returns:
-         the parabolic uncertaintiees of the POIs
-    """
-    cov = covmat if covmat is not None else self.covariance_matrix(pars, data)
-    errors = np.sqrt(cov.diagonal())
-    return { poi : errors[i] for i, poi in enumerate(self.pois) }
-
-  def correlation_matrix(self, pars : Parameters = None, data : 'Data' = None, covmat : np.array = None) -> np.ndarray :
-    """Return the correlation matrix of the POIs
-
-      Compute the correlation matrix of the POIs from their
-      covariance matrix.
-
-      Args:
-         pars : parameter values at which to compute the covariance
-         data : observed dataset for which to compute the likelihood
-      Returns:
-         the correlation matrix of the POIs
-    """
-    cov = covmat if covmat is not None else self.covariance_matrix(pars, data)
-    errors = np.sqrt(cov.diagonal())
-    return (cov.T / errors).T / errors
 
   def plot(self, pars : Parameters, data : 'Data' = None, channel_names : str = None, only : list = None, exclude : list = None,
            variations : list = None, residuals : bool = False, canvas : tuple = (None, None), labels : bool = True, stack : bool = False, figsize=(8,6),
@@ -587,9 +538,9 @@ class Model (Serializable) :
 
       The plot is performed for the channel(s) specified by `channel_names`, or all channels
       if `None` is passed (default). Each channel is plotted on a separate subplot. If
-      a figure is provided by `canvas`, this is used for plotting, otherwise a new figure is 
+      a figure is provided by `canvas`, this is used for plotting, otherwise a new figure is
       created with dimention `figsize`.
-      
+
       The plot is performed for a single model, which must be of `binned_range` type.
       The event yields are plotted as a histogram, as a function of the channel
       observable.
@@ -612,7 +563,7 @@ class Model (Serializable) :
                       if not specified, plot unnormalized bin yields.
          logy       : if `True`, use a logarithmic scale on the Y axis
          legend     : if `True` (default), add a legend to the plot
-         labels     : if `True` (default), add labels to the legend 
+         labels     : if `True` (default), add labels to the legend
     """
     if not isinstance(only, list)    and only    is not None : only = [ only ]
     if not isinstance(exclude, list) and exclude is not None : exclude = [ exclude ]
@@ -621,7 +572,7 @@ class Model (Serializable) :
       nchan = len(channel_names)
       nrows = int(math.sqrt(nchan))
       ncols = int(nchan/nrows + 0.5)
-      if canvas == (None, None) : 
+      if canvas == (None, None) :
         fig, axs = plt.subplots(nrows, ncols, figsize=figsize, dpi=100, constrained_layout=True)
       else :
         fig, axs = canvas
@@ -642,7 +593,7 @@ class Model (Serializable) :
       grid = np.linspace(0, channel.nbins(), channel.nbins() + 1)
     else :
       raise ValueError("Channel '%s' is of an unsupported type" % channel.name)
-    if canvas == (None, None) : 
+    if canvas == (None, None) :
       fig, axs = plt.subplots(figsize=figsize, dpi=100, constrained_layout=True)
     else :
       fig, axs = canvas
@@ -688,7 +639,7 @@ class Model (Serializable) :
       counts = self.channel_n_exp(nexp=data.counts, channel=channel.name)
       yerrs = [ math.sqrt(n) if n > 0 else 0 for n in counts ]
       yvals = counts if not residuals else np.zeros(channel.nbins())
-      if isinstance(channel, BinnedRangeChannel) and bin_width is not None : 
+      if isinstance(channel, BinnedRangeChannel) and bin_width is not None :
         yvals *= bin_corrs
         yerrs *= bin_corrs
       axs.errorbar(xvals, yvals, xerr=[0]*channel.nbins(), yerr=yerrs, fmt='ko', label='Data' if labels else None, zorder=99)
@@ -713,11 +664,12 @@ class Model (Serializable) :
       axs.set_xlabel(channel.obs_name + ((' ['  + channel.obs_unit + ']') if channel.obs_unit != '' else ''))
       axs.set_ylabel('Events / %g %s ' % (bin_width, channel.obs_unit) if bin_width is not None else 'Events')
     elif isinstance(channel, SingleBinChannel) :
-      axs.tick_params(axis='x', which='both', bottom=False, labelbottom=False) # remove x ticks and labels 
+      axs.tick_params(axis='x', which='both', bottom=False, labelbottom=False) # remove x ticks and labels
       #axs.set_xlabel(channel.name)
       axs.set_ylabel('Events')
     return fig, axs
     #plt.bar(np.linspace(0,self.sig.size - 1,self.sig.size), self.n_exp(pars), width=1, edgecolor='b', color='', linestyle='dashed')
+
 
   def expected_pars(self, pois : dict, minimizer : 'NPMinimizer' = None) -> Parameters :
     """Return a :class:`Parameters` object for a set of POI values
