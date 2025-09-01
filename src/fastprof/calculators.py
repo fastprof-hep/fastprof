@@ -22,6 +22,8 @@ from .minimizers import POIMinimizer, OptiMinimizer
 from .test_statistics import TMu, QMu, QMuTilda
 
 
+
+# -------------------------------------------------------------------------
 class TestStatisticCalculator :
   """Base class for test statistic computations
 
@@ -215,6 +217,7 @@ class TestStatisticCalculator :
 
 
 
+# -------------------------------------------------------------------------
 class TMuCalculator(TestStatisticCalculator) :
   """Calculator class for :math:`t_{\\mu}`
 
@@ -331,6 +334,8 @@ class TMuCalculator(TestStatisticCalculator) :
     return fast
 
 
+
+# -------------------------------------------------------------------------
 class QMuCalculator(TestStatisticCalculator) :
   """Calculator class for :math:`q_{\\mu}`
 
@@ -339,6 +344,7 @@ class QMuCalculator(TestStatisticCalculator) :
   the :math:`q_{\\mu}` test statistic defined in
   the :mod:`test_statistics.py` module.
   """
+
 
   def __init__(self, minimizer : POIMinimizer, verbosity : int = None) :
     """Initialize the `QMuCalculator` object
@@ -374,6 +380,7 @@ class QMuCalculator(TestStatisticCalculator) :
     return QMu(test_poi = lr.hypo[cls.poi(lr, 0)], tmu = lr.test_statistics['tmu'],
                best_poi = lr.free_fit.fitpars[cls.poi(lr, 0)].value, tmu_Amu = lr.test_statistics['tmu_A0'])
 
+
   def fill_pv(self, lr : LikelihoodRatio, bands : int = None) -> 'QMuCalculator' :
     """Fills p-value information from PLR data
 
@@ -404,6 +411,8 @@ class QMuCalculator(TestStatisticCalculator) :
     return self
 
 
+
+# -------------------------------------------------------------------------
 class QMuTildaCalculator(TestStatisticCalculator) :
   """Calculator class for :math:`\tilde{q}_{\\mu}`
 

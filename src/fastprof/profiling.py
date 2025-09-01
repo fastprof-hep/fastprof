@@ -214,6 +214,8 @@ class Profiler :
     return self.data.model.nll(self.min_pars, self.data, floor=floor)
 
 
+
+# -------------------------------------------------------------------------
 class ProfileLikelihood (Likelihood) :
   """Class representing the profile likelihood of a fastprof model
 
@@ -284,3 +286,17 @@ class ProfileLikelihood (Likelihood) :
     data = self.model.generate_data(self.model.expected_pars(self.check_pois(poi_values, )))
     return ProfileLikelihood(data, self.model.name + '_toy')
 
+
+  def save(self, filename : str, flavor : str = None) :
+    """Save the likelihood to file
+
+      Saves the likelihood information in a markup file
+
+      Args
+        filename: file name to save to
+        flavor: markup flavor (currently either 'json' or 'yaml')
+    """
+    if self.data is not None :
+      self.data.save_with_model(filename, flavor)
+    else :
+      self.model.save(filename, flavor)

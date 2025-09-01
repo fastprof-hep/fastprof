@@ -1,8 +1,7 @@
 from fastprof import Parameters, Model, Data, OptiMinimizer, Profiler, Raster, ParBound, POI, ProfileLikelihood
-
 from fastprof_utils import process_setval_list, process_setvals, process_setranges
-
 from importlib import import_module
+
 
 def make_model(options) :
   model = Model.create(options.model_file, verbosity=options.verbosity)
@@ -12,6 +11,7 @@ def make_model(options) :
   if hasattr(options, 'cutoff')     and options.cutoff     is not None : model.cutoff = options.cutoff
   if hasattr(options, 'setrange')   and options.setrange   is not None : process_setranges(options.setrange, model)
   return model
+
 
 def make_data(model, options) :
   if options.data_file :
@@ -52,11 +52,12 @@ def read_pois(poi_specs) :
       raise KeyError('ERROR: cannot build POI from invalid spec {poi_spec}')
   return pois
 
+
 def make_llh(options) :
   model = make_model(options)
   data = make_data(model, options)
   llh = ProfileLikelihood(data)
-  if options.reparam is None : return llh
+  if not hasattr(options, 'reparam') or options.reparam is None : return llh
   try :
     reparam_module = import_module(options.reparam)
     pois = read_pois(reparam_module.pois)

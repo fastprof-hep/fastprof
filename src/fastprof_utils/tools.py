@@ -8,21 +8,21 @@ from fastprof import Likelihood, POI
 import numpy as np
 
 
-def process_setvals(setvals : str, llh : Likelihood, check_val : bool = True) -> dict :
-  """Parse a set of model POI value assignments
+def process_setvals(setvals : str, llh : Likelihood, match_pois : bool = True, match_nps : bool = False,
+                    check_val : bool = True, scale_nps : bool = False) -> dict :
+
+  """Parse a set of model parameter value assignments
 
   The input string is expected in the form
-
   par1=val1,par2=val2,...
 
   The return value is then the dict
-
   { "par1" : val1, "par2" : val2, ...}
 
   The assignments are parsed, and not applied to the model
   parameters (the values of which are not stored in the model)
 
-  Exception are raised if the `parX` are not POIs of the
+  Exception are raised if the `parX` are not parameters of the
   model, or if the `valX` are not float values.
 
   Args:
@@ -39,16 +39,28 @@ def process_setvals(setvals : str, llh : Likelihood, check_val : bool = True) ->
     print(inst)
     raise ValueError("ERROR : invalid variable assignment specification '%s'." % setvals)
   for (var, val) in sets :
-    matching_pois = [ p for p in llh.pois.keys() if re.match(var + '$', p) ]
-    if len(matching_pois) == 0 : raise ValueError("No POIs matching '%s' defined in model." % var)
+    if match_pois :
+      matching_pois = [ p for p in llh.pois.keys() if re.match(var + '$', p) ]
+      if len(matching_pois) == 0 and not match_nps : raise ValueError("No POIs matching '%s' defined in model." % var)
+    else : matching_pois = []
+    if match_nps :
+      matching_nps = [ p for p in llh.model.nps.keys() if re.match(var + '$', p) ]
+      if len(matching_nps) == 0 and not match_pois : raise ValueError("No NPs matching '%s' defined in model." % var)
+    else : matching_nps = []
+    matching_all = matching_pois + matching_nps
+    if len(matching_all) == 0 : raise ValueError("No parameters matching '%s' defined in model." % var)
     try :
       float_val = float(val)
     except ValueError as inst :
-      if check_val : raise ValueError("Invalid numerical value '%s' in assignment to parameter(s) '%s'." % (val, var))
+      if check_val : raise ValueError("Invalid numerical value '%s' in assignment to variable(s) '%s'." % (val, var))
       float_val = None
-    for var in matching_pois :
+    for var in matching_all :
+      if match_nps and scale_nps and var in matching_nps and float_val is not None :
+        float_val = llh.model.nps[var].scaled_value(float_val) if float_val is not None else None
       par_dict[var] = float_val if float_val is not None else val
   return par_dict
+
+
 
 def process_values_spec(spec : str) :
   """Parse a set of model POI values

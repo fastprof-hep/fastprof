@@ -124,6 +124,8 @@ class POI (Serializable) :
     if self.unit is not None : sdict['unit'] = self.unit
 
 
+
+# -------------------------------------------------------------------------
 class Likelihood :
   """Class representing a likelihood function
 
@@ -234,7 +236,20 @@ class Likelihood :
     return None
 
 
+  def save(self, filename : str, flavor : str = None) :
+    """Save the likelihood to file
 
+      Saves the likelihood information in a markup file
+
+      Args
+        filename: file name to save to
+        flavor: markup flavor (currently either 'json' or 'yaml')
+    """
+    pass
+
+
+
+# -------------------------------------------------------------------------
 class ReparamLikelihood (Likelihood) :
   """Class representing a reparameterized likelihood function
 
@@ -249,6 +264,7 @@ class ReparamLikelihood (Likelihood) :
     other_pars    (dict)  : dict of (name : values) for non-POI numerical values
  """
 
+
   def __init__(self, llh : Likelihood, new_pois : dict, reparam, name : str = None, description : str = None, verbosity : int = 0) :
     """Initialize object attributes
       Args:
@@ -262,6 +278,7 @@ class ReparamLikelihood (Likelihood) :
       raise KeyError("Cannot reparameterize likelihood {llh.name} using function {reparam} since the signature of the function {signature(reparam).parameters.keys()} does not match the expected POIs {llh.pois}.")
     self.llh = llh
     self.reparam = reparam
+
 
   def eval_nll(self, poi_values : np.ndarray) -> float :
     """Conpute the -2 log L value
@@ -281,3 +298,16 @@ class ReparamLikelihood (Likelihood) :
 
   def generate(self, poi_values) -> Likelihood :
     return ReparamLikelihood(self.name + "_toy", self.llh.generate(poi_values), self.pois, self.reparam, 'Toy likelihood for {self.name}')
+
+
+  def save(self, filename : str, flavor : str = None) :
+    """Save the likelihood to file
+
+      Saves the likelihood information in a markup file
+
+      Args
+        filename: file name to save to
+        flavor: markup flavor (currently either 'json' or 'yaml')
+    """
+    print(f'WARNING: saving only the base likelihood of reparameterized likelihood {self.name}, not the reparameterization.')
+    self.llh.save(filename, flavor)

@@ -210,6 +210,7 @@ class Serializable :
 
 
 
+# -------------------------------------------------------------------------
 class POIValues(Serializable) :
   """Class describing an hypothesis on some or all of the likelihood POIs
 

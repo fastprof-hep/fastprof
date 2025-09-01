@@ -24,13 +24,15 @@ import math
 import numpy as np
 import itertools
 
-from .likelihood import POI
+
 from .params import Parameters
 from .core  import Model, Data
+from .likelihood import POI, Likelihood
+from .profiling import ProfileLikelihood
 from .norms import ExpressionNorm, FixedNorm
 from .sample import Sample
 from .channels  import SingleBinChannel, MultiBinChannel, BinnedRangeChannel
-  
+
 # -------------------------------------------------------------------------
 class ModelMerger :
   """Utility class to combine multiple models
@@ -145,7 +147,7 @@ class ChannelMerger :
   by `obs_bins`, while `obs_name` and `obs_unit` specify the observable.
 
   Attributes:
-    model (Model) : the model on which to act.
+    llh (ProfileLikelihood) : the likelihood on which to operate.
     channels_to_merge (list) : list of names of channels to merge.
     merged_name (str) : name of the merged channel.
     obs_bins (list) : list of (lo, hi) pairs, defining the range of the observable
@@ -156,14 +158,15 @@ class ChannelMerger :
     verbosity (int) : the verbosity of the output
     merged_samples (dict) : internal dict of samples for the merged channel.
   """
-  
-  def __init__(self, model : Model, channels_to_merge : list, merged_name : str,
+
+
+  def __init__(self, llh : ProfileLikelihood, channels_to_merge : list, merged_name : str,
                obs_bins : list = None, obs_name : str = None, obs_unit : str = '',
                verbosity : int = 0) :
     """Initialize the object
 
     Args:
-      model : the model on which to act.
+      llh : the likelihood on which to operate.
       channels_to_merge : list of names of channels to merge.
       merged_name : name of the merged channel.
       obs_bins : list of bin (lo, hi) values, for a merge into a BinnedRangeChannel.
@@ -171,7 +174,7 @@ class ChannelMerger :
       obs_unit : unit of the observable, for a merge into a BinnedRangeChannel.
       verbosity : the verbosity of the output
     """
-    self.model = model
+    self.llh = llh
     self.channels_to_merge = channels_to_merge
     self.merged_name = merged_name
     self.obs_bins = obs_bins
@@ -179,6 +182,7 @@ class ChannelMerger :
     self.obs_unit = obs_unit
     self.verbosity = verbosity
     self.merged_samples = {}
+
 
   def add_sample(self, sample) :
     """Internal function to add a new merged sample
@@ -191,6 +195,7 @@ class ChannelMerger :
       sample : Sample object to add to the list
     """
     self.merged_samples[sample.name] = Sample(sample.name, sample.norm, sample.nominal_norm, sample.nominal_yield, sample.impacts)
+
 
   def check(self) -> bool :
     """Perform checks on the merging inputs
@@ -205,13 +210,13 @@ class ChannelMerger :
       print('ERROR: cannot merge an empty list of channels')
       return False
     for channel in self.channels_to_merge[1:] :
-      if channel not in self.model.channels :
+      if channel not in self.llh.model.channels :
         print("ERROR: unknown channel '%s'." % channel)
         return False   
     self.merged_samples = {}
     longest_channel = None
     for channel in self.channels_to_merge :
-      chan = self.model.channels[channel]
+      chan = self.llh.model.channels[channel]
       if isinstance(chan, BinnedRangeChannel) :
         print("ERROR: cannot cannot merge channel '%s' of binned range type." % chan.name)
         return False
@@ -219,7 +224,7 @@ class ChannelMerger :
         longest_channel = chan
     for sample in longest_channel.samples.values() : self.add_sample(sample)
     for channel in self.channels_to_merge :
-      chan = self.model.channels[channel]
+      chan = self.llh.model.channels[channel]
       for sample in chan.samples : 
         if sample not in self.merged_samples :
           self.add_sample(chan.samples[sample])
@@ -231,12 +236,13 @@ class ChannelMerger :
             if par not in merged_sample.impacts : merged_sample.impacts[par] = 0
     return True
 
-  def merge(self) -> Model :
-    """Perform the channel merge for the model
+
+  def merge(self) -> ProfileLikelihood :
+    """Perform the channel merge
 
     Merges the channels specified in __init__ and returns
-    a new model where they are replaced by the merge.
-    The new model is a shallow copy of the original, except
+    a new likelihood where they are replaced by the merge.
+    The new likelihood is a shallow copy of the original, except
     for the merged channel.
 
     Returns:
@@ -246,7 +252,7 @@ class ChannelMerger :
     for merged_sample in self.merged_samples.values() :
       all_yields = []
       for channel in self.channels_to_merge :
-        chan = self.model.channels[channel]
+        chan = self.llh.model.channels[channel]
         if merged_sample.name in chan.samples :
           sample = chan.samples[merged_sample.name]
           all_yields.append(sample.nominal_yield/sample.nominal_norm*merged_sample.nominal_norm)
@@ -256,10 +262,10 @@ class ChannelMerger :
       for par in merged_sample.impacts :
         all_impacts = []
         for channel in self.channels_to_merge :
-          chan = self.model.channels[channel]
+          chan = self.llh.model.channels[channel]
           impact = [ 0 ]
           if merged_sample.name in chan.samples :
-            sample = self.model.channels[channel].samples[merged_sample.name]
+            sample = self.llh.model.channels[channel].samples[merged_sample.name]
             if par in sample.impacts : impact = sample.impacts[par]
             if isinstance(impact, (int, float)) : impact = [ impact ]
           all_impacts.extend(impact)
@@ -267,7 +273,7 @@ class ChannelMerger :
     if self.obs_bins is None :
       merged_bins = []
       for channel in self.channels_to_merge :
-        chan = self.model.channels[channel]
+        chan = self.llh.model.channels[channel]
         if isinstance(chan, SingleBinChannel) :
           merged_bins.append(channel)
         elif isinstance(chan, MultiBinChannel) :
@@ -279,7 +285,7 @@ class ChannelMerger :
       merged_bins = [ { 'lo_edge' : obs_bin[0], 'hi_edge' : obs_bin[1] } for obs_bin in self.obs_bins ]
     merged_channels = {}
     merged_added = False
-    for channel in self.model.channels.values() :
+    for channel in self.llh.model.channels.values() :
       if channel.name not in self.channels_to_merge :
         merged_channels[channel.name] = channel
       elif not merged_added :
@@ -288,10 +294,13 @@ class ChannelMerger :
         else :
           merged_channels[self.merged_name] = BinnedRangeChannel(self.merged_name, merged_bins, self.obs_name, self.obs_unit, self.merged_samples)    
         merged_added = True
-    return Model(self.model.name, self.model.pois, self.model.nps, self.model.aux_obs, merged_channels, self.model.expressions,
-                 self.model.use_linear_nps, self.model.variations, self.model.description, self.model.verbosity)
+    new_model = Model(self.llh.model.name, self.llh.model.pois, self.llh.model.nps, self.llh.model.aux_obs, merged_channels, self.llh.model.expressions,
+                      self.llh.model.use_linear_nps, self.llh.model.variations, self.llh.model.description, self.llh.model.verbosity)
+    new_data = merge_data(merged_model)
+    return ProfileLikelihood(new_data)
  
-  def merge_data(self, data : Data, merged_model : Model) -> Data :
+
+  def merge_data(self, merged_model : Model) -> Data :
     """Perform the channel merge for the data
 
     Returns a dataset where the channels are merged
@@ -306,14 +315,15 @@ class ChannelMerger :
     if not self.check() : return None
     merged_counts = []
     merged_added = False
-    for channel in self.model.channels :
+    for channel in self.llh.model.channels :
       if channel not in self.channels_to_merge :
-        merged_counts.extend(self.model.channel_n_exp(nexp=data.counts, channel=channel))
+        merged_counts.extend(self.llh.model.channel_n_exp(nexp=data.counts, channel=channel))
       elif not merged_added :
         for merged_channel in self.channels_to_merge : 
-          merged_counts.extend(self.model.channel_n_exp(nexp=data.counts, channel=merged_channel))
+          merged_counts.extend(self.llh.model.channel_n_exp(nexp=data.counts, channel=merged_channel))
         merged_added = True
     return Data(merged_model, merged_counts, data.aux_obs)
+
 
 
 # -------------------------------------------------------------------------
@@ -479,6 +489,8 @@ class ModelReparam :
           else :
             raise KeyError("Cannot remove '%s' as it is used to normalize sample '%s' of channel '%s'. Please provide a numerical value to use as a replacement." % (name, sample.name, channel.name))
 
+
+
 # -------------------------------------------------------------------------
 class NPPruner :
   """Utility class to prune away model NPs
@@ -508,6 +520,7 @@ class NPPruner :
     self.model = model
     self.verbosity = verbosity
 
+
   def prune(self, min_impact : float = 1E-3) :
     """Perform the pruning
 
@@ -526,6 +539,7 @@ class NPPruner :
         for pruned_np in pruned_nps : 
           if pruned_np in sample.impacts : sample.impacts.pop(pruned_np)
     return self.remove_nps({ par : None for par in pruned_nps })
+
 
   def remove_nps(self, par_values : dict, clone_model : bool = False) :
     """Remove NPs from the model
