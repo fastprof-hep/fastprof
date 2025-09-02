@@ -9,7 +9,7 @@ import numpy as np
 
 
 def process_setvals(setvals : str, llh : Likelihood, match_pois : bool = True, match_nps : bool = False,
-                    check_val : bool = True, scale_nps : bool = False) -> dict :
+                    check_val : bool = True) -> dict :
 
   """Parse a set of model parameter value assignments
 
@@ -55,7 +55,7 @@ def process_setvals(setvals : str, llh : Likelihood, match_pois : bool = True, m
       if check_val : raise ValueError("Invalid numerical value '%s' in assignment to variable(s) '%s'." % (val, var))
       float_val = None
     for var in matching_all :
-      if match_nps and scale_nps and var in matching_nps and float_val is not None :
+      if match_nps and var in matching_nps and float_val is not None :
         float_val = llh.model.nps[var].scaled_value(float_val) if float_val is not None else None
       par_dict[var] = float_val if float_val is not None else val
   return par_dict
