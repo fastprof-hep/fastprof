@@ -45,6 +45,7 @@ class Channel(Serializable) :
                       to the sample objects (see :class:`Sample`).
   """
 
+
   def __init__(self, name : str = '', samples : dict = None) :
     """Initializes the Channel class
 
@@ -65,6 +66,7 @@ class Channel(Serializable) :
     """
     pass
 
+
   def sample(self, name : str) :
     """Access a sample by name
 
@@ -75,6 +77,7 @@ class Channel(Serializable) :
       the named sample, or `None` if not defined
     """
     return self.samples[name] if name in self.samples else None
+
 
   def pdf_type(self) -> str :
     """Return the type of PDF implemented by the channel.
@@ -88,6 +91,7 @@ class Channel(Serializable) :
     """
     return 'poisson'
 
+
   def __str__(self) -> str :
     """Returns a description string
 
@@ -95,6 +99,7 @@ class Channel(Serializable) :
         the object description
     """
     return 'Channel ' + self.string_repr(verbosity = 1)
+
 
   def string_repr(self, verbosity : int = 1, pre_indent : str = '', indent : str = '   ') -> str :
     """Return a string representation of the object
@@ -116,6 +121,7 @@ class Channel(Serializable) :
       for sample in self.samples.values() : rep += '\n%s  o Sample ' % pre_indent + sample.string_repr(verbosity, pre_indent=pre_indent+'    ', indent=indent)
     return rep
 
+
   def load_dict(self, sdict : dict) -> 'Channel' :
     """Load object information from a dictionary of markup data
 
@@ -132,6 +138,7 @@ class Channel(Serializable) :
       self.samples[sample.name] = sample
     return self
 
+
   def fill_dict(self, sdict : dict) :
     """Save information to a dictionary of markup data
 
@@ -141,6 +148,7 @@ class Channel(Serializable) :
     sdict['name'] = self.name
     sdict['samples'] = []
     for sample in self.samples.values() : sdict['samples'].append(sample.dump_dict())
+
 
   def load_dataset_dict(self, sdict : dict, counts : np.array) :
     """Load observed dataset information from markup
@@ -157,7 +165,8 @@ class Channel(Serializable) :
       raise KeyError("Data channel definition must contain a 'name' field")
     if sdict['name'] != self.name :
       raise ValueError("Cannot load channel data defined for channel '%s' into channel '%s'" % (sdict['name'], self.name))
-    
+
+
   def save_dataset_dict(self, sdict : dict, counts : np.array) :
     """Save observed dataset information from markup
     
@@ -174,6 +183,7 @@ class Channel(Serializable) :
       raise ValueError("Cannot save channel data counts of length %d for channel '%s' with %d bins" % (len(counts), self.name, self.nbins()))
 
 
+
 # -------------------------------------------------------------------------
 class SingleBinChannel(Channel) :
   """Class representing a model channel consisting of a single bin
@@ -186,7 +196,9 @@ class SingleBinChannel(Channel) :
      samples (dict) : the channel samples as a { name: object } dict (see :class:`Sample`).
   """
 
+
   type_str = 'bin'
+
 
   def __init__(self, name : str = '', samples : dict = None) :
     """Initialize a SingleBinChannel instance
@@ -196,6 +208,7 @@ class SingleBinChannel(Channel) :
         samples  : channel samples, as a { name : object } dict
    """
     super().__init__(name, samples)
+
 
   def clone(self) -> 'SingleBinChannel' :
     """Clone the channel object
@@ -208,6 +221,7 @@ class SingleBinChannel(Channel) :
     """
     return SingleBinChannel(self.name, { sample.name : sample.clone() for sample in self.samples.values() })
 
+
   def nbins(self) -> int :
     """Return the number of bins in the channel
 
@@ -215,6 +229,7 @@ class SingleBinChannel(Channel) :
         the number of bins
     """
     return 1
+
 
   def load_dict(self, sdict : dict) :
     """Load object information from a dictionary of markup data
@@ -229,6 +244,7 @@ class SingleBinChannel(Channel) :
     if self.load_field('type', sdict, SingleBinChannel.type_str, str) != SingleBinChannel.type_str :
       raise ValueError("Trying to load a BinnedRangeChannel from channel data of type '%s'" % sdict['type'])
     return self
+
 
   def fill_dict(self, sdict) :
     """Save information to a dictionary of markup data
@@ -259,6 +275,7 @@ class SingleBinChannel(Channel) :
       raise KeyError("No 'counts' section defined for data channel '%s' in specified markup file." % self.name)
     counts[0] = sdict['counts']
 
+
   def save_dataset_dict(self, sdict : dict, counts : np.array) :
     """Save observed dataset information from markup
     
@@ -273,6 +290,7 @@ class SingleBinChannel(Channel) :
     super().save_dataset_dict(sdict, counts)
     sdict['type'] = SingleBinChannel.type_str
     sdict['counts'] = int(counts[0])
+
 
 
 # -------------------------------------------------------------------------
@@ -296,7 +314,9 @@ class BinnedRangeChannel(Channel) :
      obs_unit (str): unit of the continuous observable
   """
 
+
   type_str = 'binned_range'
+
 
   def __init__(self, name : str = '', bins : list = None, obs_name : str = '', obs_unit : str = '', samples : dict = None) :
     """Initialize a BinnedRangeChannel instance
@@ -313,6 +333,7 @@ class BinnedRangeChannel(Channel) :
     self.bins = bins if bins is not None else []
     self.obs_name = obs_name
     self.obs_unit = obs_unit
+
 
   def clone(self) -> 'BinnedRangeChannel' :
     """Clone the channel object
@@ -335,6 +356,7 @@ class BinnedRangeChannel(Channel) :
     """
     return len(self.bins)
 
+
   def load_dict(self, sdict : dict) :
     """Load object information from a dictionary of markup data
 
@@ -352,6 +374,7 @@ class BinnedRangeChannel(Channel) :
     self.obs_unit = self.load_field('obs_unit', sdict, '', str)
     return self
 
+
   def fill_dict(self, sdict) :
     """Save information to a dictionary of markup data
 
@@ -364,6 +387,7 @@ class BinnedRangeChannel(Channel) :
     sdict['obs_unit'] = self.obs_unit
     sdict['bins'] = self.bins
     sdict['samples'] = sdict.pop('samples') # reorder to have samples at end
+
 
   def load_dataset_dict(self, sdict : dict, counts : np.array) :
     """Load observed data information from markup
@@ -389,6 +413,7 @@ class BinnedRangeChannel(Channel) :
                          (b, self.name, bin_data['lo_edge'], bin_data['hi_edge'], self.bins[b]['lo_edge'], self.bins[b]['hi_edge']))
       counts[b] = bin_data['counts']
 
+
   def save_dataset_dict(self, sdict : dict, counts : np.array) :
     """Save observed data information from markup
     
@@ -411,6 +436,7 @@ class BinnedRangeChannel(Channel) :
       bin_data['hi_edge'] = bin_spec['hi_edge']
       bin_data['counts'] = int(counts[b])
       sdict['bins'].append(bin_data)
+
 
   def string_repr(self, verbosity = 1, pre_indent = '', indent = '   ') :
     """Return a string representation of the object
@@ -452,8 +478,10 @@ class MultiBinChannel(Channel) :
                       to the sample objects (see :class:`Sample`).
      bins (list) : list of channel bin names 
   """
+
  
   type_str = 'multi_bin'
+
 
   def __init__(self, name : str = '', bins : list = None, samples : dict = None) :
     """Initialize the MultiBinChannel class
@@ -466,6 +494,7 @@ class MultiBinChannel(Channel) :
     super().__init__(name, samples)
     self.bins = bins if bins is not None else {}
 
+
   def clone(self) -> 'MultiBinChannel' :
     """Clone the channel object
     
@@ -477,6 +506,7 @@ class MultiBinChannel(Channel) :
     """
     return MultiBinChannel(self.name, copy.deepcopy(self.bins), { sample.name : sample.clone() for sample in self.samples.values() })
 
+
   def nbins(self) -> int :
     """Returns the number of bins in the channel
 
@@ -484,6 +514,7 @@ class MultiBinChannel(Channel) :
         the number of bins
     """
     return len(self.bins)
+
 
   def load_dict(self, sdict : dict) :
     """Load object information from a dictionary of markup data
@@ -500,6 +531,7 @@ class MultiBinChannel(Channel) :
     self.bins = sdict['bins']
     return self
 
+
   def fill_dict(self, sdict : dict) :
     """Save information to a dictionary of markup data
 
@@ -510,6 +542,7 @@ class MultiBinChannel(Channel) :
     sdict['type'] = MultiBinChannel.type_str
     sdict['bins'] = self.bins
     sdict['samples'] = sdict.pop('samples') # reorder to have samples at end
+
 
   def load_dataset_dict(self, sdict : dict, counts : np.array) :
     """Load observed dataset information from markup
@@ -534,6 +567,7 @@ class MultiBinChannel(Channel) :
         raise ValueError("Bin %d in data channel '%s' has name '%s', but the model specifies name '%s'." % (b, self.name, bin_data['name'], self.bins[b]))
       counts[b] = bin_data['counts']
 
+
   def save_dataset_dict(self, sdict : dict, counts : np.array) :
     """Save observed dataset information from markup
     
@@ -553,6 +587,7 @@ class MultiBinChannel(Channel) :
       bin_data['name'] = bin_name
       bin_data['counts'] = int(counts[b])
       sdict['bins'].append(bin_data)
+
 
   def string_repr(self, verbosity = 1, pre_indent = '', indent = '   ') :
     """Return a string representation of the object
@@ -578,6 +613,8 @@ class MultiBinChannel(Channel) :
       for sample in self.samples.values() : rep += '\n%s  o Sample ' % pre_indent + sample.string_repr(verbosity, pre_indent=pre_indent+'    ', indent=indent)
     return rep
 
+
+
 # -------------------------------------------------------------------------
 class GaussianChannel(Channel) :
   """Class representing a model channel with Gaussian bins
@@ -595,7 +632,10 @@ class GaussianChannel(Channel) :
      bins (list) : list of channel bin names 
      hessian (np.ndarray) : Hessian matrix (inverse of the covariance matrix)
   """
+
+
   type_str = 'gaussian'
+
 
   def __init__(self, name : str = '', bins : list = None, samples : dict = None,
                hessian : np.ndarray = None, covariance : np.ndarray = None) :
@@ -624,6 +664,7 @@ class GaussianChannel(Channel) :
     else :
       self.hessian = None
 
+
   def clone(self) -> 'GaussianChannel' :
     """Clone the channel object
     
@@ -636,6 +677,7 @@ class GaussianChannel(Channel) :
     return GaussianChannel(self.name, copy.deepcopy(self.bins), { sample.name : sample.clone() for sample in self.samples },
                            np.array(self.hessian) if self.hessian is not None else None)
 
+
   def nbins(self) -> int :
     """Returns the number of bins in the channel
 
@@ -643,6 +685,7 @@ class GaussianChannel(Channel) :
         the number of bins
     """
     return len(self.bins)
+
 
   def pdf_type(self) -> str :
     """Return the type of PDF implemented by the channel.
@@ -657,6 +700,7 @@ class GaussianChannel(Channel) :
       the PDF type
     """
     return 'gaussian'
+
 
   def load_dict(self, sdict : dict) :
     """Load object information from a dictionary of markup data
@@ -674,6 +718,7 @@ class GaussianChannel(Channel) :
     self.hessian = np.linalg.inv(sdict['covariance'])
     return self
 
+
   def fill_dict(self, sdict) :
     """Save information to a dictionary of markup data
 
@@ -685,6 +730,7 @@ class GaussianChannel(Channel) :
     sdict['bins'] = self.bins
     sdict['covariance'] = np.linalg.inv(self.hessian)
     sdict['samples'] = sdict.pop('samples') # reorder to have samples at end
+
 
   def load_dataset_dict(self, sdict : dict, obs : np.array) :
     """Load observed data information from markup
@@ -708,6 +754,7 @@ class GaussianChannel(Channel) :
       if bin_data['name'] != self.bins[b] :
         raise ValueError("Bin %d in data channel '%s' has name '%s', but the model specifies name '%s'." % (b, self.name, bin_data['name'], self.bins[b]))
       obs[b] = bin_data['obs']
+
 
   def save_dataset_dict(self, sdict : dict, obs : np.array) :
     """Save observed data information from markup

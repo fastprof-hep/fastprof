@@ -33,7 +33,7 @@ def make_parser() :
   parser.add_argument("-x", "--overwrite"     , action='store_true'          , help="Force a repeat of the computation, ignoring data in output file if it already exists.")
   parser.add_argument("-b", "--best-fit-mode" , type=str  , default='single' , help="Best-fit computation: at all points (all), at best point (single) or just the best fixed fit (best_fixed)")
   parser.add_argument("-r", "--setrange"      , type=str  , default=None     , help="List of variable range changes, in the form var1=[min1]:[max1],var2=[min2]:[max2],...")
-  parser.add_argument(      "--linear-nps"       , action='store_true'         , help="Use linear NP impacts")
+  parser.add_argument(      "--linear-nps"    , action='store_true'         , help="Use linear NP impacts")
   parser.add_argument("-i", "--iterations"    , type=int  , default=1        , help="Number of iterations to perform for NP computation")
   parser.add_argument(      "--regularize"    , type=float, default=None     , help="Set loose constraints at specified N_sigmas on free NPs to avoid flat directions")
   parser.add_argument(      "--cutoff"        , type=float, default=None     , help="Cutoff to regularize the impact of NPs")

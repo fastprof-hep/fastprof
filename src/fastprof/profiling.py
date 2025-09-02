@@ -38,7 +38,10 @@ class Profiler :
         and the hypothesis NP values used as reference point (stored by the
         minimization routine).
   """
+
+
   optimize_einsum = True
+
 
   def __init__(self, data : Data, verbosity : int = 0) :
     """Initialize the Profiler object
@@ -50,6 +53,7 @@ class Profiler :
     self.verbosity = verbosity
     self.min_pars = None
     self.min_deltas = None
+
 
   def pq_einsum(self, hypo : Parameters) -> (np.ndarray, np.ndarray) :
     """Non-public helper function to compute minimization inputs
@@ -90,6 +94,7 @@ class Profiler :
       print('C.daux = \n', model.constraint_hessian.dot(hypo.np_values - self.data.aux_obs))
     return (p,q)
 
+
   def pq_einsum_poisson(self, n_nom : np.ndarray, obs : np.ndarray,impacts : np.ndarray) -> (np.ndarray, np.ndarray) :
     """Non-public helper function to compute minimization inputs for Poisson channels
 
@@ -124,6 +129,7 @@ class Profiler :
     p = np.einsum('i,ia,ib->ab', obs, ratio_impacts, ratio_impacts, optimize=self.optimize_einsum)
     return (p,q)
 
+
   def pq_einsum_gaussian(self, n_nom : np.ndarray, obs : np.ndarray, impacts : np.ndarray) -> (np.ndarray, np.ndarray) :
     """Non-public helper function to compute minimization inputs for Gaussian channels
 
@@ -151,6 +157,7 @@ class Profiler :
     q = np.einsum('ia,ij,j->a', n_nom_impacts, hessian, delta_obs, optimize=self.optimize_einsum)
     p = np.einsum('ia,ij,jb->ab', n_nom_impacts, hessian, n_nom_impacts, optimize=self.optimize_einsum)
     return (p,q)
+
 
   def profile(self, hypo : Parameters) -> Parameters :
     """Compute the best-fit NP values for a given POI hypothesis
@@ -195,6 +202,7 @@ class Profiler :
       print('obtained deltas = ', deltas)
       print('profiled nps = ', nps)
     return self.min_pars
+
 
   def profile_nll(self, hypo : Parameters, floor : float = None) -> float :
     """Compute the best-fit NLL for a given POI hypothesis
