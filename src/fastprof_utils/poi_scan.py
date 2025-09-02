@@ -13,8 +13,8 @@ import numpy as np
 import json
 import time
 
-from fastprof import Model, Data, Parameters, POIHypo, OptiMinimizer, Raster, TMuCalculator, PLRScan1D, PLRScan2D
-from fastprof_utils import make_model, make_data, make_hypos, init_calc, try_loading_results
+from fastprof import OptiMinimizer, Raster, TMuCalculator, PLRScan1D, PLRScan2D
+from fastprof_utils import make_llh, make_hypos, init_calc, try_loading_results
 
 
 ####################################################################################################################################
@@ -25,6 +25,7 @@ def make_parser() :
   parser.description = __doc__
   parser.add_argument("-m", "--model-file"    , type=str  , required=True    , help="Name of markup file defining model")
   parser.add_argument("-d", "--data-file"     , type=str  , default=None     , help="Use the dataset stored in the specified markup file")
+  parser.add_argument("-p", "--reparam"       , type=str  , default=None     , help="Specify a reparameterization applied to the model")
   parser.add_argument("-a", "--asimov"        , type=str  , default=None     , help="Use an Asimov dataset for the specified POI values (format: 'poi1=xx,poi2=yy'")
   parser.add_argument("-y", "--hypos"         , type=str  , default=None     , help="List of POI hypothesis values (poi1=val1,poi2=val2#...)")
   parser.add_argument("-c", "--cl"            , type=str  , default="1"      , help="Confidence levels at which to compute the limit, either integers (nsigmas) or floats (CL)")
@@ -56,28 +57,25 @@ def run(argv = None) :
   results_file = options.output_file + '_results.json'
   raster_file = options.output_file + '_raster.json'
 
-  model = make_model(options)
-  data = make_data(model, options)
-  hypos = make_hypos(model, options)
+  llh = make_llh(options)
+  hypos = make_hypos(llh, options)
   
-  raster = try_loading_results(model, raster_file, options, hypos)
-  if options.hypos is None : hypos = [ hypo for hypo in raster.plr_data ]
+  raster = try_loading_results(llh, raster_file, options, hypos)
+  if options.hypos is None : hypos = [ hypo for hypo in raster.lrs ]
   pois = Raster.have_compatible_pois(hypos)
   if pois is None : raise ValueError("Hypotheses '%s' are not compatible (different POIs or different POI ordering)." % ', '.join([str(hypo) for hypo in hypos]))
   if options.verbosity > 1 : 
     print('Will scan the following hypotheses : \n- %s' % '\n- '.join([str(hypo) for hypo in hypos]))
-
   if raster is None :
-    calc = TMuCalculator(OptiMinimizer(niter=options.iterations, verbosity=options.verbosity).set_pois(model), verbosity=options.verbosity)
+    calc = TMuCalculator(OptiMinimizer(llh, niter=options.iterations, verbosity=options.verbosity))
     if options.verbosity > 1 : 
       prof_pois = set(calc.minimizer.free_pois()) - set(pois)
-      if len(prof_pois) > 0 : print('Will profile over POI(s) %s.' % ','.join(prof_pois)) 
+      if len(prof_pois) > 0 : print('Will profile over POI(s) %s.' % ','.join(prof_pois))
     if len(pois) > 2 : raise ValueError('Currently not supporting more than 2 POIs for this operation')
     print('Producing PLR scan with POI(s) %s, bounds %s.' % (str(pois), str(calc.minimizer.bounds)))
-
   if options.show_timing : comp_start_time = time.time()
   if raster is None :
-    raster = calc.compute_fast_results(hypos, data, free_fit=options.best_fit_mode)
+    raster = calc.compute_fast_results(hypos, free_fit=options.best_fit_mode)
     raster.save(raster_file)
   if options.show_timing : comp_stop_time = time.time()
 
@@ -90,7 +88,7 @@ def run(argv = None) :
     print(inst)
     print("Could not parse CL/nsigmas specification, expected comma-separated list of float values, got '%s'." % options.cl)
     return
-  
+
   linestyles = options.linestyle.split(',')
   if len(linestyles) == 0 : linestyles = [ 'solid' ]
   if len(linestyles) < len(cl_values) : linestyles.extend([linestyles[-1]]*(len(cl_values) - len(linestyles)))
@@ -119,7 +117,7 @@ def run(argv = None) :
       cl_dict = {}
       cl_dict['cl'] = poi_scan.cl()
       cl_dict['poi_name'] = poi_name
-      cl_dict['poi_unit'] = model.pois[poi_name].unit
+      cl_dict['poi_unit'] = llh.pois[poi_name].unit
       cl_dict['central_value']  = interval[0] if interval is not None else None
       cl_dict['uncertainty_up'] = interval[1] if interval is not None else None
       cl_dict['uncertainty_dn'] = interval[2] if interval is not None else None

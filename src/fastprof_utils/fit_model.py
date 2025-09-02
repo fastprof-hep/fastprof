@@ -18,8 +18,8 @@ __author__ = "N. Berger <Nicolas.Berger@cern.ch"
 
 import os, sys
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
-from fastprof import Model, Data, OptiMinimizer, NPMinimizer, QMuTildaCalculator, PlotPOIs, PlotNPs, PlotParams
-from fastprof_utils import process_setvals, process_setranges
+from fastprof import Likelihood, OptiMinimizer, QMuTildaCalculator, PlotPOIs, PlotNPs, PlotParams
+from fastprof_utils import make_llh, make_hypos
 import matplotlib.pyplot as plt
 import numpy as np
 import json
@@ -59,88 +59,67 @@ def run(argv = None) :
     return
 
   if options.output_file is not None and options.output_file.endswith('.json') : options.output_file = options.output_file[:-5]
-
   if options.show_timing : start_time = time.time()
 
-  model = Model.create(options.model_file, use_linear_nps=options.linear_nps, verbosity=options.verbosity)
-  if model == None : raise ValueError('No valid model definition found in file %s.' % options.model_file)
-  if options.regularize is not None : model.set_gamma_regularization(options.regularize)
-  if options.cutoff is not None : model.cutoff = options.cutoff
-  if options.setrange is not None : process_setranges(options.setrange, model)
-
-  if options.data_file :
-    data = Data(model).load(options.data_file)
-    if data is None : raise ValueError('No valid dataset definition found in file %s.' % options.data_file)
-    print('Using dataset stored in file %s.' % options.data_file)
-  elif options.asimov is not None :
-    try :
-      sets = process_setvals(options.asimov, model)
-    except Exception as inst :
-      print(inst)
-      raise ValueError("ERROR : invalid POI specification string '%s'." % options.asimov)
-    data = model.generate_expected(sets)
-    print('Using Asimov dataset with parameters %s' % str(sets))
+  llh = make_llh(options)
+  hypos = make_hypos(llh, options)
+  if hypos is None :
+    hypo = None
+  elif len(hypos) > 1 :
+    raise ValueError('ERROR : expected only one hypothesis, got {hypos}.')
   else :
-    data = Data(model).load(options.model_file)
-
-  if options.hypo is not None :
-    try :
-      hypo_vals = process_setvals(options.hypo, model)
-    except Exception as inst :
-      print(inst)
-      raise ValueError("ERROR : invalid POI specification string '%s'." % options.hypo)
+    hypo = hypos[0] if len(hypo) == 1 else None
 
   if options.show_timing : comp_start_time = time.time()
-
-  opti = OptiMinimizer(method=options.method, verbosity=options.verbosity)
-  min_nll = opti.minimize(data)
-
+  opti = OptiMinimizer(llh, method=options.method, verbosity=options.verbosity)
+  min_nll = opti.minimize()
   if options.show_timing : comp_stop_time = time.time()
 
-  min_pars = opti.min_pars
+  min_pois = opti.min_pois
   print('\n== Best-fit: nll = %g @ at parameter values =' % min_nll)
-  print(min_pars)
+  print(min_pois)
 
   if options.output_file is not None :
     output_data = {}
     output_data['min_nll'] = min_nll
-    output_data['min_pars'] = min_pars.dict()
+    output_data['min_pois'] = min_pois.dict()
     output_data['POIs'] = {}
-  covariance = model.covariance_matrix(min_pars, data)
-  errors = model.parabolic_errors(covmat=covariance) if covariance is not None else None
-  correlation = model.correlation_matrix(covmat=covariance) if covariance is not None else None
+  covariance = llh.covariance_matrix(min_pois)
+  errors = llh.parabolic_errors(covmat=covariance) if covariance is not None else None
+  correlation = llh.correlation_matrix(covmat=covariance) if covariance is not None else None
+
   print('\n== POI values :')
-  for par in model.pois.keys() :
-    print('%-20s = %10g +/- %10g' % (par, min_pars[par], errors[par] if errors is not None else np.nan))
+  for par in llh.pois :
+    print('%-20s = %10g +/- %10g' % (par, min_pois[par], errors[par] if errors is not None else np.nan))
     if options.output_file is not None :
       output_data['POIs'][par] = {}
-      output_data['POIs'][par]['best_fit_value'] = min_pars[par]
+      output_data['POIs'][par]['best_fit_value'] = min_pois[par]
       output_data['POIs'][par]['uncertainty'] = errors[par] if errors is not None else None
   if correlation is not None :
-    print('\n== Correlation matrix [%s]:' % ' '.join(model.pois.keys()))
+    print('\n== Correlation matrix [%s]:' % ' '.join(llh.pois.keys()))
     print(correlation)
   else :
     print('\n== Covariance matrix is singular')
   if options.output_file is not None :
     output_data['correlation_matrix'] = correlation.tolist() if correlation is not None else None
-    poi_plotter = PlotPOIs(min_pars, data)
+    poi_plotter = PlotPOIs(min_pois, data)
     poi_plotter.plot_pois(sym_errors=errors)
     plt.savefig('%s_pois.png' % options.output_file)
     poi_plotter.plot_covariance()
     plt.savefig('%s_poi_covariance.png' % options.output_file)
     poi_plotter.plot_correlation()
     plt.savefig('%s_poi_correlation.png' % options.output_file)
-    np_plotter = PlotNPs(min_pars)
+    np_plotter = PlotNPs(min_pois)
     np_plotter.pull_plot()
     plt.savefig('%s_pulls.png' % options.output_file)
     if options.all :
-      par_plotter = PlotParams(min_pars, data, error_samples = options.error_samples)
+      par_plotter = PlotParams(min_pois, data, error_samples = options.error_samples)
       if options.output_file is not None :
         output_data['All pars'] = {}
-        err_hi, err_lo = par_plotter.sampler.errors(par_plotter.samples, min_pars)
+        err_hi, err_lo = par_plotter.sampler.errors(par_plotter.samples, min_pois)
         for par in model.all_pars() :
           output_data['All pars'][par] = {}
-          output_data['All pars'][par]['best_fit_value'] = min_pars[par]
+          output_data['All pars'][par]['best_fit_value'] = min_pois[par]
           output_data['All pars'][par]['+err'] = err_hi[par]
           output_data['All pars'][par]['-err'] = err_lo[par]
       par_plotter.plot_pars()
@@ -150,20 +129,22 @@ def run(argv = None) :
       par_plotter.plot_correlation()
       plt.savefig('%s_allpars_correlation.png' % options.output_file)
 
-  if options.hypo is not None :
-    tmu = opti.tmu(hypo_vals, data)
-    print('\n== Profile-likelihood ratio tmu = %g for hypothesis' % tmu, hypo_vals)
-    print('-- Profiled NP values :\n' + str(opti.hypo_pars))
+  if hypo is not None :
+    calc = TMuCalculator(opti)
+    lr_tmu = calc.compute_fast_q(hypo)
+    tmu = lr_tmu.test_statistics['tmu']
+    print('\n== Profile-likelihood ratio tmu = %g for hypothesis' % tmu, hypo)
     if len(model.pois) == 1 :
+      poi = llh.pois[list(llh.pois)[0]]
       print('\n== Computing the q~mu test statistic')
-      asimov = model.generate_expected(0, NPMinimizer(data))
-      calc = QMuTildaCalculator(opti)
-      plr_data = calc.compute_fast_q(hypo_vals, data)
-      print('best-fit %s = % g' % (model.poi(0).name, opti.free_pars.pois[0]))
-      print('tmu         = % g' % plr_data.test_statistics['tmu'])
-      print('q~mu        = % g' % plr_data.test_statistics['q~mu'])
-      print('pv          = % g' % plr_data.pvs['pv'])
-      print('cls         = % g' % plr_data.pvs['cls'])
+      asimov_llh = llh.generate_asimov()
+      calc = QMuTildaCalculator(opti.clone(asimov_llh))
+      lr_qt = calc.compute_fast_q(hypo)
+      print('best-fit %s = % g' % (poi.name, lr_qt.free_llh.pois[poi.name].value))
+      print('tmu         = % g' % lr_qt.test_statistics['tmu'])
+      print('q~mu        = % g' % lr_qt.test_statistics['q~mu'])
+      print('pv          = % g' % lr_qt.pvs['pv'])
+      print('cls         = % g' % lr_qt.pvs['cls'])
 
   if options.show_timing :
     stop_time = time.time()
@@ -177,7 +158,7 @@ def run(argv = None) :
   if options.plot_result :
     plt.ion()
     plt.figure(1)
-    model.plot(min_pars, data=data, stack=True)
+    llh.plot(min_pois, stack=True)
     if options.log_scale : plt.yscale('log')
     plt.savefig('%s_result.png' % options.output_file)
 

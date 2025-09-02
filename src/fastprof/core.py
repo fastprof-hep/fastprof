@@ -7,7 +7,7 @@ The code is organized around the following classes:
 
     * The model two types of parameters:
 
-       * *Parameters of interest* (POIs), implemented as :class:`fastprof.elements.ModelPOI` objects
+       * *Parameters of interest* (POIs), implemented as :class:`fastprof.elements.POI` objects
 
        * *Nuisance parameters* (NPs), implemented as :class:`fastprof.elements.ModelNP` objects.
 
@@ -18,9 +18,7 @@ The code is organized around the following classes:
        * A number of samples, represented by :class:`fastprof.elements.Sample` objects, each defining a
          contribution to the expected bin yields.
 
-  * :class:`Parameters` : a class storing a set of values for model POIs and NPs.
-
-  * :class:`Data` : a class storing the observed data: the observed bin yields for each channel and the auxiliary observables for each NP.
+  * :class:`Data` : a class storing the observed data (the observed bin yields for each channel and the auxiliary observables for each NP) together with the corresponding model
 
   All the classes support loading from / saving to markup files. The basic mechanism for this is implemented in the :class:`fastprof.elements.Serializable` base class from which they all derive.
 """
@@ -29,277 +27,11 @@ import numpy as np
 import math, sys
 import matplotlib.pyplot as plt
 
-from .base import ModelPOI, ModelNP, ModelAux, Serializable
+from .likelihood import POI
+from .params import Parameters, ModelNP, ModelAux, Serializable
 from .sample import Sample
 from .channels import Channel, SingleBinChannel, MultiBinChannel, BinnedRangeChannel, GaussianChannel
 from .expressions import Expression, SingleParameter
-
-# -------------------------------------------------------------------------
-class Parameters :
-  """Class representing a set of parameter values
-
-  Stores one full set of model parameter values, both POI and NP.
-  Only the numerical values are stored. The parameter names and properties
-  can be accessed through the optional `model` attribute, if it set. However
-  these are not required for the basic functionality.
-  Storage is in 2 np.arrays, one for POIs and one for NPs.
-
-  NPs are stored in their scaled form (see the description of :class:`fastprof.elements.ModelNP`),
-  but the unscaled form can be used as well if `model` is set (as this requires
-  knowledge of parameter properties not stored locally).
-
-  Attributes:
-     pois (np.array): the POI values
-     nps (np.array): the NP values
-     model (Model): pointer to a :class:`Model` object containing the full
-       model information, including parameter names and properties.
-  """
-
-  def __init__(self, pois : np.ndarray, nps : np.ndarray = None, model : 'Model' = None) :
-    """Initialize a Parameters object from POI and NP values
-
-      The POIs can be provided in a number of formats:
-
-      * An np.ndarray of POI values, with parameter values provided in the
-        same order as they appear in the model.
-
-      * A dict of POI name : value pairs with one entry for each model POI.
-
-      * A single number, for a model with a single POI
-
-      NPs are optional; they can be provided as a single number or a np.ndarray
-      as for POIS, and will otherwise default to 0.
-      
-      In all cases, the inputs are copied locally.
-
-      Args:
-        pois             : float-array of POI values
-        nps   (optional) : float-array of NP values
-        model (optional  : optional pointer to a :class:`Model` object
-    """
-    if isinstance(pois, dict) :
-      if model is None : raise ValueError('Must provide a model when initializing from a dict') 
-      poi_array = np.array([ np.nan ]*model.npois)
-      poi_list = list(model.pois)
-      for poi, val in pois.items() :
-        if poi in poi_list : poi_array[poi_list.index(poi)] = val
-      if np.isnan(poi_array).any() : raise ValueError('Input POI dictionary did not contain a valid numerical value for each POI : %s' % str(pois))
-      pois = poi_array
-    elif isinstance(pois, (float, int)) : 
-      if model is not None :
-        pois = np.array([pois]*model.npois, dtype=float)
-      else :
-        pois = np.array([pois], dtype=float)        
-    elif isinstance(pois, list) :
-      pois = np.array(pois)
-    if not isinstance(pois, np.ndarray) or pois.ndim != 1 : raise ValueError('Input POIs should be a 1D np.array, got ' + str(pois))
-    if model is not None and pois.size != model.npois :
-      raise ValueError('Cannot initialize Parameters with %d POIs, when %d are defined in the model.\nModel POIs:\n%s' % (pois.size, model.npois,'\n'.join(model.pois.keys())))
-    self.pois = np.array(pois)
-    if nps is None : nps  = np.array([], dtype=float)
-    if model is not None and nps.size == 0 : nps = np.zeros(model.nnps)
-    if isinstance(nps, (float, int)) : nps  = np.array([ nps ], dtype=float)
-    if not isinstance(nps, np.ndarray) or nps.ndim != 1 : raise ValueError('Input NPs should be a 1D np.array, got ' + str(nps))
-    if model is not None and nps.size != model.nnps : raise ValueError('Cannot initialize Parameters with %d NPs, when %d are defined in the model'  % (nps .size, model.nnps))
-    self.nps  = np.array(nps)
-    self.model = model
-
-  def clone(self) -> 'Parameters' :
-    """Return a clone of a Parameters object
-
-      Performs a deep-copy operation at the required level: deep-copy
-      the np.ndarray objects, but shallow-copy the model pointer
-
-      Returns:
-        the new clone
-    """
-    return Parameters(np.array(self.pois, dtype=float), np.array(self.nps, dtype=float), self.model)
-
-  def __str__(self) -> str :
-    """Provides a description string
-
-      Returns:
-        the object description
-    """
-    s = ''
-    if self.model is None :
-      s += 'POIs = ' + str(self.pois) + '\n'
-      s += 'NPs  = ' + str(self.nps)  + '\n'
-    else :
-      s += 'POIs : ' + '\n       '.join( [ '%-12s = %8.4f' % (p.name,v) for p, v in zip(self.model.pois.values(), self.pois) ] ) + '\n'
-      s += 'NPs  : ' + '\n       ' .join( [ '%-12s = %8.4f (unscaled : %12.4f)' % (p.name,v, self.unscaled(p.name)) for p, v in zip(self.model.nps .values(), self.nps ) ] )
-    return s
-
-  def __contains__(self, par : str) -> bool :
-    """Tests if a parameter is present
-
-      Args:
-        par : name of a parameter (either POI or NP)
-
-      Returns:
-        True if a parameter of this name is present, False otherwise
-    """
-    if self.model is None : raise ValueError('Cannot perform operation without a model.')
-    return par in self.model.pois or par in self.model.nps
-
-  def __getitem__(self, par : str) -> float :
-    """Implement [] lookup of POI and NP names
-
-      Returns *scaled* values of the NPs.
-
-      Args:
-        par : name of a parameter (either POI or NP)
-
-      Returns:
-        the value of the parameter
-    """
-    if self.model is None : raise ValueError('Cannot perform operation without a model.')
-    if par in self.model.pois : return self.pois[list(self.model.pois).index(par)]
-    if par in self.model.nps  : return self.nps [list(self.model.nps ).index(par)]
-    raise KeyError('Model parameter %s not found' % par)
-
-
-  def set_pois(self, pois : np.ndarray) -> 'Parameters' :
-    """Set the POI array
-
-      Args:
-        pois : array of new POI values
-      Returns:
-        self
-    """
-    if pois.shape != self.pois.shape : raise ValueError('Cannot set POI array %s to %s.' % (str(self.pois), str(pois)))
-    self.pois = np.array(pois)
-    return self
-
-  def set_nps(self, nps : np.ndarray) -> 'Parameters' :
-    """Set the NP array
-
-      Args:
-        nps : array of new NP values
-      Returns:
-        self
-    """
-    if nps.shape != self.nps.shape : raise ValueError('Cannot set NP array %s to %s.' % (str(self.nps), str(nps)))
-    self.nps = np.array(nps)
-    return self
-
-  def set(self, par : str, val : float, unscaled : bool = False) -> 'Parameters' :
-    """Set the value of a parameter (POI or NP)
-
-      Args:
-        par : name of a parameter (either POI or NP)
-        val : parameter value to set
-        unscaled : for NPs, interpret `val` as a *scaled* (False) or *unscaled* (True) value,
-                   see the description of :class:`fastprof.elements.ModelNP` for details
-      Returns:
-        self
-    """
-    if self.model is None : raise ValueError('Cannot perform operation without a model.')
-    if par in self.model.pois :
-      self.pois[list(self.model.pois).index(par)] = val
-      return self
-    if par in self.model.nps :
-      self.nps[list(self.model.nps).index(par)] = val if not unscaled else self.model.nps[par].scaled_value(val)
-      return self
-    raise KeyError('Model parameter %s not found' % par)
-
-  def __setitem__(self, par : str, val : float) -> 'Parameters' :
-    """Implement setting parameters using pars['parname'] = 3.14 syntax, for both POIs and NPs
-
-      For NPs, `val` is considered to be a *scaled* value (use :meth:`Parameters.set` to
-      set *unscaled* values.
-
-      Args:
-        par : name of a parameter (either POI or NP)
-        val : parameter value to set
-      Returns:
-        self
-    """
-    return self.set(par, val)
-
-  def unscaled_nps(self) -> np.ndarray :
-    """Returns an np.array of the unscaled values of all NPs
-
-      Returns:
-        array of unscaled values of all NPs.
-    """
-    if self.model is None : raise ValueError('Cannot perform operation without a model.')
-    return self.model.np_nominal_values + self.nps*self.model.np_variations
-
-  def unscaled(self, par : str) -> float :
-    """Returns the unscaled value of an NP
-
-      Args:
-        par : an NP name
-
-      Returns:
-        the unscaled value of the NP
-    """
-    if self.model is None : raise ValueError('Cannot perform operation without a model.')
-    if par in self.model.nps : return self.model.nps[par].unscaled_value(self.__getitem__(par))
-    raise KeyError('Model nuisance parameter %s not found' % par)
-
-  def dict(self, nominal_nps : bool = False, unscaled_nps : bool = True, pois_only : bool = False) -> dict :
-    """Returns a dictionary of parameter name : value pairs
-
-      Args:
-        nominal_nps : set NPs to their nominal values
-        unscaled_nps : specifies whether to use the *unscaled* (True) or *scaled* (False)
-                      value for NPs.
-        pois_only : only include POIs
-
-      Returns:
-        Dictionary of parameter name : value pairs
-    """
-    if self.model is None : raise ValueError('Cannot perform operation without a model.')
-    if nominal_nps : return Parameters(self.pois, model=self.model).dict(nominal_nps=False, unscaled_nps=unscaled_nps)
-    dic = {}
-    for poi, val in zip(self.model.pois.keys(), self.pois) : dic[poi] = val
-    if pois_only : return dic
-    for par, val in zip(self.model.nps .keys(), self.unscaled_nps() if unscaled_nps else self.nps) : dic[par] = val
-    return dic
-
-  def partial_dict(self, par_names : list, nominal_nps : bool = False, unscaled_nps : bool = True) :
-    if self.model is None : raise ValueError('Cannot perform operation without a model.')
-    dic = {}
-    for par_name in par_names :
-      if par_name in model.poi_indices : dic[par_name] = self.pois[model.poi_indices[par_name]]
-      if par_name in model.np_indices : 
-        if not nominal_nps :
-          dic[par_name] = self.nps[model.poi_indices[par_name]] if not unscaled_nps else self.unscaled()[model.poi_indices[par_name]]
-        else :
-          dic[par_name] = 0 if not unscaled_nps else self.model.np_nominal_values[model.poi_indices[par_name]]
-    return dic
-
-  def set_from_dict(self, dic : dict, unscaled_nps : bool = False) -> 'Parameters' :
-    """Set parameter values form a dictionary of parameter name : value pairs
-
-      Args:
-        dic : a dictionary containing parameter name : value pairs
-        unscaled_nps : specifies whether NP values in `dic` should be
-          considered as *unscaled* (True) or *scaled* (False).
-
-      Returns:
-        self
-    """
-    if self.model is None : raise ValueError('Cannot perform operation without a model.')
-    for par in self.model.pois : self.set(par, dic[par], unscaled_nps)
-    for par in self.model.nps : self.set(par, dic[par], unscaled_nps)
-    #for par, val in dic.items() : self.set(par, val, unscaled_nps)
-    return self
-
-  def set_from_aux(self, data : 'Data') -> 'Parameters' :
-    """Set NP values to those of auxiliary observables
-
-      Args:
-        data : an observed dataset, from which aux. obs. values are taken
-
-      Returns:
-        self
-    """
-    if self.model is None : raise ValueError('Cannot perform operation without a model.')
-    self.nps[self.model.ncons:] = data.aux_obs[self.model.ncons:]
-    return self
 
 
 # -------------------------------------------------------------------------
@@ -311,7 +43,7 @@ class Model (Serializable) :
 
   * Measurement regions, described by :class:`fastprof.channels.Channel` objects
 
-  * Model parameters, split into POIs (:class:`fastprof.base.ModelPOI` objects)
+  * Model parameters, split into POIs (:class:`fastprof.base.POI` objects)
     and NPs (:class:`fastprof.base.ModelNP` objects).
 
   The main purpose of the class is to store the inputs to the fast likelihood
@@ -335,7 +67,7 @@ class Model (Serializable) :
   Attributes:
      name (str) : the name of the model
      description   (str)  : a description string for the model
-     pois (dict): the model POIs (as a dict mapping POI name to :class:`fastprof.base.ModelPOI` object)
+     pois (dict): the model POIs (as a dict mapping POI name to :class:`fastprof.base.POI` object)
      nps  (dict): the model NPs (as a dict mapping NP name to :class:`fastprof.base.ModelNP` object)
      aux_obs (dict): the model auxiliary observables that constrain the NPs
         (as a dict mapping aux. obs. name to :class:`fastprof.base.ModelAux` object)
@@ -381,7 +113,7 @@ class Model (Serializable) :
     """Initialize a Model object
 
       Args:
-        pois     : the model POIs, as a dict mapping POI names to :class:`fastprof.elements.ModelPOI` objects
+        pois     : the model POIs, as a dict mapping POI names to :class:`fastprof.elements.POI` objects
         nps      : the model NPs, as a dict mapping NP names to :class:`fastprof.elements.ModelNP` objects
         aux_obs  : the model aux. obs., as a dict mapping names to :class:`fastprof.elements.ModelAux` objects
         channels : the model channels, as a dict mapping channel names to :class:`fastprof.elements.Channel` objects
@@ -448,7 +180,7 @@ class Model (Serializable) :
     poi_nominal_values = np.array([ poi.nominal_value for poi in self.pois.values() ], dtype=float)
     self.np_nominal_values  = np.array([ par.nominal_value for par in self.nps.values() ], dtype=float)
     self.np_variations      = np.array([ par.variation     for par in self.nps.values() ], dtype=float)
-    self.ref_pars = Parameters(poi_nominal_values, np.zeros(len(self.nps)), self) # for NPs, this is the scaled value, so 0 -> nominal.
+    self.ref_pars = Parameters(poi_nominal_values, np.zeros(len(self.nps)), self.pois, self.nps) # for NPs, this is the scaled value, so 0 -> nominal.
     for p, par in enumerate(self.nps.values()) :
       if par.constraint is not None :
         self.constraint_hessian[p,p] = 1/par.scaled_constraint()**2
@@ -501,7 +233,7 @@ class Model (Serializable) :
     if self.verbosity > 0 : sys.stderr.write('\n')
     self.ref_yields = self.n_exp(self.ref_pars)
 
-  def poi(self, index : int) -> ModelPOI :
+  def poi(self, index : int) -> POI :
     """Return a POI object by index
 
       Args:
@@ -591,14 +323,14 @@ class Model (Serializable) :
     """
     if self.verbosity > 2 :
       print('== k_exp eval:')
-      print('delta = ', self.impacts.dot(pars.nps))
+      print('delta = ', self.impacts.dot(pars.np_values))
       if self.verbosity > 3 :
         print('impacts = ', self.impacts)
-        print('pars.nps = ', pars.nps)
+        print('pars.nps = ', pars.np_values)
     if self.use_linear_nps :
-      return 1 + self.impacts.dot(pars.nps)
+      return 1 + self.impacts.dot(pars.np_values)
     else :
-      return np.exp(np.log(1 + self.impacts).dot(pars.nps))
+      return np.exp(np.log(1 + self.impacts).dot(pars.np_values))
 
   def cut_k_exp(self, pars) :
     k = self.k_exp(pars)
@@ -691,7 +423,7 @@ class Model (Serializable) :
       Returns:
          The negative log-likelihood value
     """
-    delta_nps = data.aux_obs - pars.nps
+    delta_nps = data.aux_obs - pars.np_values
     ntot = self.tot_bin_exp(pars, floor)
     try :
       result = 0
@@ -798,55 +530,6 @@ class Model (Serializable) :
       print(traceback.format_exc())
       return None
 
-  def covariance_matrix(self, pars : Parameters, data : 'Data') -> np.ndarray :
-    """Return the covariance matrix of the POIs
-
-      Computes the covariance matrix of the POIs at the value specified
-      by `pars`, in the fit of the model to `data`.
-
-      Args:
-         pars : parameter values at which to compute the covariance
-         data : observed dataset for which to compute the likelihood
-      Returns:
-         the covariance matrix of the POIs
-    """
-    hess = self.hessian(pars, data)
-    try:
-      return np.linalg.inv(hess)
-    except np.linalg.LinAlgError :
-      return None
-
-  def parabolic_errors(self, pars : Parameters = None, data : 'Data' = None, covmat : np.array = None) -> np.ndarray :
-    """Return the parabolic uncertaintiees of the POIs
-
-      Extract the parabolic uncertainties of the POIs
-      from the diagonal of the covariance matrix. 
-
-      Args:
-         pars : parameter values at which to compute the covariance
-         data : observed dataset for which to compute the likelihood
-      Returns:
-         the parabolic uncertaintiees of the POIs
-    """
-    cov = covmat if covmat is not None else self.covariance_matrix(pars, data)
-    errors = np.sqrt(cov.diagonal())
-    return { poi : errors[i] for i, poi in enumerate(self.pois) }
-
-  def correlation_matrix(self, pars : Parameters = None, data : 'Data' = None, covmat : np.array = None) -> np.ndarray :
-    """Return the correlation matrix of the POIs
-
-      Compute the correlation matrix of the POIs from their
-      covariance matrix.
-
-      Args:
-         pars : parameter values at which to compute the covariance
-         data : observed dataset for which to compute the likelihood
-      Returns:
-         the correlation matrix of the POIs
-    """
-    cov = covmat if covmat is not None else self.covariance_matrix(pars, data)
-    errors = np.sqrt(cov.diagonal())
-    return (cov.T / errors).T / errors
 
   def plot(self, pars : Parameters, data : 'Data' = None, channel_names : str = None, only : list = None, exclude : list = None,
            variations : list = None, residuals : bool = False, canvas : tuple = (None, None), labels : bool = True, stack : bool = False, figsize=(8,6),
@@ -855,9 +538,9 @@ class Model (Serializable) :
 
       The plot is performed for the channel(s) specified by `channel_names`, or all channels
       if `None` is passed (default). Each channel is plotted on a separate subplot. If
-      a figure is provided by `canvas`, this is used for plotting, otherwise a new figure is 
+      a figure is provided by `canvas`, this is used for plotting, otherwise a new figure is
       created with dimention `figsize`.
-      
+
       The plot is performed for a single model, which must be of `binned_range` type.
       The event yields are plotted as a histogram, as a function of the channel
       observable.
@@ -880,7 +563,7 @@ class Model (Serializable) :
                       if not specified, plot unnormalized bin yields.
          logy       : if `True`, use a logarithmic scale on the Y axis
          legend     : if `True` (default), add a legend to the plot
-         labels     : if `True` (default), add labels to the legend 
+         labels     : if `True` (default), add labels to the legend
     """
     if not isinstance(only, list)    and only    is not None : only = [ only ]
     if not isinstance(exclude, list) and exclude is not None : exclude = [ exclude ]
@@ -889,7 +572,7 @@ class Model (Serializable) :
       nchan = len(channel_names)
       nrows = int(math.sqrt(nchan))
       ncols = int(nchan/nrows + 0.5)
-      if canvas == (None, None) : 
+      if canvas == (None, None) :
         fig, axs = plt.subplots(nrows, ncols, figsize=figsize, dpi=100, constrained_layout=True)
       else :
         fig, axs = canvas
@@ -910,12 +593,12 @@ class Model (Serializable) :
       grid = np.linspace(0, channel.nbins(), channel.nbins() + 1)
     else :
       raise ValueError("Channel '%s' is of an unsupported type" % channel.name)
-    if canvas == (None, None) : 
+    if canvas == (None, None) :
       fig, axs = plt.subplots(figsize=figsize, dpi=100, constrained_layout=True)
     else :
       fig, axs = canvas
     if logy: axs.set_yscale('log')
-    if isinstance(pars, dict) : pars = Parameters(pars, model=self)
+    if isinstance(pars, dict) : pars = Parameters(pars, pois=self.pois, nps=self.nps)
     xvals = [ (grid[i] + grid[i+1])/2 for i in range(0, len(grid) - 1) ]
     nexp = self.channel_n_exp(pars=pars, channel=channel.name)
     tot_exp = nexp.sum(axis=0)
@@ -956,7 +639,7 @@ class Model (Serializable) :
       counts = self.channel_n_exp(nexp=data.counts, channel=channel.name)
       yerrs = [ math.sqrt(n) if n > 0 else 0 for n in counts ]
       yvals = counts if not residuals else np.zeros(channel.nbins())
-      if isinstance(channel, BinnedRangeChannel) and bin_width is not None : 
+      if isinstance(channel, BinnedRangeChannel) and bin_width is not None :
         yvals *= bin_corrs
         yerrs *= bin_corrs
       axs.errorbar(xvals, yvals, xerr=[0]*channel.nbins(), yerr=yerrs, fmt='ko', label='Data' if labels else None, zorder=99)
@@ -981,11 +664,12 @@ class Model (Serializable) :
       axs.set_xlabel(channel.obs_name + ((' ['  + channel.obs_unit + ']') if channel.obs_unit != '' else ''))
       axs.set_ylabel('Events / %g %s ' % (bin_width, channel.obs_unit) if bin_width is not None else 'Events')
     elif isinstance(channel, SingleBinChannel) :
-      axs.tick_params(axis='x', which='both', bottom=False, labelbottom=False) # remove x ticks and labels 
+      axs.tick_params(axis='x', which='both', bottom=False, labelbottom=False) # remove x ticks and labels
       #axs.set_xlabel(channel.name)
       axs.set_ylabel('Events')
     return fig, axs
     #plt.bar(np.linspace(0,self.sig.size - 1,self.sig.size), self.n_exp(pars), width=1, edgecolor='b', color='', linestyle='dashed')
+
 
   def expected_pars(self, pois : dict, minimizer : 'NPMinimizer' = None) -> Parameters :
     """Return a :class:`Parameters` object for a set of POI values
@@ -1005,7 +689,7 @@ class Model (Serializable) :
     if isinstance(pois, Parameters) :
       pars = pois
     else :
-      pars = Parameters(pois, model=self)
+      pars = Parameters(pois, pois=self.pois, nps=self.nps)
     if minimizer is not None :
       return minimizer.profile(pars)
     else :
@@ -1046,7 +730,7 @@ class Model (Serializable) :
          an Asimov dataset
     """
     if not isinstance(pars, Parameters) : pars = Parameters(pars, model=self)
-    return Data(self).set_data(self.tot_bin_exp(pars), pars.nps)
+    return Data(self).set_data(self.tot_bin_exp(pars), pars.np_values)
 
   def generate_expected(self, pois : dict, minimizer : 'NPMinimizer' = None) :
     """Generate an Asimov dataset for expected parameter values
@@ -1113,7 +797,7 @@ class Model (Serializable) :
     self.description = self.load_field('description', sdict['model'], None, str)
     self.pois = {}
     for dict_poi in sdict['model']['POIs'] :
-      poi = ModelPOI()
+      poi = POI()
       poi.load_dict(dict_poi)
       if poi.name in self.pois :
         raise ValueError('ERROR: multiple POIs defined with the same name (%s)' % poi.name)
@@ -1239,6 +923,7 @@ class Model (Serializable) :
         rep += '\n - ' + channel.string_repr(verbosity, indent='   ')
     rep += '\n%sdescription = %s' % self.description if self.description is not None else ''
     return rep
+
 
 # -------------------------------------------------------------------------
 class Data (Serializable) :
@@ -1460,4 +1145,5 @@ class Data (Serializable) :
         rep += '\n%s - %s = %g' % (pre_indent, aux_name, aux_val)
       rep += '\n%sdescription = %s' % self.description if self.description is not None else ''
     return rep
-  
+
+

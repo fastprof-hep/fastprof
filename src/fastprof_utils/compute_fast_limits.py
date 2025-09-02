@@ -51,17 +51,20 @@ import copy
 import json
 import time
 
-from fastprof import POIHypo, Parameters, Model, Data, Samples, CLsSamples, PValueSampler, OptiMinimizer, NPMinimizer, Raster, QMuCalculator, QMuTildaCalculator, ParBound, UpperLimitScan, PlotBands
+from fastprof import Parameters, Model, Data, Samples, CLsSamples, PValueSampler, OptiMinimizer, Profiler, Raster, QMuCalculator, QMuTildaCalculator, ParBound, UpperLimitScan, PlotBands
 
-from fastprof_utils import make_model, make_data, make_hypos, init_calc, try_loading_results
+from fastprof_utils import make_llh, make_hypos, init_calc, try_loading_results
 
 ####################################################################################################################################
 ###
+
 
 def make_parser() :
   parser = ArgumentParser("compute_limits_fast.py", formatter_class=ArgumentDefaultsHelpFormatter)
   parser.description = __doc__
   parser.add_argument("-m", "--model-file"    , type=str  , required=True , help="Name of markup file defining model")
+  parser.add_argument("-d", "--data-file"     , type=str  , default=None  , help="Use the dataset stored in the specified markup file")
+  parser.add_argument("-p", "--reparam"       , type=str  , default=None     , help="Specify a reparameterization applied to the model")
   parser.add_argument("-y", "--hypos"         , type=str  , required=True , help="List of POI hypothesis values (poi1=val1,poi2=val2|...)")
   parser.add_argument("-n", "--ntoys"         , type=int  , default=0     , help="Number of pseudo-datasets to produce")
   parser.add_argument("-s", "--seed"          , type=int  , default='0'   , help="Seed to use for random number generation")
@@ -69,7 +72,6 @@ def make_parser() :
   parser.add_argument(      "--clsb"          , action='store_true'       , help="Also show CLsb results")
   parser.add_argument("-o", "--output-file"   , type=str  , required=True , help="Name of output file")
   parser.add_argument("-%", "--print-freq"    , type=int  , default=1000  , help="Verbosity level")
-  parser.add_argument("-d", "--data-file"     , type=str  , default=None  , help="Use the dataset stored in the specified markup file")
   parser.add_argument("-a", "--asimov"        , type=str  , default=None  , help="Use an Asimov dataset for the specified POI values (format: 'poi1=xx,poi2=yy'")
   parser.add_argument("-i", "--iterations"    , type=int  , default=1     , help="Number of iterations to perform for NP computation")
   parser.add_argument(      "--regularize"    , type=float, default=None  , help="Set loose constraints at specified N_sigmas on free NPs to avoid flat directions")
@@ -87,6 +89,7 @@ def make_parser() :
   parser.add_argument("-v", "--verbosity"     , type=int  , default=0     , help="Verbosity level")
   return parser
 
+
 def run(argv = None) :
   parser = make_parser()
   options = parser.parse_args(argv)
@@ -99,25 +102,23 @@ def run(argv = None) :
   results_file = options.output_file + '_results.json'
   raster_file = options.output_file + '_raster.json'
 
-  model = make_model(options)
-  data = make_data(model, options)
-  hypos = make_hypos(model, options)
+  llh = make_llh(options)
+  hypos = make_hypos(llh, options)
 
   if options.test_statistic == 'q~mu' :
-    if len(model.pois) > 1 : raise ValueError('Currently not supporting more than 1 POI for this operation')
-    calc = QMuTildaCalculator(OptiMinimizer(verbosity=options.verbosity), verbosity=options.verbosity)
+    if len(llh.pois) > 1 : raise ValueError('Currently not supporting more than 1 POI for this operation')
+    calc = QMuTildaCalculator(OptiMinimizer(llh, verbosity=options.verbosity))
   elif options.test_statistic == 'q_mu' :
-    if len(model.pois) > 1 : raise ValueError('Currently not supporting more than 1 POI for this operation')
-    calc = QMuCalculator(OptiMinimizer(verbosity=options.verbosity), verbosity=options.verbosity)
+    if len(llh.pois) > 1 : raise ValueError('Currently not supporting more than 1 POI for this operation')
+    calc = QMuCalculator(OptiMinimizer(llh, verbosity=options.verbosity))
   else :
     raise ValueError('Unknown test statistic %s' % options.test_statistic)
-  par_bounds = init_calc(calc, model, options)
+  par_bounds = init_calc(calc, llh, options)
   
-  raster = try_loading_results(model, raster_file, options, hypos)
+  raster = try_loading_results(llh, raster_file, options, hypos)
   if options.show_timing : comp_start_time = time.time()
   if raster is None :
-    full_hypos = { hypo : model.expected_pars(hypo.pars) for hypo in hypos }
-    raster = calc.compute_fast_results(hypos, data, full_hypos, bands=options.bands)
+    raster = calc.compute_fast_results(hypos, llh, bands=options.bands)
     raster.save(raster_file)
   if options.show_timing : comp_stop_time = time.time()
   raster.print(verbosity = options.verbosity)
@@ -135,15 +136,15 @@ def run(argv = None) :
     
     # Disabling optimization actually speeds up processing in some cases (small matrices ?)
     # NPMinimizer.optimize_einsum = False    
-    print('Running with POI %s, bounds %s, and %d iteration(s).' % (str(calc.minimizer.init_pois.dict(pois_only=True)), str(calc.minimizer.bounds), niter))
+    print('Running with POI %s, bounds %s, and %d iteration(s).' % (str(calc.minimizer.init_pois), str(calc.minimizer.bounds), niter))
   
-    for fast_plr_data in raster.plr_data.values() :
-      test_hypo = fast_plr_data.hypo
-      gen_hypo = fast_plr_data.full_hypo
-      tmu_A0 = fast_plr_data.test_statistics['tmu_A0']
-      gen0_hypo = gen_hypo.clone().set(model.poi(0).name, 0)
-      clsb = PValueSampler(model, test_hypo, print_freq=options.print_freq, bounds=par_bounds, debug=options.debug, niter=niter, tmu_Amu=tmu_A0, tmu_A0=tmu_A0, gen_hypo=gen_hypo)
-      cl_b = PValueSampler(model, test_hypo, print_freq=options.print_freq, bounds=par_bounds, debug=options.debug, niter=niter, tmu_Amu=tmu_A0, tmu_A0=tmu_A0, gen_hypo=gen0_hypo)
+    for lr in raster.lrs.values() :
+      test_hypo = lr.hypo.pois
+      tmu_A0 = lr.test_statistics['tmu_A0']
+      gen0_hypo = dict(test_hypo)
+      gen0_hypo[list(llh.pois)[0]] = 0
+      clsb = PValueSampler(llh, test_hypo, print_freq=options.print_freq, bounds=par_bounds, debug=options.debug, niter=niter, tmu_Amu=tmu_A0, tmu_A0=tmu_A0, gen_hypo=test_hypo)
+      cl_b = PValueSampler(llh, test_hypo, print_freq=options.print_freq, bounds=par_bounds, debug=options.debug, niter=niter, tmu_Amu=tmu_A0, tmu_A0=tmu_A0, gen_hypo=gen0_hypo)
       samplers_clsb.append(clsb)
       samplers_cl_b.append(cl_b)
   
@@ -154,23 +155,23 @@ def run(argv = None) :
   
     if options.truncate_dist : opti_samples.cut(None, options.truncate_dist)
 
-    for plr_data in raster.plr_data.values() :
+    for lr in raster.lrs.values() :
       # We always use pv which represents the q_mu value. This is the pv that is sampled in all cases, both
       # clsb and clb, so the lookup is also done in terms of pv. Of course the sampling p-values do reflect
       # the different distributions  of clsb and clb
-      plr_data.pvs['sampling_pv' ] = opti_samples.clsb.pv(plr_data.hypo, plr_data.pvs['pv'], with_error=True)
-      plr_data.pvs['sampling_clb'] = opti_samples.cl_b.pv(plr_data.hypo, plr_data.pvs['pv'], with_error=True)
-      plr_data.pvs['sampling_cls'] = opti_samples.pv     (plr_data.hypo, plr_data.pvs['pv'], with_error=True)
+      lr.pvs['sampling_pv' ] = opti_samples.clsb.pv(lr.hypo, lr.pvs['pv'], with_error=True)
+      lr.pvs['sampling_clb'] = opti_samples.cl_b.pv(lr.hypo, lr.pvs['pv'], with_error=True)
+      lr.pvs['sampling_cls'] = opti_samples.pv     (lr.hypo, lr.pvs['pv'], with_error=True)
 
     if options.bands :
       sampling_bands_pv  = opti_samples.bkg_hypo_bands(options.bands, clsb = True)
       sampling_bands_cls = opti_samples.bkg_hypo_bands(options.bands)
       for band in np.linspace(-options.bands, options.bands, 2*options.bands + 1) :
-        for plr_data, band_point in zip(raster.plr_data.values(), sampling_bands_cls[band]) : 
-          plr_data.pvs['sampling_cls_%+d' % band] = band_point
+        for lr, band_point in zip(raster.lrs.values(), sampling_bands_cls[band]) :
+          lr.pvs['sampling_cls_%+d' % band] = band_point
         if options.clsb :
-          for plr_data, band_point in zip(raster.plr_data.values(), sampling_bands_pv[band]) : 
-            plr_data.pvs['sampling_pv_%+d' % band] = band_point
+          for lr, band_point in zip(raster.lrs.values(), sampling_bands_pv[band]) :
+            lr.pvs['sampling_pv_%+d' % band] = band_point
 
     if options.bands >= 2 :
       raster.print(keys=[ 'sampling_cls_-2', 'sampling_cls_-1', 'sampling_cls_+0', 'sampling_cls_+1', 'sampling_cls_+2' ], verbosity=1)
@@ -214,8 +215,8 @@ def run(argv = None) :
 
   jdict = {}
   jdict['cl'] = options.cl
-  jdict['poi_name'] = model.poi(0).name
-  jdict['poi_unit'] = model.poi(0).unit
+  jdict['poi_name'] = llh.pois[list(llh.pois)[0]].name
+  jdict['poi_unit'] = llh.pois[list(llh.pois)[0]].unit
   if options.ntoys > 0 : 
     jdict['limit_sampling_CLs']    = limit_sampling_cls
   jdict['limit_asymptotic_CLs'] = limit_asy_fast_cls

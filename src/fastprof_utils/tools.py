@@ -4,33 +4,30 @@ Common functions for fastprof_utils/ scripts
 """
 
 import re
-from fastprof import Model, ModelPOI
+from fastprof import Likelihood, POI
 import numpy as np
 
 
-def process_setvals(setvals : str, model : Model, match_pois : bool = True,
-                    match_nps : bool = True, check_val : bool = True, scale_nps : bool = False) -> dict :
-  """Parse a set of model POI value assignments
+def process_setvals(setvals : str, llh : Likelihood, match_pois : bool = True, match_nps : bool = False,
+                    check_val : bool = True) -> dict :
+
+  """Parse a set of model parameter value assignments
 
   The input string is expected in the form
-
   par1=val1,par2=val2,...
 
   The return value is then the dict
-
   { "par1" : val1, "par2" : val2, ...}
 
   The assignments are parsed, and not applied to the model
   parameters (the values of which are not stored in the model)
 
-  Exception are raised if the `parX` are not POIs of the
+  Exception are raised if the `parX` are not parameters of the
   model, or if the `valX` are not float values.
 
   Args:
     setvals : a string specifying parameter assignements
-    model   : model containing the parameters
-    match_pois : if `True`, check the parameters against the POIs of the model
-    match_nps  : if `True`, check the parameters against the NPs of the model
+    llh     : a likelihood function containing the parameters
 
   Returns:
     the parsed POI assignments, as a dict in the form { par1 : val1, par2 : val2, ... }
@@ -43,11 +40,11 @@ def process_setvals(setvals : str, model : Model, match_pois : bool = True,
     raise ValueError("ERROR : invalid variable assignment specification '%s'." % setvals)
   for (var, val) in sets :
     if match_pois :
-      matching_pois = [ p for p in model.pois.keys() if re.match(var + '$', p) ]
+      matching_pois = [ p for p in llh.pois.keys() if re.match(var + '$', p) ]
       if len(matching_pois) == 0 and not match_nps : raise ValueError("No POIs matching '%s' defined in model." % var)
     else : matching_pois = []
     if match_nps :
-      matching_nps = [ p for p in model.nps.keys() if re.match(var + '$', p) ]
+      matching_nps = [ p for p in llh.model.nps.keys() if re.match(var + '$', p) ]
       if len(matching_nps) == 0 and not match_pois : raise ValueError("No NPs matching '%s' defined in model." % var)
     else : matching_nps = []
     matching_all = matching_pois + matching_nps
@@ -58,10 +55,12 @@ def process_setvals(setvals : str, model : Model, match_pois : bool = True,
       if check_val : raise ValueError("Invalid numerical value '%s' in assignment to variable(s) '%s'." % (val, var))
       float_val = None
     for var in matching_all :
-      if scale_nps and var in matching_nps and float_val is not None :
-        float_val = model.nps[var].scaled_value(float_val) if float_val is not None else None
+      if match_nps and var in matching_nps and float_val is not None :
+        float_val = llh.model.nps[var].scaled_value(float_val) if float_val is not None else None
       par_dict[var] = float_val if float_val is not None else val
   return par_dict
+
+
 
 def process_values_spec(spec : str) :
   """Parse a set of model POI values
@@ -82,7 +81,7 @@ def process_values_spec(spec : str) :
 
   Args:
     setvals : a string specifying parameter assignements
-    model   : model containing the parameters
+    llh     : a likelihood function containing the parameters
 
   Returns:
     list of the parsed parameter values 
@@ -110,7 +109,7 @@ def process_values_spec(spec : str) :
   return values
 
 
-def process_setval_list(spec : str, model : Model, match_pois : bool = True, match_nps : bool = True) -> dict :
+def process_setval_list(spec : str, llh : Likelihood) -> dict :
   """Parse a set of model POI value assignments, each including multiple parameters.
 
   The input string is expected in the form
@@ -137,15 +136,13 @@ def process_setval_list(spec : str, model : Model, match_pois : bool = True, mat
   returned.
 
   Args:
-    spec       : a string specifying parameter assignements
-    model      : model containing the parameters
-    match_pois : if `True`, check the parameters against the POIs of the model
-    match_nps  : if `True`, check the parameters against the NPs of the model
+    spec  : a string specifying parameter assignements
+    llh   : a likelihood function containing the parameters
 
   Returns:
     the parsed POI assignments, as a list of dicts in the form { par1 : val1, ... }
   """
-  return process_setval_dicts([ process_setvals(spec, model, match_pois, match_nps, check_val=False) for spec in spec.split('|') ])
+  return process_setval_dicts([ process_setvals(spec, llh, check_val=False) for spec in spec.split('|') ])
   
   
 def process_setval_dicts(setval_dicts : list) -> dict :
@@ -173,7 +170,7 @@ def process_setval_dicts(setval_dicts : list) -> dict :
   if not any_expanded : return new_svds
   return process_setval_dicts(new_svds)
 
-def process_setranges(spec : str, model : Model) :
+def process_setranges(spec : str, llh : Likelihood) :
   """Parse a set of POI range assignments
 
   The input string is expected in the form
@@ -191,29 +188,29 @@ def process_setranges(spec : str, model : Model) :
 
   Args:
     spec  : a string specifying the parameter ranges
-    model : model containing the parameters
+    llh   : a likelihood function containing the parameters
   """
   try:
     sets = [ v.replace(' ', '').split('=') for v in spec.split(',') ]
     for (var, var_range) in sets :
-      matching_pois = [ p for p in model.pois.keys() if re.match(var + '$', p) ]
-      if len(matching_pois) == 0 : raise ValueError("Specification '%s' does not match any POIs in the model." % var)
+      matching_pois = [ p for p in llh.pois.keys() if re.match(var + '$', p) ]
+      if len(matching_pois) == 0 : raise ValueError(f"Specification '{var}' does not match any POIs in the model.")
       splits = var_range.split(':')
       if len(splits) == 1 : splits = splits*2
-      if len(splits) != 2 : raise ValueError("Invalid range specification '%s' for parameters '%s', expecting 'min:max'." % (var_range, var))
+      if len(splits) != 2 : raise ValueError(f"Invalid range specification '{var_range}' for parameters '{var}', expecting 'min:max'.")
       minval, maxval = splits
       if minval != '' :
         try :
           float_minval = float(minval)
         except ValueError as inst :
-          raise ValueError("Invalid numerical value '%s' for the lower bound of variable '%s'." % (minval, var))
-        for poi in matching_pois : model.pois[poi].min_value = float_minval
+          raise ValueError(f"Invalid numerical value '{minval}' for the lower bound of variable '{var}'.")
+        for poi in matching_pois : llh.pois[poi].min_value = float_minval
       if maxval != '' :
         try :
           float_maxval = float(maxval)
         except ValueError as inst :
-          raise ValueError("Invalid numerical value '%s' for the upper bound of variable '%s'." % (maxval, var))
-        for poi in matching_pois : model.pois[poi].max_value = float_maxval
+          raise ValueError(f"Invalid numerical value '{maxval}' for the upper bound of variable '{var}'.")
+        for poi in matching_pois : llh.pois[poi].max_value = float_maxval
     if minval != '' and maxval != '' and float_minval == float_maxval :
       print("INFO : fixing %s to %g" % (var, float_maxval))
     else :
@@ -223,7 +220,7 @@ def process_setranges(spec : str, model : Model) :
     print(inst)
     raise ValueError("ERROR : invalid parameter range specification '%s'." % spec)
 
-def process_pois(spec : str, model : Model, check_pars=True) :
+def process_pois(spec : str, llh : Likelihood, check_pars=True) :
   """Parse a set of POI value+range assignments
 
   The input string is expected in the form
@@ -236,14 +233,14 @@ def process_pois(spec : str, model : Model, check_pars=True) :
 
   Args:
     spec  : a string specifying the parameter ranges
-    model : model containing the parameters
+    llh   : a likelihood function containing the parameters
     check_pars : if True, check the parameters exist in model.
   """
   pois = []
   try:
     sets = [ v.replace(' ', '').split('=') for v in spec.split(',') ]
     for (var, var_range) in sets :
-      if check_pars and not var in model.pois : raise ValueError("Parameter of interest '%s' not defined in model." % var)
+      if check_pars and not var in llh.pois : raise ValueError("Parameter of interest '%s' not defined in model." % var)
       splits = var_range.split(':')
       if len(splits) < 2 or len(splits) > 3 : raise ValueError("Invalid range specification '%s' for parameters '%s', expecting 'value[:min][:max]'." % (var_range, var))
       if len(splits) == 2 : splits = [''] + splits
@@ -266,7 +263,7 @@ def process_pois(spec : str, model : Model, check_pars=True) :
           float_maxval = float(maxval)
         except ValueError as inst :
           raise ValueError("Invalid numerical value '%s' for the upper bound of variable '%s'." % (maxval, var))
-      pois.append(ModelPOI(var, min_value=float_minval, max_value=float_maxval, nominal_value=float_val))
+      pois.append(POI(var, min_value=float_minval, max_value=float_maxval, nominal_value=float_val))
   except Exception as inst :
     print(inst)
     raise ValueError("ERROR : invalid parameter range specification '%s', expecting 'par=value[:min][:max]'." % spec)

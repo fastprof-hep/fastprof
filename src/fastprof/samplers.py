@@ -33,10 +33,14 @@ import os, sys
 import datetime
 from timeit import default_timer as timer
 
-from .core import Model, Parameters, Data
+from .likelihood import Likelihood
+from .params import Parameters
+from .core import Model, Data
 from .test_statistics import QMu, QMuTilda
 from .sampling import SamplingDistribution
 from .minimizers import OptiMinimizer
+from .calculators import TMuCalculator
+
 
 # -------------------------------------------------------------------------
 class Sampler :
@@ -59,19 +63,21 @@ class Sampler :
     dist (SamplingDistribution) : the sampling distribution produced by
                                   meth:`generate`.
   """
-  def __init__(self, model : Model, gen_hypo : Parameters = None, entries = [], print_freq : int = 1000, max_tries : int = 20) :
+
+
+  def __init__(self, llh : Likelihood, gen_hypo : dict = None, entries = [], print_freq : int = 1000, max_tries : int = 20) :
     """Initialize the Sampler object
 
     Args:
-      model : the linear model used for generation
-      gen_hypo : the model parameter values defining the
+      llh : the likelihood of the generation process
+      gen_hypo : the likelihood parameter values defining the
                  generation hypothesis
       print_freq : the interval at which to print out progress messages
       max_tries : the maximum allowed number of retries when the
                   generation fails
     """
-    self.model = model
-    self.gen_hypo = model.expected_pars(gen_hypo) if isinstance(gen_hypo, (int, float)) else gen_hypo
+    self.llh = llh
+    self.gen_hypo = llh.check_pois(gen_hypo)
     self.entries = entries
     self.print_freq = print_freq
     self.max_tries = max_tries
@@ -89,6 +95,7 @@ class Sampler :
     if k % self.print_freq == 0 or k == ntoys - 1 :
       #print('-- Processing iteration %d of %d %s' % (k, ntoys, descr))
       sys.stderr.write('\rProcessing iteration %d of %d %s' % (k if k < ntoys - 1 else ntoys, ntoys, descr))
+
 
   def generate(self, ntoys : int, hypo_descr : str = None) -> SamplingDistribution :
     """Generate a specified number of samples
@@ -108,20 +115,19 @@ class Sampler :
       `self.dist`, the generated sampling distributions (dict mapping entries to distributions)
     """
     hypo_descr = ' ' + hypo_descr if hypo_descr is not None else ''
-    print('Generating POI hypothesis %s%s, starting at %s. Full gen hypo = ' % (str(self.gen_hypo.pois), hypo_descr, str(datetime.datetime.now())))
+    print('Generating POI hypothesis %s%s, starting at %s.' % (str(self.gen_hypo), hypo_descr, str(datetime.datetime.now())))
     start_time = timer()
-    print(str(self.gen_hypo))
     self.dist = { entry : SamplingDistribution(ntoys) for entry in self.entries }
     ntotal = 0
     for k in range(0, ntoys) :
       if k % self.print_freq == 0 or k == ntoys - 1 :
-        descr = 'in hypo %s%s [generation rate = %5.1f Hz]' % (str(self.gen_hypo.pois), hypo_descr, k/(timer() - start_time) if k > 0 else 0)
+        descr = 'in hypo %s%s [generation rate = %5.1f Hz]' % (str(self.gen_hypo), hypo_descr, k/(timer() - start_time) if k > 0 else 0)
         self.progress(k, ntoys, descr)
       success = False
       self.ntries = 0
       while not success :
-        if self.debug : print('DEBUG: iteration %d generating data for hypo %s.' % (k, str(self.gen_hypo.pois)))
-        data = self.model.generate_data(self.gen_hypo)
+        if self.debug : print('DEBUG: iteration %d generating data for hypo %s.' % (k, str(self.gen_hypo)))
+        data = self.llh.generate(self.gen_hypo)
         ntotal += 1
         self.ntries += 1
         result = self.compute(data, k)
@@ -137,8 +143,9 @@ class Sampler :
         self.dist[entry].samples[k] = result[entry]
     end_time = timer()
     sys.stderr.write('\n')
-    print('Done with POI hypothesis %s, end time %s. Generated %d good toys (%d total), elapsed time = %g s' % (str(self.gen_hypo.pois), datetime.datetime.now(), ntoys, ntotal, end_time - start_time))
+    print('Done with POI hypothesis %s, end time %s. Generated %d good toys (%d total), elapsed time = %g s' % (str(self.gen_hypo), datetime.datetime.now(), ntoys, ntotal, end_time - start_time))
     return self.dist
+
 
   @abstractmethod
   def compute(self, data : Data, toy_iter : int) -> float :
@@ -197,7 +204,9 @@ class PValueSampler (Sampler) :
     debug_data (pd.DataFrame) : dataframe containing the debug information.
     minimizer (OptiMinimizer) : the minimizer object
   """
-  def __init__(self, model : Model, test_hypo : Parameters, gen_hypo : Parameters = None,
+
+
+  def __init__(self, llh : Likelihood, test_hypo : dict, gen_hypo : dict,
                method : str = 'scalar', niter : int = 1, bounds : list = [],
                print_freq : int = 1000, max_tries : int = 20, tmu_Amu : float = None, tmu_A0 : float = None,
                floor : float = 1E-7, debug : bool = False) :
@@ -228,9 +237,8 @@ class PValueSampler (Sampler) :
               `qmu` to use in `qmutilda` computations
       debug : if True, print out debug information
     """
-    super().__init__(model, gen_hypo, [ 'pv' ], print_freq)
-    self.test_hypo = model.expected_pars(test_hypo) if isinstance(test_hypo, (int, float)) else test_hypo
-    if self.gen_hypo == None : self.gen_hypo = Parameters.clone(self.test_hypo)
+    super().__init__(llh, gen_hypo, [ 'pv' ], print_freq)
+    self.test_hypo = llh.check_pois(test_hypo)
     self.bounds = bounds
     self.method = method
     self.niter = niter
@@ -240,10 +248,10 @@ class PValueSampler (Sampler) :
     self.use_qtilda = True if tmu_Amu != None and tmu_A0 != None else False
     self.debug = debug
     self.debug_data = pd.DataFrame()
-    self.minimizer = OptiMinimizer(self.method, niter=self.niter, floor=self.floor)
     if self.debug : self.minimizer.verbosity = 2
 
-  def compute(self, data : Data, toy_iter : int) -> float :
+
+  def compute(self, llh : Likelihood, toy_iter : int) -> float :
     """Compute the asymptotic p-value
 
     Compute the asymptotic p-value for a given toy dataset.
@@ -264,31 +272,30 @@ class PValueSampler (Sampler) :
     Returns:
       the computed p-value, or `None` if the computation fails
     """
-    tmu = self.minimizer.tmu(self.test_hypo.pars, data, self.gen_hypo)
-    if tmu < 0 :
+    minimizer = OptiMinimizer(llh, self.method, niter=self.niter, floor=self.floor)
+    lr = TMuCalculator(minimizer).compute_tmu(self.test_hypo)
+    if lr.test_statistics['tmu'] < 0 :
       print('Warning: tmu <= 0 at toy iteration %d' % toy_iter)
-      if self.debug and self.minimizer.tmu_debug < -10 :
-        os.makedirs('data', exist_ok=True)
-        data.save('data/debug_data_neg_tmu_%d.json' % toy_iter)
       return None
     for bound in self.bounds :
-      if not bound.test(self.minimizer.free_deltas) :
+      if not bound.test(lr.free_llh.pars) :
         print('Warning: free fit parameters below fail bound %s' % str(bound))
-        print(self.minimizer.free_pars)
+        print(lr.free_llh.pars)
         return None
-      if not bound.test(self.minimizer.hypo_deltas) :
+      if not bound.test(lr.hypo_llh.pars) :
         print('Warning: hypothesis fit parameters below fail bound %s' % str(bound))
-        print(self.minimizer.hypo_pars)
+        print(lr.hypo_llh.pars)
         return None
     if self.debug :
-      print('DEBUG: fitting data with mu0 = %g and range = %g, %g -> t = %g, mu_hat = %g.' % (self.mu0, *self.poi_bounds, tmu, self.minimizer.min_poi))
-      print(self.minimizer.free_pars)
-      print(self.minimizer.hypo_pars)
-    poi = self.test_hypo.pars[list(self.test_hypo.pars.keys())[0]]
+      print('DEBUG: fitting data with mu0 = %g and range = %g, %g -> t = %g, mu_hat = %g.' % (self.mu0, *self.poi_bounds, lr.tmu, lr.free_llh.pars))
+      print(lr.free_llh.pars)
+      print(lr.hypo_llh.pars)
+    poi = self.test_hypo[list(self.test_hypo.keys())[0]]
     if self.use_qtilda :
-      q = QMuTilda(test_poi = poi, tmu = tmu, best_poi = self.minimizer.min_pois[0], tmu_Amu = self.tmu_Amu, tmu_A0 = self.tmu_A0)
+      q = QMuTilda(test_poi = poi, tmu = lr.test_statistics['tmu'], best_poi = lr.free_llh.pars[list(lr.free_llh.pars.keys())[0]].value,
+                   tmu_Amu = self.tmu_Amu, tmu_A0 = self.tmu_A0)
     else :
-      q = QMu(test_poi = poi, tmu = tmu, best_poi = self.minimizer.min_pois[0])
+      q = QMu(test_poi = poi, tmu = lr.tmu, best_poi = lr.free_llh.pars[0])
     if self.debug :
       if self.debug_data.shape[0] == 0 :
         columns = [ 'pv', 'tmu', 'mu_hat', 'free_nll', 'hypo_nll', 'nfev', 'ntries' ]
@@ -296,16 +303,15 @@ class PValueSampler (Sampler) :
         columns.extend( [ 'hypo_' + p for p in self.model.nps ] )
         self.debug_data = pd.DataFrame(columns=columns)
       self.debug_data.at[toy_iter, 'pv'      ] = q.asymptotic_pv()
-      self.debug_data.at[toy_iter, 'tmu'     ] = tmu
-      self.debug_data.at[toy_iter, 'mu_hat'  ] = self.minimizer.min_poi
-      self.debug_data.at[toy_iter, 'free_nll'] = self.minimizer.free_nll
-      self.debug_data.at[toy_iter, 'hypo_nll'] = self.minimizer.hypo_nll
-      self.debug_data.at[toy_iter, 'nfev'    ] = self.minimizer.nfev
+      self.debug_data.at[toy_iter, 'tmu'     ] = lr.tmu
+      self.debug_data.at[toy_iter, 'mu_hat'  ] = lr.free_llh.pars[0]
+      self.debug_data.at[toy_iter, 'free_nll'] = lr.free_llh.nll
+      self.debug_data.at[toy_iter, 'hypo_nll'] = lr.hypo_llh.nll
+      self.debug_data.at[toy_iter, 'nfev'    ] = minimizer.nfev
       self.debug_data.at[toy_iter, 'ntries'  ] = self.ntries
       for i, p in enumerate(self.model.nps) :
-        self.debug_data.at[toy_iter, 'free_' + p] = self.minimizer.free_pars[p]
-        self.debug_data.at[toy_iter, 'hypo_' + p] = self.minimizer.hypo_pars[p]
-        self.debug_data.at[toy_iter, 'aux_'  + p] = data.aux_obs[i]
+        self.debug_data.at[toy_iter, 'free_' + p] = lr.free_llh.pars[p]
+        self.debug_data.at[toy_iter, 'hypo_' + p] = lr.hypo_llh.pars[p]
       data.save('data/debug_data_%d.json' % toy_iter)
     return { 'pv' : q.asymptotic_pv() }
 
@@ -330,7 +336,9 @@ class ParameterSampler (Sampler) :
     debug (bool) : if True, print out debug information
     minimizer (OptiMinimizer) : the minimizer object
   """
-  def __init__(self, model : Model, gen_hypo : Parameters = None,
+
+
+  def __init__(self, llh : Likelihood, gen_hypo : Parameters = None,
                method : str = 'scalar', bounds : list = [],
                print_freq : int = 1000, max_tries : int = 20,
                floor : float = 1E-7, debug : bool = False) :
@@ -351,15 +359,15 @@ class ParameterSampler (Sampler) :
               minimization (see :class:`OptiMinimizer` for details)
       debug : if True, print out debug information
     """
-    super().__init__(model, gen_hypo, [*model.all_pars()], print_freq)
+    super().__init__(llh, gen_hypo, [*model.all_pars()], print_freq)
     self.bounds = bounds
     self.method = method
     self.floor = floor
     self.debug = debug
-    self.minimizer = OptiMinimizer(self.method, floor=self.floor)
     if self.debug : self.minimizer.verbosity = 2
 
-  def compute(self, data : Data, toy_iter : int) -> float :
+
+  def compute(self, llh : Likelihood, toy_iter : int) -> float :
     """Compute the asymptotic p-value
 
     Fit the model for a given toy dataset.
@@ -377,15 +385,17 @@ class ParameterSampler (Sampler) :
     Returns:
       the computed p-value, or `None` if the computation fails
     """
-    if self.minimizer.minimize(data, self.gen_hypo) is None : return None
+    minimizer = OptiMinimizer(llh).set_pois(self.gen_hypo)
+    if minimizer.minimize() is None : return None
     for bound in self.bounds :
-      if not bound.test(self.minimizer.np_min.min_deltas) :
+      if not bound.test(self.minimizer.min_pois) :
         print('Warning: fit parameters below fail bound %s' % str(bound))
-        print(self.minimizer.np_min.min_deltas)
+        print(self.minimizer.prof.min_pois)
         return None
     if self.debug :
-      print('DEBUG: fitting data with range = %g, mu_hat = %g.' % (*self.poi_bounds, self.minimizer.min_poi))
-    return { par : self.minimizer.min_pars[par] for par in self.entries }
+      print('DEBUG: fitting data with range = %g, mu_hat = %g.' % (*self.poi_bounds, self.minimizer.min_pois))
+    return { par : self.minimizer.min_pois[par] for par in self.entries }
+
 
   def errors(self, samples, central_values = None) :
     if central_values is None : central_values = { par : samples[par].mean() for par in self.entries }
@@ -393,6 +403,7 @@ class ParameterSampler (Sampler) :
     errs_hi = { par : sorted_samples[par].quantile(nsigmas=+1) - central_values[par] for par in self.entries }
     errs_lo = { par : sorted_samples[par].quantile(nsigmas=-1) - central_values[par] for par in self.entries }
     return errs_hi, errs_lo
+
 
   def covmat(self, samples) :
     covmat = np.zeros((len(self.entries), len(self.entries)))
@@ -403,6 +414,7 @@ class ParameterSampler (Sampler) :
         covmat[j,i] = covmat[i,j]
     return covmat
   
+
   def corrmat(self, samples) :
     cov = self.covmat(samples)
     errors = np.sqrt(cov.diagonal())
@@ -425,6 +437,7 @@ class LimitSampler (Sampler) :
     cl (float) : the CL at which to compute the limit
 """
 
+
   def __init__(self, model : Model, gen_hypo : Parameters, limit_calc : 'Calculator',
                cl : float = 0.95, print_freq : int = 1000) :
     """Initialize the LimitSampler object
@@ -440,6 +453,7 @@ class LimitSampler (Sampler) :
     super().__init__(model, gen_hypo, [ 'limit' ], print_freq)
     self.limit_calc = limit_calc
     self.cl = cl
+
 
   def compute(self, data : Data, toy_iter : int) -> float :
     """Compute the limit

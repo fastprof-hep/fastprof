@@ -1,0 +1,359 @@
+"""Module containing the building blocks for likelihoods:
+
+  * :class:`POI`, representing model *parameters of interest* (POIs).
+
+  * :class:`Likelihood`, representing a likelihood function
+
+"""
+
+import numpy as np
+import json, yaml
+from abc import abstractmethod
+from inspect import signature
+
+from .base import Serializable
+
+# -------------------------------------------------------------------------
+class POI (Serializable) :
+  """Class representing a POI of the model
+
+  Stores the information relevant for POIs (see attributes),
+  implements markup loading/saving through the :class:`Serializable`
+  base class.
+  This class represents the POI specification and does not
+  store the POI value, uncertainties, etc.
+
+  Attributes:
+     name          (str)   : the name of the parameter
+     min_value     (float) : the lower bound of the allowed range of the parameter
+     max_value     (float) : the upper bound of the allowed range of the parameter
+     nominal_value (float) : the nominal parameter value, corresponding to nominal sample yields
+     initial_value (float) : the initial value of the parameter when performing fits to data
+     unit          (str)   : the unit in which the parameter is expressed
+     description   (str)   : a description string for the object
+  """
+
+  def __init__(self, name : str = '', min_value : float = None, max_value : float = None,
+               nominal_value : float = None, initial_value : float = None,
+               unit : str = None, description : str = None) :
+    """Initialize object attributes
+
+      Missing arguments are set to None.
+
+      Args:
+        name          : the name of the parameter
+        min_value     : the lower bound of the allowed range of the parameter
+        max_value     : the upper bound of the allowed range of the parameter
+        nominal_value : the nominal value of the parameter, corresponding to nominal sample yields
+        initial_value : the initial value of the parameter when performing fits to data
+        unit          : the unit in which the parameter is expressed
+        description   : a description string for the object
+    """
+    self.name = name
+    self.description = description
+    self.min_value = min_value
+    self.max_value = max_value
+    self.nominal_value = nominal_value
+    self.initial_value = initial_value if initial_value is not None else nominal_value
+    self.unit = unit
+
+  def __str__(self) -> str :
+    """Return a description string
+
+      Returns:
+        str: the object description
+    """
+    return 'POI ' + self.string_repr(verbosity = 1)
+
+  def string_repr(self, verbosity : int = 1, pre_indent : str = '', indent : str = '   ') -> str :
+    """Return a string representation of the object
+
+      Same as __str__ but with options
+
+      Args:
+        verbosity : verbosity of the output
+        pre_indent: number of indentation spaces to add to all lines
+        indent    : number of indentation spaces to add to fields of this object
+
+      Returns:
+        the description string
+    """
+    unit = ' %s' % self.unit if self.unit is not None else ''
+    rep = '%s%s' % (pre_indent,  self.name)
+    if verbosity == 1 :
+      rep += ' = %g%s (min = %g%s, max = %g%s)' % (self.initial_value, unit, self.min_value, unit, self.max_value, unit)
+    elif verbosity >= 2 :
+      rep += '\n%snominal_value = %g%s' % (pre_indent + indent, self.nominal_value, unit)
+      rep += '\n%sinitial_value = %g%s' % (pre_indent + indent, self.initial_value, unit)
+      rep += '\n%smin_value = %g%s' % (pre_indent + indent, self.min_value, unit)
+      rep += '\n%smax_value = %g%s' % (pre_indent + indent, self.max_value, unit)
+      rep += '\n%sdescription = %s' % self.description if self.description is not None else ''
+    return rep
+
+
+  def load_dict(self, sdict) -> 'POI' :
+    """load object information from a dictionary of markup data
+
+      Args:
+        sdict: a dictionary containing markup data
+
+      Returns:
+        ModelPOI: self
+    """
+    self.name        = self.load_field('name'       , sdict, self.name, str)
+    self.description = self.load_field('description', sdict, None, str)
+    self.min_value   = self.load_field('min_value'  , sdict, 0, [int, float])
+    self.max_value   = self.load_field('max_value'  , sdict, 0, [int, float])
+    self.nominal_value = self.load_field('nominal_value', sdict, 0, [int, float])
+    self.initial_value = self.load_field('initial_value', sdict, self.nominal_value, [int, float])
+    self.unit        = self.load_field('unit'       , sdict, None, str)
+    return self
+
+  def fill_dict(self, sdict) :
+    """Save information to a dictionary of markup data
+
+      Args:
+         sdict: a dictionary containing markup data
+    """
+    sdict['name']      = self.name
+    if self.description is not None : sdict['description'] = self.description
+    if self.min_value is not None : sdict['min_value'] = self.unnumpy(self.min_value)
+    if self.max_value is not None : sdict['max_value'] = self.unnumpy(self.max_value)
+    if self.nominal_value is not None : sdict['nominal_value'] = self.unnumpy(self.nominal_value)
+    if self.initial_value is not None : sdict['initial_value'] = self.unnumpy(self.initial_value)
+    if self.unit is not None : sdict['unit'] = self.unit
+
+
+
+# -------------------------------------------------------------------------
+class Likelihood :
+  """Class representing a likelihood function
+
+  Represents an abstract likelihood function: returns the (log-)likelihood as a function of POI values.
+  Only the POIs are considered, NPs are assumed to be absent or profiled. Their values can however be
+  accessed using a side effect, using the other_pars member.
+
+  Attributes:
+    name          (str)   : the name of the likelihood
+    pois          (dict)  : the POIs, as a { name : POI} dict
+    nps           (list)  : a list of other parameters to keep track of
+    description   (str)   : a description string for the object
+ """
+
+  def __init__(self, name = '', pois = None, description : str = None, verbosity : int = 0) :
+    """Initialize object attributes
+      Args:
+        name          : the name of the function
+        pois          : list of POI objects for the function
+        description   : a description string for the object
+        verbosity     : the verbosity level of the output
+    """
+    self.name = name
+    self.pois = { poi.name : poi for poi in pois.values() } if pois is not None else {}
+    self.description = description
+    self.verbosity = verbosity
+
+
+  def nll(self, poi_values : dict) -> float :
+    """Return the -2 log L value
+      Args:
+        poi_values : np.ndarray or { name : value } dictionary of POI values
+      Returns:
+        the nll value
+    """
+    poi_array = self.check_pois(poi_values, array_output = True)
+    return self.eval_nll(poi_array)
+
+
+  def check_pois(self, poi_values : dict, array_output = False) :
+    """Check if the provided POI values correspond to the declared POIs of the likelihood function
+      Args:
+        poi_values : np.ndarray or { name : value } dictionary of POI values
+      Returns:
+        POI values in np.ndarray format
+    """
+    if isinstance(poi_values, np.ndarray) and len(poi_values) == len(self.pois) :
+      return poi_values if array_output else self.poi_dict(poi_values)
+    if isinstance(poi_values, (float, int)) and len(self.pois) == 1 :
+      return np.array([ poi_values ]) if array_output else self.poi_dict([ poi_values ])
+    if isinstance(poi_values, dict) and poi_values.keys() == self.pois.keys() :
+      return self.poi_array(poi_values) if array_output else dict(poi_values)
+    raise ValueError(f'ERROR: POI values {poi_values} are invalid for likelihood {self.name}, do not match POIs {self.pois}.')
+
+
+  def poi_array(self, poi_values : dict) -> np.ndarray :
+    """Convert POI values from dictionary to array form
+      Args:
+        poi_values : { name : value } dictionary of POI values
+      Returns:
+        POI values in np.ndarray format
+    """
+    try :
+      return np.array([ poi_values[poi] for poi in self.pois ])
+    except Exception as inst :
+      print(inst)
+      raise KeyError(f"ERROR: provided POI value dict {poi_values} does not match the POIs in likelihood {self.name}: {self.pois.keys()}.")
+
+
+  def poi_dict(self, poi_values : np.ndarray) -> dict :
+    """Convert POI values from array to dictionary form
+      Args:
+        poi_values : array of POI values
+      Returns:
+        POI values in { name : value } dictionary format
+    """
+    if len(poi_values) != len(self.pois) :
+      raise ValueError(f"ERROR: length of provided POI array {poi_values} does not match the number POIs in likelihood {name}: {self.pois.keys()}.")
+    return { pois : poi_values[i] for i, poi in enumerate(self.pois) }
+
+
+  def initial_values(self) :
+    return { poi.name : poi.initial_value for poi in self.pois.values() }
+
+
+  def np_values(self) -> dict :
+    return {}
+
+
+  @abstractmethod
+  def eval_nll(self, poi_values : np.ndarray) -> float :
+    """Compute the -2 log L value
+      Args:
+        poi_values : array of POI values
+    """
+    pass
+
+
+  def asimov(self) -> 'Likelihood' :
+    return None
+
+
+  def jacobian(self, poi_values) -> np.ndarray :
+    return None
+
+
+  def generate(self, poi_values) -> 'Likelihood' :
+    return None
+
+
+  def save(self, filename : str, flavor : str = None) :
+    """Save the likelihood to file
+
+      Saves the likelihood information in a markup file
+
+      Args
+        filename: file name to save to
+        flavor: markup flavor (currently either 'json' or 'yaml')
+    """
+    pass
+
+
+  def covariance_matrix(self, pois : dict) -> np.ndarray :
+    """Return the covariance matrix of the POIs
+
+      Computes the covariance matrix of the POIs at the value specified
+      by `pois`.
+
+      Args:
+         pois : parameter values at which to compute the covariance
+      Returns:
+         the covariance matrix of the POIs
+    """
+    return None
+
+
+  def parabolic_errors(self, pois : dict = None, covmat : np.array = None) -> np.ndarray :
+    """Return the parabolic uncertaintiees of the POIs
+
+      Extract the parabolic uncertainties of the POIs
+      from the diagonal of the covariance matrix.
+
+      Args:
+         pois : parameter values at which to compute the covariance
+      Returns:
+         the parabolic uncertaintiees of the POIs
+    """
+    cov = covmat if covmat is not None else self.covariance_matrix(pois)
+    errors = np.sqrt(cov.diagonal())
+    return { poi : errors[i] for i, poi in enumerate(self.pois) }
+
+
+  def correlation_matrix(self, pois : dict = None, covmat : np.array = None) -> np.ndarray :
+    """Return the correlation matrix of the POIs
+
+      Compute the correlation matrix of the POIs from their
+      covariance matrix.
+
+      Args:
+         pois : parameter values at which to compute the covariance
+      Returns:
+         the correlation matrix of the POIs
+    """
+    cov = covmat if covmat is not None else self.covariance_matrix(pois)
+    errors = np.sqrt(cov.diagonal())
+    return (cov.T / errors).T / errors
+
+
+
+# -------------------------------------------------------------------------
+class ReparamLikelihood (Likelihood) :
+  """Class representing a reparameterized likelihood function
+
+  Represents a likelihood function that is a reparameterized version of another likelihood
+
+  Attributes:
+    name          (str)   : the name of the likelihood function
+    pois          (list)  : the list of POIs
+    llh           (Likelihood) : the original likelihood
+    reparam       (function) : the function mapping the new POIs to the original ones
+    description   (str)   : a description string for the object
+    other_pars    (dict)  : dict of (name : values) for non-POI numerical values
+ """
+
+
+  def __init__(self, llh : Likelihood, new_pois : dict, reparam, name : str = None, description : str = None, verbosity : int = 0) :
+    """Initialize object attributes
+      Args:
+        name          : the name of the function
+        pois          : list of POI objects for the function
+        description   : a description string for the object
+    """
+    super().__init__(name if name is not None else llh.name + '_reparam', description, verbosity)
+    self.pois = dict(new_pois)
+    if list(signature(reparam).parameters.keys()) != list(llh.pois.keys()) :
+      raise KeyError("Cannot reparameterize likelihood {llh.name} using function {reparam} since the signature of the function {signature(reparam).parameters.keys()} does not match the expected POIs {llh.pois}.")
+    self.llh = llh
+    self.reparam = reparam
+
+
+  def eval_nll(self, poi_values : np.ndarray) -> float :
+    """Conpute the -2 log L value
+      Args:
+        poi_values : array of POI values
+    """
+    return self.llh.eval_nll(*self.reparam(poi_values))
+
+
+  def jacobian(self, poi_values) -> float :
+    return None
+
+
+  def asimov(self) -> 'Likelihood' :
+    return ReparamLikelihood(self.name + '_asimov', self.llh.asimov(), self.pois, self.reparam, 'Asimov likelihood of {self.name}')
+
+
+  def generate(self, poi_values) -> Likelihood :
+    return ReparamLikelihood(self.name + "_toy", self.llh.generate(poi_values), self.pois, self.reparam, 'Toy likelihood for {self.name}')
+
+
+  def save(self, filename : str, flavor : str = None) :
+    """Save the likelihood to file
+
+      Saves the likelihood information in a markup file
+
+      Args
+        filename: file name to save to
+        flavor: markup flavor (currently either 'json' or 'yaml')
+    """
+    print(f'WARNING: saving only the base likelihood of reparameterized likelihood {self.name}, not the reparameterization.')
+    self.llh.save(filename, flavor)

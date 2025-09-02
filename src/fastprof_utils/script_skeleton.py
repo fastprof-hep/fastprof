@@ -1,6 +1,7 @@
-from fastprof import POIHypo, Parameters, Model, Data, OptiMinimizer, NPMinimizer, Raster, ParBound
-
+from fastprof import Parameters, Model, Data, OptiMinimizer, Profiler, Raster, ParBound, POI, ProfileLikelihood
 from fastprof_utils import process_setval_list, process_setvals, process_setranges
+from importlib import import_module
+
 
 def make_model(options) :
   model = Model.create(options.model_file, verbosity=options.verbosity)
@@ -10,6 +11,7 @@ def make_model(options) :
   if hasattr(options, 'cutoff')     and options.cutoff     is not None : model.cutoff = options.cutoff
   if hasattr(options, 'setrange')   and options.setrange   is not None : process_setranges(options.setrange, model)
   return model
+
 
 def make_data(model, options) :
   if options.data_file :
@@ -31,37 +33,69 @@ def make_data(model, options) :
     print('INFO: Using observed dataset from file %s.' % options.model_file)
   return data
 
-def make_hypos(model, options) :
+
+def read_pois(poi_specs) :
+  if not isinstance(poi_specs, list) :
+    raise ValueError('ERROR: expected a list of POI specifications, got {poi_spec} instead.')
+  pois = {}
+  for poi_spec in poi_specs :
+    try :
+      poi = POI(poi_spec['name'])
+      if 'description' in poi_spec : poi.description = poi_spec['description']
+      if 'min_value' in poi_spec : poi.min_value = poi_spec['min_value']
+      if 'max_value' in poi_spec : poi.max_value = poi_spec['max_value']
+      if 'nominal_value' in poi_spec : poi.nominal_value = poi_spec['nominal_value']
+      if 'initial_value' in poi_spec : poi.initial_value = poi_spec['initial_value']
+      if 'unit' in poi_spec : poi.unit = poi_spec['unit']
+      pois[poi_spec['name']] = poi
+    except :
+      raise KeyError('ERROR: cannot build POI from invalid spec {poi_spec}')
+  return pois
+
+
+def make_llh(options) :
+  model = make_model(options)
+  data = make_data(model, options)
+  llh = ProfileLikelihood(data)
+  if not hasattr(options, 'reparam') or options.reparam is None : return llh
+  try :
+    reparam_module = import_module(options.reparam)
+    pois = read_pois(reparam_module.pois)
+    reparam_function = reparam_module.parameterization
+  except Exception as inst :
+    raise ValueError(f'ERROR: cannot import reparameterization from module {options.reparam}, failed with exception {inst}')
+  return ReparamLikelihood(llh.name + "_reparam", llh, pois, reparam, 'Reparameterization of ' + llh.name)
+
+def make_hypos(llh, options) :
   if not hasattr(options, 'hypos') : return None
   try :
-    hypos = [ POIHypo(setval_dict) for setval_dict in process_setval_list(options.hypos, model) ]
+    hypos = [ setval_dict for setval_dict in process_setval_list(options.hypos, llh) ]
   except Exception as inst :
-    print(inst)
-    raise ValueError("Could not parse list of hypothesis values '%s' : expected |-separated list of variable assignments" % options.hypos)
+    raise ValueError(f"Could not parse list of hypothesis values '{options.hypos}' : expected |-separated list of variable assignments, failed with exception {inst}.")
   return hypos
 
-def set_pois(model, data, options) :
+def set_pois(llh, options) :
   if options.setval is not None :
     try :
-      poi_dict = process_setvals(options.setval, model, match_nps = False)
+      poi_dict = process_setvals(options.setval, llh, match_nps = False)
     except Exception as inst :
       print(inst)
       raise ValueError("ERROR : invalid POI specification string '%s'." % options.setval)
-    pars = model.expected_pars(poi_dict)
+    pars = llh.pars(poi_dict)
     if options.profile :
-      mini = OptiMinimizer()
-      mini.profile_nps(pars, data)
+      mini = OptiMinimizer(llh)
+      mini.profile_nps(pars)
       print('Minimum: nll = %g @ parameter values : %s' % (mini.min_nll, mini.min_pars))
       pars = mini.min_pars
   elif data is not None and options.profile :
-    mini = OptiMinimizer().set_pois(model)
-    mini.minimize(data)
+    mini = OptiMinimizer(llh)
+    mini.minimize()
     pars = mini.min_pars
   else :
-    pars = model.ref_pars
+    pars = llh.initial_values()
   return pars
 
-def init_calc(calc, model, options) :
+def init_calc(calc, llh, options) :
   par_bounds = []
   if options.bounds :
     bound_specs = options.bounds.split(',')
@@ -79,13 +113,13 @@ def init_calc(calc, model, options) :
 
   for bound in par_bounds :
     print('Overriding bound %s by user-provided %s' % (str(calc.minimizer.bounds[bound.par]), str(bound)))
-  calc.minimizer.set_pois(model, bounds=par_bounds)
+  calc.minimizer.set_pois(bounds=par_bounds)
   return par_bounds
 
 
-def try_loading_results(model, raster_file, options, hypos = None) :
+def try_loading_results(llh, raster_file, options, hypos = None) :
   try :
-    raster = Raster('fast', model=model)
+    raster = Raster('fast', llh=llh)
     raster.load(raster_file)
   except FileNotFoundError :
     return None
@@ -93,10 +127,10 @@ def try_loading_results(model, raster_file, options, hypos = None) :
     print("INFO: will recompute results and overwrite output file '%s' as requested." % raster_file)
     return None
   if hypos is not None :
-    if len(raster.plr_data) != len(hypos) :
-      raise KeyError("ERROR : cannot load from file '%s' which defines %d hypotheses when we need %d, please remove the file or use the --overwrite option." % (raster_file, len(raster.plr_data), len(hypos)))
+    if len(raster.lrs) != len(hypos) :
+      raise KeyError("ERROR : cannot load from file '%s' which defines %d hypotheses when we need %d, please remove the file or use the --overwrite option." % (raster_file, len(raster.lrs), len(hypos)))
     for hypo in hypos :
-      match = next((loaded_hypo for loaded_hypo in raster.plr_data if loaded_hypo == hypo), None)
+      match = next((loaded_hypo for loaded_hypo in raster.lrs if loaded_hypo == hypo), None)
       if match is None :
         raise KeyError("ERROR: data for hypothesis '%s' not found in file '%s', please remove the file or use the --overwrite option." % (str(hypo), raster_file))
   print("INFO: using cached results from file '%s'." % raster_file)

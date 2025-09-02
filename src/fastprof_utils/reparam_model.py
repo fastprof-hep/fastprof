@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import json
 
-from fastprof import Model, Data, ModelPOI, Expression, ModelReparam, Norm
+from fastprof import Model, Data, POI, Expression, ModelReparam, Norm
 from fastprof_utils import process_setval_list, process_setvals, process_setranges, process_pois
 
 

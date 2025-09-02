@@ -13,7 +13,7 @@ import numpy as np
 import json
 
 from fastprof import Model, Data, NPPruner, SamplePruner
-from fastprof_utils import process_setvals
+from fastprof_utils import make_llh, process_setvals
 
 
 ####################################################################################################################################
@@ -37,32 +37,20 @@ def run(argv = None) :
   if not options :
     parser.print_help()
     sys.exit(0)
-  if options.verbosity >= 1 : print('Loading model from file %s' % options.model_file)
-  model = Model.create(options.model_file, verbosity=options.verbosity)
-  if model is None : raise ValueError('No valid model definition found in file %s.' % options.model_file)
 
+  llh = make_llh(options)
   if options.output_file.endswith('.json') : options.output_file = options.output_file[:-5]
 
   if options.min_sample_signif is not None :
-    SamplePruner(model, options.verbosity).prune(options.min_sample_signif)
+    SamplePruner(llh.model, options.verbosity).prune(options.min_sample_signif)
 
   if options.nps is not None :
-    par_dict = process_setvals(options.nps, model, scale_nps = True)
-    NPPruner(model, options.verbosity).remove_nps(par_dict)
+    par_dict = process_setvals(options.nps, llh, match_pois=False, match_nps=True)
+    NPPruner(llh.model, options.verbosity).remove_nps(par_dict)
   
   if options.min_np_impact is not None :
-    NPPruner(model, options.verbosity).prune(options.min_np_impact)
+    NPPruner(llh.model, options.verbosity).prune(options.min_np_impact)
 
-  if options.data_file :
-    data = Data(model).load(options.data_file)
-    if data == None : raise ValueError('No valid dataset definition found in file %s.' % options.data_file)
-    if options.verbosity >= 1 : print('Using dataset stored in file %s.' % options.data_file)
-  else :
-    data = Data(model).load(options.model_file)
-
-  if data is not None :
-    data.save_with_model('%s.json' % options.output_file)
-  else :
-    model.save('%s.json' % options.output_file)
+  llh.save('%s.json' % options.output_file)
 
 if __name__ == '__main__' : run()
