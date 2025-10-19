@@ -30,7 +30,7 @@ def process_setvals(setvals, ws = None, model = None, init_pars = None) :
   return output
 
 
-def process_setconsts(setconsts, ws = None, model = None, init_pars = None, fixed_pars = None) :
+def process_setconsts(setconsts, ws = None, model = None, init_pars = None, fixed_pars = None, const = True) :
   if ws is None and (model is None or init_pars is None or fixed_pars is None) :
     raise ValueError('ERROR: should specify either a model or a workspace to work with.')
   varlist = setconsts.split(',')

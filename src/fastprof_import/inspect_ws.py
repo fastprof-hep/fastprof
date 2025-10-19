@@ -28,12 +28,24 @@ def make_parser() :
   parser.add_argument("-f", "--ws-file"          , type=str  , required=True    , help="Name of file containing the workspace")
   parser.add_argument("-w", "--ws-name"          , type=str  , default='modelWS', help="Name workspace object inside the specified file")
   parser.add_argument("-m", "--model-config-name", type=str  , default='mconfig', help="Name of model config within the specified workspace")
-  parser.add_argument("-c", "--channels"         , type=str  , default=None     , help="Names of the model channels, in the form c1,c2,..., in the same order as the RooSimPdf components")
-  parser.add_argument("-d", "--data-name"        , type=str  , default=''       , help="Name of dataset object within the input workspace")
+  parser.add_argument("-d", "--data-name"        , type=str  , default=None     , help="Name of dataset object within the input workspace")
   parser.add_argument("-a", "--asimov"           , type=str  , default=None     , help="Perform an Asimov fit before conversion")
-  parser.add_argument("-o", "--output-file"      , type=str  , required=True    , help="Name of output file")
+  parser.add_argument("-p", "--pois"             , action="store_true"          , help="List POIs (default: false)")
+  parser.add_argument("-n", "--nps"              , action="store_true"          , help="List NPs (default: false)")
+  parser.add_argument("-s", "--samples"          , action="store_true"          , help="List samples (default: false)")
+  parser.add_argument(      "--pdf"              , type=int  , default=0        , help="Show PDF (0=no, 1=name only, etc.)")
+  parser.add_argument("-c", "--channels"         , type=str  , default=None     , help="Show channels ('all', or c1,c2,...)")
+  parser.add_argument("-o", "--output-file"      , type=str  , default=None     , help="Name of output file")
   parser.add_argument("-v", "--verbosity"        , type=int  , default=0        , help="Verbosity level")
   return parser
+
+
+def print_arg(arg, maxDepth : int = 1, indent = '') :
+  if maxDepth == 0 : return
+  print(indent + arg.GetName())
+  for server in arg.servers() :
+    print_arg(server, maxDepth - 1, indent + '   ')
+
 
 def run(argv = None) :
   """
@@ -60,28 +72,42 @@ def run(argv = None) :
   if not mconfig : raise KeyError('Model config %s not found in workspace.' % options.model_config_name)
 
   main_pdf = mconfig.GetPdf()
-
   pois = mconfig.GetParametersOfInterest()
   nps = mconfig.GetNuisanceParameters()
-  pois.Print("V")
+
+  if options.pois :
+    print('')
+    print('==============')
+    print('POIs')
+    print('==============')
+    pois.Print("V")
+  if options.nps :
+    print('')
+    print('==============')
+    print('NPs')
+    print('==============')
+    nps.Print("V")
+  if options.pdf > 0 :
+    print('')
+    print('==============')
+    print('Main PDF')
+    print('==============')
+    print_arg(main_pdf, options.pdf)
 
   data = None
-  if options.data_name != '' :
+  if options.data_name is not None :
     data = ws.data(options.data_name)
     if data == None :
       ds = [ d.GetName() for d in ws.allData() ]
       raise KeyError('Dataset %s not found in workspace. Available datasets are: %s' % (options.data_name, ', '.join(ds)))
-  elif options.asimov != None :
+  elif options.asimov is not None :
     data = make_asimov(mconfig, options.asimov)
-  else:
-    raise ValueError('ERROR: no dataset was specified either using --data-name or --asimov')
   
-
   # 2. Identify the model channels
   # ------------------------------
   
   user_channels = {}
-  if options.channels is not None :
+  if options.channels is not None and options.channels != 'all' :
     try:
       channel_specs = options.channels.split(',')
       for channel_spec in channel_specs :
@@ -92,42 +118,62 @@ def run(argv = None) :
       raise ValueError('Invalid channel name specification %s : should be of the form index1:name1,index2:name2,...' % options.channels)
 
   channels = []
-
-  for component in main_pdf.getComponents() :
-    if isinstance(component, ROOT.RooSimultaneous) :
-      cat = component.indexCat()
-      for i in range(0, cat.size()) :
+  if options.channels is not None :
+    print('')
+    print('==============')
+    print('Channels')
+    print('==============')
+    for component in main_pdf.getComponents() :
+      if isinstance(component, ROOT.RooSimultaneous) :
+        cat = component.indexCat()
+        for i in range(0, cat.size()) :
+          channel = WSChannel()
+          channel_name = cat.lookupType(i).GetName()
+          if len(user_channels) > 0 and not str(i) in user_channels and not channel_name in user_channels : continue
+          channel.pdf = component.getPdf(channel_name)
+          channel.name = user_channels[str(i)] if str(i) in user_channels and user_channels[str(i)] != '' else channel_name
+          channel.index = i
+          channel.cat = cat
+          channels.append(channel)
+        break
+      elif isinstance(component, ROOT.RooAddPdf) :
         channel = WSChannel()
-        channel_name = cat.lookupType(i).GetName()
-        if len(user_channels) > 0 and not str(i) in user_channels and not channel_name in user_channels : continue
-        channel.pdf = component.getPdf(channel_name)
-        channel.name = user_channels[str(i)] if str(i) in user_channels and user_channels[str(i)] != '' else channel_name
-        channel.index = i
-        channel.cat = cat
+        channel.pdf = component
+        channel.name = user_channels[0] if 0 in user_channels else component.GetName()
+        channel.cat = None
         channels.append(channel)
-      break
-    elif isinstance(component, ROOT.RooAddPdf) :
-      channel = WSChannel()
-      channel.pdf = component
-      channel.name = user_channels[0] if 0 in user_channels else component.GetName()
-      channel.cat = None
-      channels.append(channel)
-      break
+        break
+    for channel in channels :
+      channel_obs = mconfig.GetObservables().selectCommon(channel.pdf.getVariables())
+      if channel_obs.getSize() == 0 :
+        raise ValueError('Cannot identify observables for channel %s.')
+      if channel_obs.getSize() > 1 :
+        raise ValueError('Channel %s has %d observables -- multiple observables not supported (yet).')
+      channel.obs = ROOT.RooArgList(channel_obs).at(0)
+      channel.nevt = channel.pdf.expectedEvents(0)
+      channel.pois = pois.selectCommon(channel.pdf.getVariables())
+      channel.samples = {}
+      if options.samples :
+        for component in channel.pdf.getComponents() :
+          if isinstance(component, ROOT.RooAddPdf) :
+            for pdf, coef in zip(component.pdfList(), component.coefList()) :
+              channel.samples[coef.GetName()] = coef.getVariables().selectCommon(pois)
+      print('-', channel.name)
+      print('  pdf  :', channel.pdf.GetName())
+      print('  obs  :', channel.obs.GetName())
+      print('  nevt :', channel.nevt)
+      if options.samples :
+        print('  samples :', )
+        for sample in channel.samples :
+          print('     ', sample, ', '.join([poi.GetName() for poi in channel.samples[sample]]))
+      #print('  POIs :', ', '.join([poi.GetName() for poi in channel.pois]))
 
-  for channel in channels : 
-    channel_obs = mconfig.GetObservables().selectCommon(channel.pdf.getVariables())
-    if channel_obs.getSize() == 0 :
-      raise ValueError('Cannot identify observables for channel %s.')
-    if channel_obs.getSize() > 1 :
-      raise ValueError('Channel %s has %d observables -- multiple observables not supported (yet).')
-    channel.obs = ROOT.RooArgList(channel_obs).at(0)
-    channel.nevt = channel.pdf.expectedEvents(0)
-
-  canvas = ROOT.TCanvas("canvas", "Per-channel plots", 800, 600)
 
   # 3 - Dump the model information
   # ------------------------------
 
+  if options.output_file is None : return
+  canvas = ROOT.TCanvas("canvas", "Per-channel plots", 800, 600)
   for i, channel in enumerate(channels) :
     frame = channel.obs.frame()
     if channel.cat is None :

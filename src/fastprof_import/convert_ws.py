@@ -8,10 +8,10 @@ into the definition file of a linear model, as follows:
 
 The model POIs and NPs are taken from the `ModelConfig` object. The model PDF is also 
 taken from the `ModelConfig`, and the following cases are currently supported:
-  
+
 * The model is *unbinned*: The channel observable is taken from the PDF,
   and the binning from the `-b` option.
-  
+
   * If the PDF is a `RooAddPdf`, the components of the sum are 
     used to define the samples of a single channel. 
 
@@ -28,7 +28,7 @@ sample in each channel, for the unbinned case, or taking the Poisson yield
 for the binned case.
 
 Linear impacts are computed by changing the values of the NPs as 
-specified by the `--variations` option. By default :math:`\pm 1 \sigma`
+specified by the `--variations` option. By default :math:`\\pm 1 \\sigma`
 variations are used. The impact on each sample are separated by setting
 the normalizations of all but one to zero for each in turn. Variations
 which are present when all normalizations are set to 0 are assigned to
@@ -114,13 +114,17 @@ def run(argv = None) :
   if options.binning is not None :
     try:
       binspecs = options.binning.split('~')
+      if len(binspecs) == 0 : raise ValueError()
       for binspec in binspecs :
         add_last = False
         binspec_fields = binspec.split(':')
+        if len(binspec_fields) not in (3,4) : raise ValueError()
+        if len(binspec_fields) == 4 and binspec_fields[3] != 'log' : raise ValueError()
         if binspec_fields[2][-1] == '+' :
           add_last = True
           binspec_fields[2] = binspec_fields[2][:-1]
         nbins = int(binspec_fields[2])
+        if add_last : nbins += 1 # linspace 'num' counts points and not intervals, so we need one more if we have the endpoint
         if len(binspec_fields) == 4 and binspec_fields[3] == 'log' :
           bins.extend(np.logspace(1, math.log(float(binspec_fields[1]))/math.log(float(binspec_fields[0])), nbins, add_last, float(binspec_fields[0])))
         else :
@@ -180,9 +184,10 @@ def run(argv = None) :
   
   try:
     for pdf in ws.allPdfs() :
-      matching_auxs = pdf.getDependents(aux_obs)
+      if pdf.ClassName() != 'RooGaussian' : continue
+      matching_auxs = pdf.getObservables(aux_obs)
       if len(matching_auxs) == 1 :
-        matching_pars = pdf.getDependents(nps)
+        matching_pars = pdf.getObservables(nps)
         maux = ROOT.RooArgList(matching_auxs).at(0)
         if len(matching_pars) == 1 :
           mpar = ROOT.RooArgList(matching_pars).at(0)
@@ -245,8 +250,8 @@ def run(argv = None) :
       channels.append(channel)
       break
 
-  # 6. Make the channel objects (and identify samples)
-  # ---------------------------------------------------------
+  # 6. Identify the samples (i,e. normalization parameters)
+  # -------------------------------------------------------
   
   normpars = {}
   if options.samples is not None :
@@ -261,20 +266,25 @@ def run(argv = None) :
         normpar_names[(spec_names[0], spec_names[1])] = spec_names[2]
     except Exception as inst :
       print(inst)
-      raise ValueError('Invalid sample normpar name specification %s : should be of the form chan1:samp1:par1,chan2:samp2:par2,...' % options.samples)
+      raise ValueError(f'Invalid sample normpar name specification {options.sample} : should be of the form chan1:samp1:par1,chan2:samp2:par2,...')
     for (channel_name, sample_name), normpar_name in normpar_names.items() :
       if normpar_name != '' :
         normpar = ws.var(normpar_name)
-        if normpar == None : raise ValueError("Normalization parameter '%s' not found in workspace (was for sample '%s' of channel '%s')." % (normpar_name, sample_name, channel_name))
+        if not normpar : # note normpar is None, since it is a nullptr (<cppyy.gbl.RooRealVar object at 0x(nil)>) which is not None)
+          raise ValueError(f"Normalization parameter '{normpar_name}' not found in workspace (was for sample '{sample_name}' of channel '{channel_name}').")
       else :
         normpar = None
       if not channel_name in normpars : normpars[channel_name] = {}
       normpars[channel_name][sample_name] = normpar
+      print(f'INFO: pre-defining sample {sample_name} for channel(s) {channel_name}, with normpar {normpar.GetName()}.')
   
+  # 7. Make the channel objects
+  # ---------------------------
+
   for channel in channels :
     fill_channel(channel, pois, aux_obs, mconfig, normpars, options, bins)
 
-  # 7 - Fill the model information
+  # 8 - Fill the model information
   # ------------------------------
 
   if options.binned : 
@@ -300,12 +310,13 @@ def run(argv = None) :
     data = make_asimov(option.asimov, mconfig, main_pdf, data)
 
   if not options.data_only :
-
     # Check if the normalization terms are OK
     zero_normpars = []
     for channel in channels :
       for sample in channel.samples :
-        if sample.normpar is not None and sample.normpar.getMin() > 0 : sample.normpar.setMin(0) # allow setting variable to 0
+        if sample.normpar is not None :
+          if sample.normpar.getMin() > 0 : sample.normpar.setMin(0) # allow setting variable to 0
+          if sample.normpar.getMax() < 0 : sample.normpar.setMax(0) # allow setting variable to 0
         # If a normpar is zero, we cannot get the expected nominal_yield for this component. In this case, fit an Asimov and set the parameter at the +2sigma level
       for sample in channel.samples : 
         if sample.normpar is not None and sample.normpar.getVal() == 0 and sample.normpar not in zero_normpars :
@@ -352,10 +363,12 @@ def run(argv = None) :
       if par.is_free :
         par.error = par.obj.getError()
         if par.error <= 0 :
-          raise ValueError('Parameter %s has an uncertainty %g which is <= 0' % (par.name, par.error))
+          #raise ValueError('Parameter %s has an uncertainty %g which is <= 0' % (par.name, par.error))
+          print(f'Warning: parameter {par.name} has an uncertainty {par.error} <= 0, resetting it to 1.')
+          par.error = 1
       else :
         par.error = 1
-      print('=== Parameter %s : using deviation %g from nominal value %g for impact computation (x%g)' % (par.name, par.error, par.nominal, options.epsilon))
+      print(f'=== Parameter {par.name} : using deviation {par.error} from nominal value {par.nominal} for impact computation (x{options.epsilon})')
 
     variations = {}
     if options.variations is not None :
@@ -385,7 +398,7 @@ def run(argv = None) :
           sample.impacts = new_impacts
 
 
-  # 8 - Fill model markup
+  # 9 - Fill model markup
   # --------------------------------
 
   sdict = {}
@@ -451,8 +464,6 @@ def run(argv = None) :
         if sample.normpar is not None and (pois.find(sample.normpar.GetName()) or nps.find(sample.normpar.GetName())) :
           sample_spec['norm'] = sample.normpar.GetName()
           sample_spec['nominal_norm'] = sample.nominal_norm
-        else :
-          sample_spec['norm'] = 1
         sample_spec['nominal_yield'] = sample.nominal_yield.tolist()
         sample_spec['impacts'] = sample.impacts
         sample_specs.append(sample_spec)
@@ -461,7 +472,7 @@ def run(argv = None) :
     model_dict['channels'] = channel_specs
     sdict['model'] = model_dict
 
-  # 9 - Fill the dataset information
+  # 10 - Fill the dataset information
   # --------------------------------
 
   data_dict = {}
@@ -503,7 +514,7 @@ def run(argv = None) :
   sdict['data'] = data_dict
 
 
-  # 10 - Write everything to file
+  # 11 - Write everything to file
   # ----------------------------
 
   with open(options.output_file, 'w') as fd:
@@ -540,42 +551,40 @@ def run(argv = None) :
 # ---------------------------------------------------------------------
 def set_sample_normpar(sample, normvar, normpars, pois) :
   sample.normpar = None
-  if isinstance(normvar, ROOT.RooRealVar) :
+  if isinstance(normvar, ROOT.RooRealVar) and normvar : # i.e. not nullptr
     sample.normpar = normvar
   else :
     poi_candidates = normvar.getVariables().selectCommon(pois)
     if poi_candidates.getSize() == 1 :
       sample.normpar = ROOT.RooArgList(poi_candidates).at(0)
+      if not sample.normpar : sample.normpar = None # i.e. nullptr
     else :
-      print("Normalization of sample '%s' depends on multiple POIs:" % sample.name)
+      print(f"Warning: normalization of sample '{sample.name}' depends on multiple POIs:")
       normvar.Print()
       poi_candidates.Print()
-  if sample.normpar == None :
-    raise ValueError('Cannot identify normalization variable for sample %s, please specify manually. Known specifications are : \n%s' % (sample.name, str(normpars)))
+  if sample.normpar is None :
+    raise ValueError(f'Cannot identify normalization variable for sample {sample.name}, please specify manually. Known specifications are : \n{str(normpars)}')
 
 
 def fill_channel(channel, pois, aux_obs, mconfig, normpars, options, bins) :
-  
-  if options.verbosity > 0 : print("Creating channel '%s' from PDF '%s'" % (channel.name, channel.pdf.GetName()))
+  if options.verbosity > 0 : print(f"Creating channel '{channel.name}' from PDF '{channel.pdf.GetName()}'")
   if isinstance(channel.pdf, ROOT.RooProdPdf) :
     for i in range(0, channel.pdf.pdfList().getSize()) :
       pdf = channel.pdf.pdfList().at(i)
-      if len(pdf.getDependents(aux_obs)) > 0 : continue
+      if len(pdf.getObservables(aux_obs)) > 0 : continue # skip constrain PDFs
       if not isinstance(pdf, ROOT.RooAbsPdf) :
-        print("Got unexpected PDF of class '%s' in PDF '%s' for channel '%s', skipping it." % (pdf.Class().GetName(), channel.pdf.GetName(), channel.name))
+        print(f"Got unexpected PDF of class '{pdf.Class().GetName()}' in PDF '{channel.pdf.GetName()}' for channel '{channel.name}', skipping it.")
         continue
       channel.pdf = pdf
       break
-
   channel_obs = mconfig.GetObservables().selectCommon(channel.pdf.getVariables())
   if channel_obs.getSize() == 0 :
-    raise ValueError('Cannot identify observables for channel %s.')
+    raise ValueError(f'Cannot identify observables for channel {channel.name}.')
   if channel_obs.getSize() > 1 :
-    raise ValueError('Channel %s has %d observables -- multiple observables not supported yet.')
+    raise ValueError(f'Channel {channel.name} has {channel_obs.getSize()} observables -- multiple observables not supported yet.')
   channel.obs = ROOT.RooArgList(channel_obs).at(0)
   if options.data_only : return channel
 
-  if channel.name in normpars : user_samples.update(normpars[channel.name])
   if isinstance(channel.pdf, ROOT.RooPoisson) :
     channel.type = 'bin'
     channel.bins = [ 'min', 'max' ]
@@ -583,29 +592,42 @@ def fill_channel(channel, pois, aux_obs, mconfig, normpars, options, bins) :
   else :
     channel.type = 'binned_range'
     channel.bins = bins
+    if len(channel.bins) < 2 :
+      raise ValueError(f'Unbinned channel {channel.name} has invalid binning {bins}.')
 
   channel.samples = []
   channel.default_sample = None # the sample to which unassigned variations will be associated (e.g. spurious signal, not scaled by any sample normpars)
-  user_samples = normpars[''] if '' in normpars else {}
+  if channel.name in normpars :
+    user_samples = normpars[channel.name]
+  elif '' in normpars : # the '' entry applies to all channels, so use it if there is no specific entry for this channel.
+    user_samples = normpars['']
+  else :
+    user_samples = {}
   if len(user_samples) > 0 :
     for user_sample in user_samples :
       sample = WSSample()
       sample.name = user_sample
+      sample.channel = channel
       sample.normpar = user_samples[user_sample]
       if sample.name == options.default_sample : channel.default_sample = sample
+      if not channel.pdf.getVariables().find(sample.normpar) :
+        print(f"WARNING: could not find sample '{sample.name}' with normalization '{sample.normpar.GetName()}' in channel '{channel.name}. Available POIs are'" )
+        print(', '.join([par.GetName() for par in channel.pdf.getVariables().selectCommon(pois) ]))
       channel.samples.append(sample)
-  else :
+  else : # no user input: try to indentify samples from the channel
     if isinstance(channel.pdf, ROOT.RooPoisson) : # binned case
       if not isinstance(expected_yield, ROOT.RooAddition) :
         raise TypeError("Binned channel '%s' has an expected yield that is not of the expected RooAddition type." % (channel.name))
       for i in range(0, channel.expected_yield.list().getSize()) :
         sample = WSSample()
         sample.name = channel.expected_yield.list().at(i).GetName()
+        sample.channel = channel
         set_sample_normpar(sample, channel.expected_yield.list().at(i), normpars, pois)
     elif isinstance(channel.pdf, ROOT.RooAddPdf) : # unbinned case
-      for i in range(0, channel.pdf.pdfList().getSize()) :
+      for i in range(0, channel.pdf.coefList().getSize()) :
         sample = WSSample()
-        sample.name = channel.pdf.pdfList().at(i).GetName()
+        sample.name = channel.pdf.coefList().at(i).GetName()
+        sample.channel = channel
         set_sample_normpar(sample, channel.pdf.coefList().at(i), normpars, pois)
         if sample.name == options.default_sample : channel.default_sample = sample
         channel.samples.append(sample)  
@@ -647,7 +669,7 @@ def fill_yields(channel, key) :
   set_normpars(channel, 0)
   n_unassigned = integral(channel)
   for sample in channel.samples :
-    if sample.normpar is None : 
+    if sample.normpar is None :
       sample.yields[key] = 0
       continue
     sample.normpar.setVal(sample.normpar_save)
