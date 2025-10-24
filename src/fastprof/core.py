@@ -199,7 +199,7 @@ class Model (Serializable) :
     self.nbins_gaussian = sum([ channel.nbins() for channel in gaussian_channels.values() ])
     self.poi_hessian = np.zeros((self.nbins_gaussian, self.nbins_gaussian))
     if list(channels.keys()) != list(self.channels.keys()) :
-      if self.verbose > 0 : print('Warning: reordering channels to put Gaussians at the end')
+      if self.verbosity > 0 : print('Warning: reordering channels to put Gaussians at the end')
       self.channels = channels
     reals = self.reals()
     for channel in self.channels.values() :
@@ -443,7 +443,7 @@ class Model (Serializable) :
           result += 0.5*np.linalg.multi_dot((delta_poi + nexp0, self.poi_hessian, delta_poi - nexp0))
       if not no_constraints :
          result += 0.5*np.linalg.multi_dot((delta_nps, self.constraint_hessian, delta_nps))
-      if math.isnan(result) : result = np.Infinity
+      if math.isnan(result) : result = np.inf
       return result
     except Exception as inst:
       exc_type, exc_obj, exc_tb = sys.exc_info()
@@ -533,7 +533,7 @@ class Model (Serializable) :
 
   def plot(self, pars : Parameters, data : 'Data' = None, channel_names : str = None, only : list = None, exclude : list = None,
            variations : list = None, residuals : bool = False, canvas : tuple = (None, None), labels : bool = True, stack : bool = False, figsize=(8,6),
-           bin_width : float = None, logy : bool = False, legend : bool = True) :
+           bin_width : float = None, index_bins : bool = False, logy : bool = False, legend : bool = True) :
     """Plot the expected event yields, and optionally the data as well
 
       The plot is performed for the channel(s) specified by `channel_names`, or all channels
@@ -561,6 +561,8 @@ class Model (Serializable) :
          figsize    : the size of the figure to create, as a (size_x, size_y) tuple (default: (8,6))
          bin_width  : bin width to normalize the yields to, in case of channels with unequal bins
                       if not specified, plot unnormalized bin yields.
+         index_bins : for binned ranges, plot the bin index on the x-axis instead of the bin position.
+                      (useful to visualize small bins in cases with very unequal bins)
          logy       : if `True`, use a logarithmic scale on the Y axis
          legend     : if `True` (default), add a legend to the plot
          labels     : if `True` (default), add labels to the legend
@@ -578,15 +580,19 @@ class Model (Serializable) :
         fig, axs = canvas
       if not isinstance(axs, list) : axs = np.array([ axs ])
       for ax in axs.flatten()[nchan:] : ax.set_visible(False)
+      #plt.rcParams['figure.constrained_layout.use'] = True
       for channel, ax in zip(channel_names, axs.flatten()[:nchan]) :
-        self.plot(pars=pars, data=data, channel_names=channel, only=only, exclude=exclude, variations=variations, residuals=residuals, canvas=(fig, ax), labels=labels, stack=stack, bin_width=bin_width, logy=logy, legend=legend)
-      fig.tight_layout()
+        self.plot(pars=pars, data=data, channel_names=channel, only=only, exclude=exclude, variations=variations, residuals=residuals, canvas=(fig, ax), labels=labels, stack=stack, bin_width=bin_width, index_bins = index_bins, logy=logy, legend=legend)
+      fig.tight_layout() # replaced by constrained_layout above
       return fig, axs
     if not channel_names in self.channels : raise KeyError('ERROR: Channel %s is not defined.' % channel_names)
     channel = self.channels[channel_names]
     if isinstance(channel, BinnedRangeChannel) :
-      grid = [ b['lo_edge'] for b in channel.bins ]
-      grid.append(channel.bins[-1]['hi_edge'])
+      if not index_bins :
+        grid = [ b['lo_edge'] for b in channel.bins ]
+        grid.append(channel.bins[-1]['hi_edge'])
+      else :
+        grid = np.linspace(0, channel.nbins(), channel.nbins() + 1)
     elif isinstance(channel, SingleBinChannel) :
       grid = [0,1]
     elif isinstance(channel, MultiBinChannel) :
@@ -893,7 +899,7 @@ class Model (Serializable) :
         the object description
     """
     rep = '%s%s' % (pre_indent, self.name)
-    if verbosity > 0 : rep += '\n'
+    #if verbosity > 0 : rep += '\n'
     rep += '\n%sParameters of interest' % pre_indent
     if verbosity == 0 :
       rep += ' : ' + ', '.join([ par.string_repr(verbosity) for par in self.pois.values() ])
