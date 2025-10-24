@@ -20,7 +20,7 @@ __author__ = "Nicolas Berger <Nicolas.Berger@cern.ch"
 
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
 from fastprof import Model, Data, Parameters, OptiMinimizer
-from fastprof_utils import make_model, make_data, set_pois
+from fastprof_utils import make_llh, set_pois
 import matplotlib.pyplot as plt
 import math
 import os
@@ -41,6 +41,7 @@ def make_parser() :
   parser.add_argument("-y", "--y-range"     , type=str  , default=None  , help="Y-axis range, in the form min,max")
   parser.add_argument("-l", "--log-scale"   , action='store_true'       , help="Use log scale for plotting")
   parser.add_argument("-b", "--bin-width"   , type=float, default=None  , help="Bin width to use for y-scale normalization")
+  parser.add_argument(      "--index-bins"  , action='store_true'       , help="Plot bin index on x-axis instead of bin position")
   parser.add_argument("-s", "--stack"       , action='store_true'       , help="Show all samples in a stack")
   parser.add_argument(      "--profile"     , action='store_true'       , help="Perform a conditional fit for the provided POI value before plotting")
   parser.add_argument(      "--no-legend"   , action='store_true'       , help="If specified, omit legend")
@@ -60,13 +61,12 @@ def run(argv = None) :
     return
 
   if options.style is not None : plt.style.use(options.style.split(','))
-  model = make_model(options)
-  data = make_data(model, options)
-  pars = set_pois(model, data, options)
+  llh = make_llh(options)
+  pars = set_pois(llh, options)
 
-  channels = options.channel.split(',') if options.channel is not None else list(model.channels.keys())
+  channels = options.channel.replace(' ', '').split(',') if options.channel is not None else list(llh.model.channels.keys())
   for channel in channels :
-    if channel not in model.channels : raise KeyError("Channel '%s' not found in model. Defined channels are: %s." % (channel, ', '.join(model.channels.keys())))
+    if channel not in llh.model.channels : raise KeyError("Channel '%s' not found in model. Defined channels are: %s." % (channel, ', '.join(llh.model.channels.keys())))
 
   try:
     width, height = tuple( [ float(dim) for dim in options.window.split('x') ] )
@@ -92,19 +92,19 @@ def run(argv = None) :
       raise ValueError('Invalid Y-axis range specification %s, expected y_min,y_max' % options.y_range)
 
   if not options.residuals :
-    fig, axs = model.plot(pars, figsize=(width, height), data=data, labels=options.variations is None, channel_names=channels,
-               stack=options.stack, logy=options.log_scale, bin_width=options.bin_width, legend=not options.no_legend)
+    fig, axs = llh.model.plot(pars, figsize=(width, height), data=llh.data, labels=options.variations is None, channel_names=channels,
+               stack=options.stack, logy=options.log_scale, bin_width=options.bin_width, index_bins = options.index_bins, legend=not options.no_legend)
     if options.plot_without is not None or options.plot_alone is not None :
-      model.plot(pars, canvas=(fig, axs), only=options.plot_alone, exclude=options.plot_without, labels=options.variations is None, channel_names=channels, stack=options.stack, logy=options.log_scale, bin_width=options.bin_width, legend=not options.no_legend)
+      llh.model.plot(pars, canvas=(fig, axs), only=options.plot_alone, exclude=options.plot_without, labels=options.variations is None, channel_names=channels, stack=options.stack, logy=options.log_scale, bin_width=options.bin_width, index_bins = options.index_bins, legend=not options.no_legend)
     if xmin is not None : plt.xlim(xmin, xmax)
     if ymin is not None : plt.ylim(ymin, ymax)
   else :
     fig, axs = plt.subplots(nrows=2, ncols=1, figsize=(width, height), dpi=600)
-    model.plot(pars, data=data, canvas=(fig, axs[0]), stack=options.stack, logy=options.log_scale, channel_names=channels, bin_width=options.bin_width, legend=not options.no_legend)
+    llh.model.plot(pars, data=llh.data, canvas=(fig, axs[0]), stack=options.stack, logy=options.log_scale, channel_names=channels, bin_width=options.bin_width, index_bins = options.index_bins, legend=not options.no_legend)
     if xmin is not None : axs[0].set_xlim(xmin, xmax)
     if ymin is not None : axs[0].set_ylim(ymin, ymax)
-    model.plot(pars, data=data, canvas=(fig, axs[1]), residuals=options.residuals, labels=options.variations is None, channel_names=channels,
-               stack=options.stack, logy=options.log_scale, bin_width=options.bin_width, legend=not options.no_legend)
+    llh.model.plot(pars, data=llh.data, canvas=(fig, axs[1]), residuals=options.residuals, labels=options.variations is None, channel_names=channels,
+                   stack=options.stack, logy=options.log_scale, bin_width=options.bin_width, index_bins = options.index_bins, legend=not options.no_legend)
   if options.output_file is not None : plt.savefig(options.output_file)
 
   variations = None
@@ -129,7 +129,7 @@ def run(argv = None) :
             val = float(val)
           except:
             raise ValueError('Invalid numerical value %s.' % val)
-          if not var in model.nps :
+          if not var in llh.model.nps :
             raise KeyError('Parameter %s is not defined in the model.' % var)
           colors = colors_pos if val > 0 else colors_neg
           if color is None : color = colors[len(variations) % len(colors)]
@@ -139,14 +139,14 @@ def run(argv = None) :
         raise ValueError('Invalid variations specification %s : should be a comma-separated list of var=val[:color] items, or a single number' % options.variations)
 
   if variations == 'all' :
-    n1 = math.ceil(math.sqrt(model.nnps))
-    n2 = math.ceil(model.nnps/n1)
+    n1 = math.ceil(math.sqrt(llh.model.nnps))
+    n2 = math.ceil(llh.model.nnps/n1)
     fig_nps, ax_nps = plt.subplots(nrows=n1, ncols=n2, figsize=(width, height), dpi=96)
-    for i in range(len(model.nps), n1*n2) : fig_nps.delaxes(ax_nps.flatten()[i])
-    for par, ax in zip(model.nps, ax_nps.flatten()) :
-      model.plot(pars, data=data, variations = [ (par, var_val, 'r'), (par, -var_val, 'g') ], canvas=(fig_nps, ax))
+    for i in range(len(llh.model.nps), n1*n2) : fig_nps.delaxes(ax_nps.flatten()[i])
+    for par, ax in zip(llh.model.nps, ax_nps.flatten()) :
+      llh.model.plot(pars, data=llh.data, variations = [ (par, var_val, 'r'), (par, -var_val, 'g') ], canvas=(fig_nps, ax))
       if options.plot_without is not None or options.plot_alone is not None :
-        model.plot(pars, variations = [ (par, var_val, 'r'), (par, -var_val, 'g') ], canvas=(fig_nps, ax), only=options.plot_alone, exclude=options.plot_without)
+        llh.model.plot(pars, variations = [ (par, var_val, 'r'), (par, -var_val, 'g') ], canvas=(fig_nps, ax), only=options.plot_alone, exclude=options.plot_without)
       if options.log_scale : ax.set_yscale('log')
       if xmin is not None : ax.set_xlim(xmin, xmax)
       if ymin is not None : ax.set_ylim(ymin, ymax)
@@ -161,9 +161,9 @@ def run(argv = None) :
       #split_name = os.path.splitext(options.output_file)
       #plt.savefig(split_name[0] + '_all_variations' + split_name[1])
   elif variations is not None :
-    model.plot(pars, variations=variations, canvas=(fig,axs))
+    llh.model.plot(pars, variations=variations, canvas=(fig,axs))
     if options.plot_without is not None or options.plot_alone is not None :
-      model.plot(pars, variations=variations, only=options.plot_alone, exclude=options.plot_without, canvas=(fig,axs))
+      llh.model.plot(pars, variations=variations, only=options.plot_alone, exclude=options.plot_without, canvas=(fig,axs))
     if options.log_scale : plt.yscale('log')
     if options.output_file is not None :
       split_name = os.path.splitext(options.output_file)
