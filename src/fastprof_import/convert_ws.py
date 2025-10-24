@@ -276,7 +276,11 @@ def run(argv = None) :
         normpar = None
       if not channel_name in normpars : normpars[channel_name] = {}
       normpars[channel_name][sample_name] = normpar
-      print(f'INFO: pre-defining sample {sample_name} for channel(s) {channel_name}, with normpar {normpar.GetName()}.')
+      if channel_name == '' :
+        print(f'INFO: pre-defining sample {sample_name} for all channels, with normpar {normpar.GetName()}.')
+      else :
+        print(f'INFO: pre-defining sample {sample_name} for channel {channel_name}, with normpar {normpar.GetName()}.')
+
   
   # 7. Make the channel objects
   # ---------------------------
@@ -567,7 +571,8 @@ def set_sample_normpar(sample, normvar, normpars, pois) :
 
 
 def fill_channel(channel, pois, aux_obs, mconfig, normpars, options, bins) :
-  if options.verbosity > 0 : print(f"Creating channel '{channel.name}' from PDF '{channel.pdf.GetName()}'")
+  if options.verbosity > 0 :
+    print(f"Creating channel '{channel.name}' from PDF '{channel.pdf.GetName()}'.")
   if isinstance(channel.pdf, ROOT.RooProdPdf) :
     for i in range(0, channel.pdf.pdfList().getSize()) :
       pdf = channel.pdf.pdfList().at(i)
@@ -597,12 +602,12 @@ def fill_channel(channel, pois, aux_obs, mconfig, normpars, options, bins) :
 
   channel.samples = []
   channel.default_sample = None # the sample to which unassigned variations will be associated (e.g. spurious signal, not scaled by any sample normpars)
+  user_samples = {}
+  if '' in normpars : # the '' entry applies to all channels, so use it for everyone
+    user_samples.update(normpars[''])
   if channel.name in normpars :
-    user_samples = normpars[channel.name]
-  elif '' in normpars : # the '' entry applies to all channels, so use it if there is no specific entry for this channel.
-    user_samples = normpars['']
-  else :
-    user_samples = {}
+    user_samples.update(normpars[channel.name])
+
   if len(user_samples) > 0 :
     for user_sample in user_samples :
       sample = WSSample()
@@ -613,6 +618,8 @@ def fill_channel(channel, pois, aux_obs, mconfig, normpars, options, bins) :
       if not channel.pdf.getVariables().find(sample.normpar) :
         print(f"WARNING: could not find sample '{sample.name}' with normalization '{sample.normpar.GetName()}' in channel '{channel.name}. Available POIs are'" )
         print(', '.join([par.GetName() for par in channel.pdf.getVariables().selectCommon(pois) ]))
+      if options.verbosity > 1 :
+        print(f"Creating pre-defined sample '{sample.name}' in channel '{channel.name}' with normalization parameter '{sample.normpar.GetName()}'.")
       channel.samples.append(sample)
   else : # no user input: try to indentify samples from the channel
     if isinstance(channel.pdf, ROOT.RooPoisson) : # binned case
@@ -630,7 +637,9 @@ def fill_channel(channel, pois, aux_obs, mconfig, normpars, options, bins) :
         sample.channel = channel
         set_sample_normpar(sample, channel.pdf.coefList().at(i), normpars, pois)
         if sample.name == options.default_sample : channel.default_sample = sample
-        channel.samples.append(sample)  
+        if options.verbosity > 1 :
+          print(f"Creating sample '{sample.name}' in channel '{channel.name}' with normalization parameter '{sample.normpar.GetName()}'.")
+        channel.samples.append(sample)
     else :
       raise TypeError("Channel '%s' uses unsupported PDF type '%s'." % (channel.name, channel.pdf.IsA().GetName()))        
   if channel.default_sample is None : 
@@ -645,7 +654,10 @@ def integral(channel) :
   if isinstance(channel.pdf, ROOT.RooPoisson) :
     return channel.expected_yield.getVal()
   else :
-    return (channel.pdf.expectedEvents(0) if channel.normalized_integral else 1)*channel.bin_integral.getVal()
+    ROOT.RooMsgService.instance().setStreamStatus(1, False) # deactivate INFO messages
+    result = (channel.pdf.expectedEvents(0) if channel.normalized_integral else 1)*channel.bin_integral.getVal()
+    ROOT.RooMsgService.instance().setStreamStatus(1, True) # reactivate INFO messages
+    return result
 
 def save_normpars(channel) :
   for sample in channel.samples :
@@ -702,12 +714,15 @@ def fill_channel_yields(channel, channel_index, nchannels, nuis_pars, variations
   for i in range(0, nbins) :
     if not isinstance(channel.bins[i], str) : # unbinned case
       print('=== Bin [%g, %g] (%d of %d)' % (channel.bins[i], channel.bins[i+1], i, nbins))
-      #sys.stderr.write("\rProcessing bin %d of %d in channel '%s' (%d of %d)" % (i+1, nbins, channel.name, channel_index + 1, nchannels))
+      if len(nuis_pars) == 0 :
+        sys.stderr.write("\rProcessing bin %d of %d in channel '%s' (%d of %d)" % (i+1, nbins, channel.name, channel_index + 1, nchannels))
       #sys.stderr.flush()
       xmin = channel.bins[i]
       xmax = channel.bins[i + 1]
+      ROOT.RooMsgService.instance().setStreamStatus(1, False) # deactivate INFO messages
       channel.obs.setRange('bin_%d' % i, xmin, xmax)
       create_bin_integral(channel, i)
+      ROOT.RooMsgService.instance().setStreamStatus(1, True) # reactivate INFO messages
       #ROOT.SetOwnership(channel.bin_integral, True) # needed ?
     set_normpars(channel)
     if options.verbosity > 2 : 
