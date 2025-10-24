@@ -10,12 +10,7 @@ __author__ = "N. Berger <Nicolas.Berger@cern.ch"
 
 import os, sys
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
-from fastprof import Model, Data, OptiMinimizer, NPMinimizer, QMuTildaCalculator
-from fastprof_utils import process_setvals, process_setranges
-import matplotlib.pyplot as plt
-import numpy as np
-import json
-import time
+from fastprof_utils import make_llh
 
 ####################################################################################################################################
 ###
@@ -35,19 +30,18 @@ def run(argv = None) :
     parser.print_help()
     return
 
-  model = Model.create(options.model_file, verbosity=options.verbosity)
-  if model == None : raise ValueError('No valid model definition found in file %s.' % options.model_file)
+  llh = make_llh(options)
 
-  if options.data_file :
-    data = Data(model).load(options.data_file)
-    if data is None : raise ValueError('No valid dataset definition found in file %s.' % options.data_file)
-  else :
-    data = Data(model).load(options.model_file)
-
-  print('Model ' + model.string_repr(verbosity=options.verbosity))
-  if data is not None : 
-    print('\n============================\n')
-    print('Data ' + data.string_repr(verbosity=options.verbosity))
+  print('')
+  print('Model')
+  print('=====')
+  print(llh.model.string_repr(verbosity=options.verbosity))
+  if llh.data is not None :
+    print('\n##########################################\n')
+    print('')
+    print('Data')
+    print('====')
+    print(llh.data.string_repr(verbosity=options.verbosity))
 
 
 if __name__ == '__main__' : run()

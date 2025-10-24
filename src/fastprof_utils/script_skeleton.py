@@ -82,18 +82,22 @@ def set_pois(llh, options) :
     except Exception as inst :
       print(inst)
       raise ValueError("ERROR : invalid POI specification string '%s'." % options.setval)
-    pars = llh.pars(poi_dict)
+    pars = llh.model.ref_pars.clone()
+    for poi in poi_dict :
+      if options.verbosity > 0 :
+        print(f'Setting {poi} = {poi_dict[poi]} [was {pars[poi]}]')
+      pars.set(poi, poi_dict[poi])
     if options.profile :
       mini = OptiMinimizer(llh)
       mini.profile_nps(pars)
       print('Minimum: nll = %g @ parameter values : %s' % (mini.min_nll, mini.min_pars))
       pars = mini.min_pars
-  elif data is not None and options.profile :
+  elif llh.data is not None and options.profile :
     mini = OptiMinimizer(llh)
     mini.minimize()
     pars = mini.min_pars
   else :
-    pars = llh.initial_values()
+    pars = llh.model.ref_pars.clone()
   return pars
 
 def init_calc(calc, llh, options) :
