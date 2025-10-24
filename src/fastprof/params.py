@@ -577,7 +577,7 @@ class Parameters :
         self
     """
     if self.pois is None or self.nps is None : raise ValueError('ERROR: cannot perform operation without a model.')
-    for par in self.pois : self.set(par, dic[par], unscaled = unscaled_nps)
+    for par in self.pois : self.set(par, dic[par])
     for par in self.nps  : self.set(par, dic[par], unscaled = unscaled_nps)
     return self
 
