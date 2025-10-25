@@ -60,8 +60,6 @@ class POIMinimizer :
     """Initialize the POIMinimizer object
 
       Args:
-        init_pois: the initial values of the POIs in the fit
-        bounts: a dict of {(par_name, ParBound} pairs giving the parameter bounds
         niter : number of iterations to perform when minimizing over NPs
         floor :  minimal event yield to use in the NLL computation (see
             :meth:`.Model.nll` for details).
@@ -163,8 +161,6 @@ class OptiMinimizer (POIMinimizer) :
 
   Attributes:
      prof     (NPMinimizer) : NP minimizer object
-     bounds     (dict)      : Bounds on the POIs, as a dict mapping the
-                              POI name to a (min, max) pair
      method     (str)       : optimization algorithm to apply
      alt_method (str)       : alternate optimization algorithm to apply if the
                               primary one (given by the `method` attribute) fails.
