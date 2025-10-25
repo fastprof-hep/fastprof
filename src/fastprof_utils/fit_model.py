@@ -62,7 +62,7 @@ def run(argv = None) :
   if options.show_timing : start_time = time.time()
 
   llh = make_llh(options)
-  pars = set_pois(llh, options)
+  set_pois(llh, options)
 
   hypos = make_hypos(llh, options)
   if hypos is None :
