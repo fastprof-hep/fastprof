@@ -78,12 +78,12 @@ class POI (Serializable) :
     unit = ' %s' % self.unit if self.unit is not None else ''
     rep = '%s%s' % (pre_indent,  self.name)
     if verbosity == 1 :
-      rep += ' = %g%s (min = %g%s, max = %g%s)' % (self.initial_value, unit, self.min_value, unit, self.max_value, unit)
+      rep += f' = {self.initial_value}{unit} (min = {self.min_value}{unit} max = {self.max_value}{unit})'
     elif verbosity >= 2 :
-      rep += '\n%sinitial_value = %g%s' % (pre_indent + indent, self.initial_value, unit)
-      rep += '\n%smin_value = %g%s' % (pre_indent + indent, self.min_value, unit)
-      rep += '\n%smax_value = %g%s' % (pre_indent + indent, self.max_value, unit)
-      rep += '\n%sdescription = %s' % self.description if self.description is not None else ''
+      rep += f'\n{pre_indent + indent}initial_value = {self.initial_value}{unit}'
+      rep += f'\n{pre_indent + indent}min_value = {self.min_value}{unit}'
+      rep += f'\n{pre_indent + indent}max_value = {self.max_value}{unit}'
+      rep += f'\n{pre_indent + indent}description = {self.description if self.description is not None else ""}'
     return rep
 
 
