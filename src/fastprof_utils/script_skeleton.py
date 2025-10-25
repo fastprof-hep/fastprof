@@ -1,5 +1,5 @@
 from fastprof import Parameters, Model, Data, OptiMinimizer, Profiler, Raster, ParBound, POI, ProfileLikelihood
-from fastprof_utils import process_setval_list, process_setvals, process_setranges
+from fastprof_utils import process_setval_list, process_setvals, process_pois
 from importlib import import_module
 
 
@@ -10,7 +10,7 @@ def make_model(options) :
   print('INFO: Using model from file %s.' % options.model_file)
   if hasattr(options, 'regularize') and options.regularize is not None : model.set_gamma_regularization(options.regularize)
   if hasattr(options, 'cutoff')     and options.cutoff     is not None : model.cutoff = options.cutoff
-  if hasattr(options, 'setrange')   and options.setrange   is not None : process_setranges(options.setrange, model)
+  if hasattr(options, 'poi')        and options.poi        is not None : process_pois(options.poi, model)
   return model
 
 
@@ -67,7 +67,6 @@ def make_llh(options) :
     raise ValueError(f'ERROR: cannot import reparameterization from module {options.reparam}, failed with exception {inst}')
   return ReparamLikelihood(llh.name + "_reparam", llh, pois, reparam, 'Reparameterization of ' + llh.name)
 
-
 def make_hypos(llh, options) :
   if not hasattr(options, 'hypos') : return None
   try :
@@ -78,27 +77,38 @@ def make_hypos(llh, options) :
 
 
 def set_pois(llh, options) :
-  if options.setval is not None :
+  if options.poi is not None :
     try :
-      poi_dict = process_setvals(options.setval, llh, match_nps = False)
+      new_pois = process_pois(options.poi, llh, check_pois = True)
     except Exception as inst :
       print(inst)
-      raise ValueError("ERROR : invalid POI specification string '%s'." % options.setval)
-    pars = llh.model.ref_pars
-    for poi in poi_dict :
+      raise ValueError("ERROR : invalid POI specification string '%s'." % options.poi)
+    for poi in new_pois :
       if options.verbosity > 0 :
-        print(f'Setting {poi} = {poi_dict[poi]} [was {pars[poi]}]')
-      pars.set(poi, poi_dict[poi])
-    if hasattr(options, 'profile') and options.profile :
-      mini = OptiMinimizer(llh)
-      mini.profile_nps(pars)
-      print('Minimum: nll = %g @ parameter values : %s' % (mini.min_nll, mini.min_pars))
-      pars = mini.min_pars
-  elif llh.data is not None and options.profile :
-    mini = OptiMinimizer(llh)
-    mini.minimize()
-    pars = mini.min_pars
-  return pars
+        print(f'Setting {poi.string_repr()} [was {llh.pois[poi.name].string_repr()}]')
+        if poi.initial_value is not None : llh.pois[poi.name].initial_value = poi.initial_value
+        if poi.min_value     is not None : llh.pois[poi.name].min_value = poi.min_value
+        if poi.max_value     is not None : llh.pois[poi.name].max_value = poi.max_value
+
+
+def set_vals(model, data, options) :
+  if options.setval is not None :
+    try :
+      par_dict = process_setvals(options.setval, model, match_pois = True, match_nps = True)
+    except Exception as inst :
+      print(inst)
+      raise ValueError("ERROR : invalid parameter specification string '%s'." % options.setval)
+  pars = model.ref_pars.clone()
+  for par, val in par_dict.items() :
+    print(f'Setting {par} = {val} [was {pars[par]}]')
+    pars.set(par, val)
+  if hasattr(options, 'profile') and options.profile :
+    prof = Profiler(data)
+    prof.profile(pars)
+    print('Minimum: nll = %g @ parameter values : %s' % (prof.min_nll, prof.min_pars))
+    return prof.min_pars.clone()
+  else :
+    return pars
 
 
 def init_calc(calc, llh, options) :

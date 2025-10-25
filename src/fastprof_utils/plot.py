@@ -20,7 +20,7 @@ __author__ = "Nicolas Berger <Nicolas.Berger@cern.ch"
 
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
 from fastprof import Model, Data, Parameters, OptiMinimizer
-from fastprof_utils import make_llh, set_pois
+from fastprof_utils import make_llh, set_vals
 import matplotlib.pyplot as plt
 import math
 import os
@@ -62,8 +62,7 @@ def run(argv = None) :
 
   if options.style is not None : plt.style.use(options.style.split(','))
   llh = make_llh(options)
-  pars = set_pois(llh, options)
-
+  pars = set_vals(llh.model, llh.data, options)
   channels = options.channel.replace(' ', '').split(',') if options.channel is not None else list(llh.model.channels.keys())
   for channel in channels :
     if channel not in llh.model.channels : raise KeyError("Channel '%s' not found in model. Defined channels are: %s." % (channel, ', '.join(llh.model.channels.keys())))

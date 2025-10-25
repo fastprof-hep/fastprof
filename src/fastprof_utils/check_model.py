@@ -27,7 +27,7 @@ from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
 import matplotlib.pyplot as plt
 
 from fastprof import Model, Data, Raster, QMuCalculator, QMuTildaCalculator, OptiMinimizer
-from fastprof_utils import process_setvals
+from fastprof_utils import process_setvals, process_pois
 
 
 ####################################################################################################################################
@@ -61,7 +61,7 @@ def run(argv = None) :
   if model is None : raise ValueError('No valid model definition found in file %s.' % options.model_file)
   if options.regularize is not None : model.set_gamma_regularization(options.regularize)
   if options.cutoff is not None : model.cutoff = options.cutoff
-  if options.setrange is not None : process_setranges(options.setrange, model)
+  if options.setrange is not None : process_pois(options.setrange, model)
 
   raster = Raster('data', model=model, filename=options.fits_file)
 
