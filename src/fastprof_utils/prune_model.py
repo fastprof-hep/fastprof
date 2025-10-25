@@ -45,7 +45,7 @@ def run(argv = None) :
     SamplePruner(llh.model, options.verbosity).prune(options.min_sample_signif)
 
   if options.nps is not None :
-    par_dict = process_setvals(options.nps, llh, match_pois=False, match_nps=True)
+    par_dict = process_setvals(options.nps, llh.model, match_pois=False, match_nps=True)
     NPPruner(llh.model, options.verbosity).remove_nps(par_dict)
   
   if options.min_np_impact is not None :

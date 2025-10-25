@@ -163,7 +163,7 @@ def run(argv = None) :
         remove_pois.append(poi.name)
 
   if options.add is not None :
-    pois = process_pois(options.add, model, check_pars=False)
+    pois = process_pois(options.add, model, check_pois=False)
     for poi in pois :
       if poi.name in model.pois :
         change_pois.append(poi)
