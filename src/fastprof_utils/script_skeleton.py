@@ -77,18 +77,12 @@ def make_hypos(llh, options) :
 
 
 def set_pois(llh, options) :
-  if options.poi is not None :
-    try :
-      new_pois = process_pois(options.poi, llh, check_pois = True)
-    except Exception as inst :
-      print(inst)
-      raise ValueError("ERROR : invalid POI specification string '%s'." % options.poi)
-    for poi in new_pois :
-      if options.verbosity > 0 :
-        print(f'Setting {poi.string_repr()} [was {llh.pois[poi.name].string_repr()}]')
-        if poi.initial_value is not None : llh.pois[poi.name].initial_value = poi.initial_value
-        if poi.min_value     is not None : llh.pois[poi.name].min_value = poi.min_value
-        if poi.max_value     is not None : llh.pois[poi.name].max_value = poi.max_value
+  if options.poi is None : return
+  try :
+    process_pois(options.poi, llh, check_pois = True, set_pois = True)
+  except Exception as inst :
+    print(inst)
+    raise ValueError("ERROR : invalid POI specification string '%s'." % options.poi)
 
 
 def set_vals(model, data, options) :
