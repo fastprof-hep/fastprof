@@ -19,7 +19,7 @@ __author__ = "N. Berger <Nicolas.Berger@cern.ch"
 import os, sys
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
 from fastprof import Likelihood, OptiMinimizer, QMuTildaCalculator, PlotPOIs, PlotNPs, PlotParams
-from fastprof_utils import make_llh, make_hypos
+from fastprof_utils import make_llh, make_hypos, set_pois
 import matplotlib.pyplot as plt
 import numpy as np
 import json
@@ -37,6 +37,7 @@ def make_parser() :
   parser.add_argument("-o", "--output-file"      , type=str  , default=None    , help="Name of output file")
   parser.add_argument("-a", "--asimov"           , type=str  , default=None    , help="Use an Asimov dataset for the specified POI values (format: 'poi1=xx,poi2=yy'")
   parser.add_argument("-r", "--setrange"         , type=str  , default=None    , help="List of variable range changes, in the form var1=[min1]:[max1],var2=[min2]:[max2],...")
+  parser.add_argument("-p", "--setval"           , type=str  , default=None    , help="Parameter values, in the form par1=val1,par2=val2,...")
   parser.add_argument(      "--method"           , type=str  , default='scalar', help="Method to use for minimization (default: 'scalar' for 1D, 'L-BFGS-B' for >1D")
   parser.add_argument(      "--linear-nps"       , action='store_true'         , help="Use linear NP impact")
   parser.add_argument("-i", "--iterations"       , type=int  , default=1       , help="Number of iterations to perform for NP computation")
@@ -44,7 +45,7 @@ def make_parser() :
   parser.add_argument(      "--cutoff"           , type=float, default=None    , help="Cutoff to regularize the impact of NPs")
   parser.add_argument(      "--all"              , action='store_true'         , help="Show all parameters, not just POIs")
   parser.add_argument("-s", "--error-samples"    , type=int  , default=1000    , help="Number of samples used to compute errors")
-  parser.add_argument("-p", "--plot-result"      , action='store_true'         , help="Plot the fitted model and data")
+  parser.add_argument(      "--plot-result"      , action='store_true'         , help="Plot the fitted model and data")
   parser.add_argument("-l", "--log-scale"        , action='store_true'         , help="Use log scale for plotting")
   parser.add_argument("-c", "--plot-channel"     , type=str  , default=None    , help="Name of channel to plot (default: the first one)")
   parser.add_argument("-t", "--show-timing"   , action='store_true'          , help="Enables printout of timing information")
@@ -62,6 +63,8 @@ def run(argv = None) :
   if options.show_timing : start_time = time.time()
 
   llh = make_llh(options)
+  pars = set_pois(llh, options)
+
   hypos = make_hypos(llh, options)
   if hypos is None :
     hypo = None
@@ -69,7 +72,6 @@ def run(argv = None) :
     raise ValueError('ERROR : expected only one hypothesis, got {hypos}.')
   else :
     hypo = hypos[0] if len(hypo) == 1 else None
-
   if options.show_timing : comp_start_time = time.time()
   opti = OptiMinimizer(llh, method=options.method, verbosity=options.verbosity)
   min_nll = opti.minimize()

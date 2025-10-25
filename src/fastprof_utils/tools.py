@@ -263,7 +263,7 @@ def process_pois(spec : str, llh : Likelihood, check_pars=True) :
           float_maxval = float(maxval)
         except ValueError as inst :
           raise ValueError("Invalid numerical value '%s' for the upper bound of variable '%s'." % (maxval, var))
-      pois.append(POI(var, min_value=float_minval, max_value=float_maxval, nominal_value=float_val))
+      pois.append(POI(var, min_value=float_minval, max_value=float_maxval, initial_value=float_val))
   except Exception as inst :
     print(inst)
     raise ValueError("ERROR : invalid parameter range specification '%s', expecting 'par=value[:min][:max]'." % spec)

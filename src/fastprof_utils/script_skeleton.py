@@ -67,6 +67,7 @@ def make_llh(options) :
     raise ValueError(f'ERROR: cannot import reparameterization from module {options.reparam}, failed with exception {inst}')
   return ReparamLikelihood(llh.name + "_reparam", llh, pois, reparam, 'Reparameterization of ' + llh.name)
 
+
 def make_hypos(llh, options) :
   if not hasattr(options, 'hypos') : return None
   try :
@@ -75,6 +76,7 @@ def make_hypos(llh, options) :
     raise ValueError(f"Could not parse list of hypothesis values '{options.hypos}' : expected |-separated list of variable assignments, failed with exception {inst}.")
   return hypos
 
+
 def set_pois(llh, options) :
   if options.setval is not None :
     try :
@@ -82,12 +84,12 @@ def set_pois(llh, options) :
     except Exception as inst :
       print(inst)
       raise ValueError("ERROR : invalid POI specification string '%s'." % options.setval)
-    pars = llh.model.ref_pars.clone()
+    pars = llh.model.ref_pars
     for poi in poi_dict :
       if options.verbosity > 0 :
         print(f'Setting {poi} = {poi_dict[poi]} [was {pars[poi]}]')
       pars.set(poi, poi_dict[poi])
-    if options.profile :
+    if hasattr(options, 'profile') and options.profile :
       mini = OptiMinimizer(llh)
       mini.profile_nps(pars)
       print('Minimum: nll = %g @ parameter values : %s' % (mini.min_nll, mini.min_pars))
@@ -96,9 +98,8 @@ def set_pois(llh, options) :
     mini = OptiMinimizer(llh)
     mini.minimize()
     pars = mini.min_pars
-  else :
-    pars = llh.model.ref_pars.clone()
   return pars
+
 
 def init_calc(calc, llh, options) :
   par_bounds = []
