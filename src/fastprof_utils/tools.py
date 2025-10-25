@@ -172,7 +172,7 @@ def process_setval_dicts(setval_dicts : list) -> dict :
   return process_setval_dicts(new_svds)
 
 
-def process_pois(spec : str, llh : Likelihood, check_pois=True, set_pois = True) :
+def process_pois(spec : str, llh : Likelihood, check_pois = True, set_pois = True) :
   """Parse a set of POI value+range assignments
 
   The input string is expected in the form
@@ -229,5 +229,4 @@ def process_pois(spec : str, llh : Likelihood, check_pois=True, set_pois = True)
   except Exception as inst :
     print(inst)
     raise ValueError("ERROR : invalid parameter range specification '%s', expecting 'par=value[:min][:max]'." % spec)
-  if set_pois : return pois
-
+  if not set_pois : return pois
