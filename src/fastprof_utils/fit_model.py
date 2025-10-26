@@ -18,7 +18,7 @@ __author__ = "N. Berger <Nicolas.Berger@cern.ch"
 
 import os, sys
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
-from fastprof import Likelihood, OptiMinimizer, QMuTildaCalculator, PlotPOIs, PlotNPs, PlotParams
+from fastprof import Likelihood, POI, OptiMinimizer, QMuTildaCalculator, PlotPOIs, PlotNPs, PlotParams
 from fastprof_utils import make_llh, make_hypos, set_pois
 import matplotlib.pyplot as plt
 import numpy as np
@@ -78,31 +78,31 @@ def run(argv = None) :
 
   min_pois = opti.min_pois
   print('\n== Best-fit: nll = %g @ at parameter values =' % min_nll)
-  print(min_pois)
+  print(POI.dict_str(min_pois, '  '))
 
   if options.output_file is not None :
     output_data = {}
     output_data['min_nll'] = min_nll
     output_data['min_pois'] = min_pois.dict()
     output_data['POIs'] = {}
-  covariance = llh.covariance_matrix(min_pois)
-  errors = llh.parabolic_errors(covmat=covariance) if covariance is not None else None
-  correlation = llh.correlation_matrix(covmat=covariance) if covariance is not None else None
+  covmat = opti.covmat if opti.covmat is not None else llh.covariance_matrix(min_pois)
+  cormat = opti.cormat if opti.cormat is not None else llh.correlation_matrix(covmat=covmat) if covmat is not None else None
+  errors = opti.errors if opti.errors is not None else llh.parabolic_errors(covmat=covmat) if covmat is not None else None
 
   print('\n== POI values :')
-  for par in llh.pois :
+  for par in opti.min_pois :
     print('%-20s = %10g +/- %10g' % (par, min_pois[par], errors[par] if errors is not None else np.nan))
     if options.output_file is not None :
       output_data['POIs'][par] = {}
       output_data['POIs'][par]['best_fit_value'] = min_pois[par]
       output_data['POIs'][par]['uncertainty'] = errors[par] if errors is not None else None
-  if correlation is not None :
-    print('\n== Correlation matrix [%s]:' % ' '.join(llh.pois.keys()))
-    print(correlation)
+  if cormat is not None :
+    print('\n== Correlation matrix [%s]:' % ' '.join(opti.min_pois.keys()))
+    print(cormat)
   else :
     print('\n== Covariance matrix is singular')
   if options.output_file is not None :
-    output_data['correlation_matrix'] = correlation.tolist() if correlation is not None else None
+    output_data['correlation_matrix'] = cormat.tolist() if cormat is not None else None
     poi_plotter = PlotPOIs(min_pois, data)
     poi_plotter.plot_pois(sym_errors=errors)
     plt.savefig('%s_pois.png' % options.output_file)

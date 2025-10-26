@@ -217,7 +217,7 @@ class OptiMinimizer (POIMinimizer) :
          NLL at minimum
     """
     current_hypo = self.llh.poi_array(self.init_pois)
-    free_indices = [ i for i, bound in enumerate(self.bounds.values()) if bound.is_free() ]
+    free_pars = [ {'name' : bound.par, 'index' : i } for i, bound in enumerate(self.bounds.values()) if bound.is_free() ]
     x0     = [ self.init_pois[bound.par] for bound in self.bounds.values() if bound.is_free() ]
     bounds = [ bound.bounds()            for bound in self.bounds.values() if bound.is_free() ]
     if len(x0) == 0 and self.method != '' :
@@ -233,7 +233,7 @@ class OptiMinimizer (POIMinimizer) :
 
     def update_current_hypo(pois) :
       if isinstance(pois, (int, float)) : pois = np.array([ pois ])
-      for i, poi in zip(free_indices, pois) : current_hypo[i] = poi
+      for free_par, poi in zip(free_pars, pois) : current_hypo[free_par['index']] = poi
     def objective(pois) :
       update_current_hypo(pois)
       return self.llh.nll(current_hypo)
@@ -257,7 +257,7 @@ class OptiMinimizer (POIMinimizer) :
     elif self.method == 'L-BFGS-B':
       if self.verbosity > 0 :
         print("== OptiMinimizer: minimizing the following parameters using method 'L-BFGS-B' :")
-        for bound in self.bounds.values() : print('%10s = %10g (%s)' % (bound.par, self.init_pois[bound.par], str(bound)))
+        for bound in self.bounds.values() : print('%20s = %10g (%s)' % (bound.par, self.init_pois[bound.par], str(bound)))
       self.result = scipy.optimize.minimize(objective, x0=x0, bounds=bounds, method='L-BFGS-B', jac=jac, options={'gtol': 1e-5, 'ftol':1e-5 })
     else :
       raise ValueError('Optiminimizer: unknown method %s.' % self.method)
@@ -272,10 +272,16 @@ class OptiMinimizer (POIMinimizer) :
       return None
     self.min_nll = self.result.fun
     min_poi_values = self.result.x if isinstance(self.result.x, np.ndarray) else np.array([self.result.x])
-    self.min_pois = { name : value for name, value in zip(list(self.llh.pois.keys()), min_poi_values) }
+    self.min_pois = { free_par['name'] : min_poi_values[i] for i, free_par in enumerate(free_pars) }
     self.nfev = self.result.nfev
-    if self.method == 'L-BFGS-B': 
-      self.covmat = self.result.hess_inv.todense() # may not be available for
-      self.errors = np.sqrt(self.covmat.diagonal())
-      self.cormat = (self.covmat.T / self.errors).T / self.errors
+    if self.method == 'L-BFGS-B':
+
+      self.covmat = self.result.hess_inv.todense() # get a dense representation of the Hessian inverse with only free POIs
+      self.ervals = np.sqrt(self.covmat.diagonal())
+      self.errors = { par['name'] : err for par, err in zip(free_pars, self.ervals) }
+      self.cormat = (self.covmat.T / self.ervals).T / self.ervals
+    else :
+      self.covmat = None
+      self.cormat = None
+      self.errors = None
     return self.min_nll

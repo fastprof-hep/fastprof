@@ -39,7 +39,7 @@ def process_setvals(setvals : str, model : Model, match_pois : bool = True, matc
     sets = [ a.replace(' ', '').split('=') for a in setvals.split(',') ]
   except Exception as inst :
     print(inst)
-    raise ValueError("ERROR : invalid variable assignment specification '%s'." % setvals)
+    raise ValueError(f"ERROR : invalid variable assignment specification '{setvals}'.")
   for (var, val) in sets :
     if match_pois :
       matching_pois = [ p for p in model.pois.keys() if re.match(var + '$', p) ]
@@ -190,47 +190,54 @@ def process_pois(spec : str, llh : Likelihood, check_pois = True, set_pois = Tru
     set_pois : if True, apply the changes to the POIs, otherwise just parse
   """
   pois = []
-  try:
+  try :
     sets = [ v.replace(' ', '').split('=') for v in spec.split(',') ]
-    for (var, var_range) in sets :
-      if check_pois : # if we check against the model, can also use regexp
-         matching_pois = [ p for p in llh.pois.keys() if re.match(var + '$', p) ]
-      else :
-         matching_pois = [ var ]
-      if check_pois and len(matching_pois) == 0 : raise ValueError(f"Specification '{var}' does not match any POIs in the model.")
-      splits = var_range.split(':')
-      if len(splits) == 0 or len(splits) > 3 : raise ValueError(f"Invalid range specification '{var_range}' for parameters '{var}', expecting 'value[:min][:max]'.")
-      if len(splits) == 1 : splits = splits + [''] + [''] # if we just got value, add empty (min, max)
-      if len(splits) == 2 : splits = [''] + splits # if we just got a (min, max), add an empty value.
-      value, minval, maxval = splits
-      float_val = None
-      float_minval = None
-      float_maxval = None
-      if value != '' :
-        try :
-          float_val = float(value)
-        except ValueError as inst :
-          raise ValueError(f"Invalid number '{val}' for the nominal value of variable '{var}'.")
-        if set_pois :
-          for poi in matching_pois : llh.pois[poi].initial_value = float_val
-      if minval != '' :
-        try :
-          float_minval = float(minval)
-        except ValueError as inst :
-          raise ValueError(f"Invalid number '{minval}' for the lower bound of variable '{var}'.")
-        if set_pois :
-          for poi in matching_pois : llh.pois[poi].min_value = float_minval
-      if maxval != '' :
-        try :
-          float_maxval = float(maxval)
-        except ValueError as inst :
-          raise ValueError(f"Invalid number '{maxval}' for the upper bound of variable '{var}'.")
-        if set_pois :
-          for poi in matching_pois : llh.pois[poi].max_value = float_maxval
-      if not set_pois :
-        for poi in matching_pois :
-          pois.append(POI(poi, min_value=float_minval, max_value=float_maxval, initial_value=float_val))
   except Exception as inst :
     print(inst)
-    raise ValueError("ERROR : invalid parameter range specification '%s', expecting 'par=value[:min][:max]'." % spec)
+    raise ValueError(f"ERROR : invalid parameter range specification '{spec}', expecting 'par=value[:min][:max]'.")
+  for (var, var_range) in sets :
+    if check_pois : # if we check against the model, can also use regexp
+       matching_pois = [ p for p in llh.pois.keys() if re.match(var + '$', p) ]
+    else :
+       matching_pois = [ var ]
+    if check_pois and len(matching_pois) == 0 :
+      raise ValueError(f"Specification '{var}' does not match any POIs in the model. Available POIs are {'\n'.join(llh.pois)}")
+    splits = var_range.split(':')
+    print('njpb', splits)
+    if len(splits) > 3 : raise ValueError(f"Invalid range specification '{var_range}' for parameters '{var}', expecting 'value[:min][:max]'.")
+    if len(splits) == 0 or splits[0] == 'fixed': splits = ['', '', ''] # if we just got value, add empty (min, max)
+    if len(splits) == 1 : splits = splits + ['', ''] # if we just got value, add empty (min, max)
+    if len(splits) == 2 : splits = [''] + splits # if we just got a (min, max), add an empty value.
+    value, minval, maxval = splits
+    float_val = None
+    float_minval = None
+    float_maxval = None
+    if splits == ['', '', ''] : # case of a fixed parameter
+      for poi in matching_pois :
+        llh.pois[poi].min_value = llh.pois[poi].initial_value
+        llh.pois[poi].max_value = llh.pois[poi].initial_value
+    if value != '' :
+      try :
+        float_val = float(value)
+      except ValueError as inst :
+        raise ValueError(f"Invalid number '{val}' for the nominal value of variable '{var}'.")
+      if set_pois :
+        for poi in matching_pois : llh.pois[poi].initial_value = float_val
+    if minval != '' :
+      try :
+        float_minval = float(minval)
+      except ValueError as inst :
+        raise ValueError(f"Invalid number '{minval}' for the lower bound of variable '{var}'.")
+      if set_pois :
+        for poi in matching_pois : llh.pois[poi].min_value = float_minval
+    if maxval != '' :
+      try :
+        float_maxval = float(maxval)
+      except ValueError as inst :
+        raise ValueError(f"Invalid number '{maxval}' for the upper bound of variable '{var}'.")
+      if set_pois :
+        for poi in matching_pois : llh.pois[poi].max_value = float_maxval
+    if not set_pois :
+      for poi in matching_pois :
+        pois.append(POI(poi, min_value=float_minval, max_value=float_maxval, initial_value=float_val))
   if not set_pois : return pois

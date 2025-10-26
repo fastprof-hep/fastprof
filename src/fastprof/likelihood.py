@@ -87,6 +87,10 @@ class POI (Serializable) :
     return rep
 
 
+  def dict_str(poi_dict : dict, indent : str = '') :
+      return indent + ('\n' + indent).join( [ '%-12s = %8.4f' % (par, val) for par, val in poi_dict.items() ] ) + '\n'
+
+
   def load_dict(self, sdict) -> 'POI' :
     """load object information from a dictionary of markup data
 
