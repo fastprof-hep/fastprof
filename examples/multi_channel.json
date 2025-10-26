@@ -65,7 +65,7 @@
                {
                   "name": "Background",
                   "norm": "nBkg",
-                  "nominal_norm" : 64
+                  "nominal_norm" : 64,
                   "nominal_yield": [
                      50,
                      10,
