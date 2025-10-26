@@ -39,9 +39,6 @@ class Sample(Serializable) :
                            as a function of the POIs and NPs
      nominal_norm  (float) : the nominal value of the normalization term,
                              for which the expected yields are given.
-                             Normally computed at init-time from model ref_pars
-                             (init values of POIs + nominal vals of NPs), or can
-                             be specified manually.
      nominal_yield (:class:`np.ndarray`) :
           the nominal per-bin yields, provided as an 1D np.array with
           a size equal to the number of channel bins
@@ -93,10 +90,6 @@ class Sample(Serializable) :
     in :meth:`fastprof.Model.set_internal_vars`.
     
     The updates are
-
-    * Update the nominal_norm field: this can be set in the markup or constructor,
-      but it can be natural to take it as the value obtained from the nominal
-      model parameter values. 
     
     * Update the nominal yields : if `None`, we assume there is just one bin,
       and that the content matches the nominal norm (as would be the case if
@@ -115,12 +108,6 @@ class Sample(Serializable) :
       real_vals : list of the current numerical values of each real.
       verbosity : verbosity level of the output
     """
-    try :
-      self.nominal_norm = self.norm.value(real_vals)
-    except Exception as inst :
-      if verbosity > 0 : print("Using nominal norm = 1 for sample '%s' after encountering exception below :" % self.name)
-      print(inst)
-      self.nominal_norm = 1
     if self.nominal_yield is None : self.nominal_yield = np.array([ self.nominal_norm ])
     for par in nps :
       if par.name in self.impacts : continue
@@ -250,6 +237,7 @@ class Sample(Serializable) :
     """
     self.name = self.load_field('name', sdict, '', str)
     self.norm = Norm.instantiate(sdict)
+    self.nominal_norm = self.load_field('nominal_norm', sdict, 1, float)
     self.nominal_yield = self.load_field('nominal_yield', sdict, None, [np.ndarray, list, float, int])
     if isinstance(self.nominal_yield, (float, int)) :
       self.nominal_yield = np.array([ self.nominal_yield ], dtype=float)
