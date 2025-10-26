@@ -184,8 +184,8 @@ def run(argv = None) :
   if len(remove_pois) > 0 :
     for poi in remove_pois :
       if poi not in replacements :
-        replacements[poi] = model.pois[poi].nominal_value
-        if options.verbosity > 0 : print("Using default replacement '%s=%g' when removing POI '%s'." % (poi, replacements[poi], poi))
+        replacements[poi] = model.pois[poi].initial_value
+        if options.verbosity > 0 : print(f"Using default replacement '{poi}={replacements[poi]}' when removing POI '{poi}'."
     reparam.remove_pois(remove_pois, values=replacements)
   if len(norms) > 0 :
     reparam.update_norms(norms)
