@@ -135,6 +135,7 @@ class Channel(Serializable) :
     for dict_sample in sdict['samples'] :
       sample = Sample()
       sample.load_dict(dict_sample)
+      sample.channel = self
       self.samples[sample.name] = sample
     return self
 
