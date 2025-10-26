@@ -237,7 +237,7 @@ class Sample(Serializable) :
     """
     self.name = self.load_field('name', sdict, '', str)
     self.norm = Norm.instantiate(sdict)
-    self.nominal_norm = self.load_field('nominal_norm', sdict, 1, float)
+    self.nominal_norm = self.load_field('nominal_norm', sdict, 1, [float, int])
     self.nominal_yield = self.load_field('nominal_yield', sdict, None, [np.ndarray, list, float, int])
     if isinstance(self.nominal_yield, (float, int)) :
       self.nominal_yield = np.array([ self.nominal_yield ], dtype=float)

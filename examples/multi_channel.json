@@ -35,7 +35,7 @@
             "type": "binned_range",
             "obs_name": "m_{jj}",
             "obs_unit": "GeV",
-            "bins": [ 
+            "bins": [
                { "lo_edge": 150, "hi_edge":  250 },
                { "lo_edge": 250, "hi_edge":  500 },
                { "lo_edge": 500, "hi_edge": 2000 }
@@ -65,6 +65,7 @@
                {
                   "name": "Background",
                   "norm": "nBkg",
+                  "nominal_norm" : 64
                   "nominal_yield": [
                      50,
                      10,
@@ -101,6 +102,7 @@
                {
                   "name": "Background",
                   "norm": "nBkg",
+                  "nominal_norm": 64,
                   "nominal_yield": [ 3 ],
                   "impacts": {
                      "np_lumi": [ 0 ],
