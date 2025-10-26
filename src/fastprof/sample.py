@@ -50,6 +50,8 @@ class Sample(Serializable) :
           for all the known variations.
      save_norm (bool) : True if the sample norm is explicitly specified, as opposed
                         to computed on the fly from nominal parameter values.
+     channel : reference to the channel this sample is part of (set when the channel
+               defines the sample)
   """
 
   def __init__(self, name : str = '', norm : Norm = None, nominal_norm : float = None,
@@ -69,6 +71,8 @@ class Sample(Serializable) :
     self.nominal_yield = nominal_yield
     self.impacts = impacts if impacts is not None else {}
     self.save_norm = True
+    self.channel = None
+
 
   def clone(self) :
     """Return a clone of the object
@@ -80,6 +84,7 @@ class Sample(Serializable) :
         the new clone
     """
     return Sample(self.name, self.norm, np.array(self.nominal_yield), copy.deepcopy(self.impacts))
+
 
   def set_np_data(self, nps : list, reals : dict, real_vals : dict, verbosity : int = 0) :
     """Post-initialization update based on model NPs
@@ -108,12 +113,22 @@ class Sample(Serializable) :
       real_vals : list of the current numerical values of each real.
       verbosity : verbosity level of the output
     """
+    if self.nominal_norm is None :
+      try :
+        self.nominal_norm = self.norm.value(real_vals)
+      except Exception as inst :
+        if verbosity > 0 : print("Using nominal norm = 1 for sample '%s' after encountering exception below :" % self.name)
+        print(inst)
+        self.nominal_norm = 1
+    if self.nominal_norm == 0 or self.nominal_norm == np.nan or self.nominal_norm == np.inf :
+      raise ValueError(f"Norm of sample '{self.name}' in channel '{self.channel_name()}' is defined as '{self.norm}' and evaluates to invalid value {self.nominal_norm}. Please provide a valid nominal_norm definition, or check that the initial values of POIs and nominal values of NPs are properly set.")
     if self.nominal_yield is None : self.nominal_yield = np.array([ self.nominal_norm ])
     for par in nps :
       if par.name in self.impacts : continue
       imp_impact = self.norm.implicit_impact(par, reals, real_vals)
       if imp_impact is None : continue
       self.impacts[par.name] = imp_impact
+
 
   def impact(self, par : str) -> np.array :
     """Provide the relative variations of the per-bin event yields for a given NP
@@ -141,6 +156,7 @@ class Sample(Serializable) :
       impacts = np.array( [ self.impacts[par] ] * len(self.nominal_yield), dtype=float)
     return impacts
 
+
   def normalization(self, real_vals : dict) -> float :
     """Compute the overall normalization factor
 
@@ -152,6 +168,7 @@ class Sample(Serializable) :
     #print('njpb', self.name, self.norm.value(real_vals), self.nominal_norm)
     return self.norm.value(real_vals)/self.nominal_norm
 
+
   def yields(self, real_vals : dict) -> np.ndarray :
     """Compute the scaled yields for a given value of the POIs
 
@@ -161,6 +178,7 @@ class Sample(Serializable) :
          the array of normalized event yields
     """
     return self.normalization(real_vals)*self.nominal_yield
+
 
   def gradient(self, pois : dict, reals : dict, real_vals : dict) -> np.array :
     """Compute the gradient of the sample yields. 
@@ -179,6 +197,7 @@ class Sample(Serializable) :
     if norm_grad is None : return None
     return self.nominal_yield[:,None]*norm_grad/self.nominal_norm
 
+
   def hessian(self, pois : dict, reals : dict, real_vals : dict) -> np.array :
     """Compute the Hessian of the sample yields
 
@@ -196,6 +215,16 @@ class Sample(Serializable) :
     if norm_hess is None : return None
     return self.nominal_yield[:, None, None]*norm_hess/self.nominal_norm
 
+
+  def channel_name(self) :
+    """Shortcut to the channel name
+
+      Returns:
+        The name of the channel this sample is part of
+    """
+    return self.channel.name if self.channel is not None else ''
+
+
   def __str__(self) -> str :
     """Provide a description string
 
@@ -203,6 +232,7 @@ class Sample(Serializable) :
         The object description
     """
     return 'Sample ' + self.string_repr(verbosity = 1)
+
 
   def string_repr(self, verbosity : int = 1, pre_indent : str = '', indent : str = '   ') :
     """Return a string representation of the object
@@ -237,7 +267,7 @@ class Sample(Serializable) :
     """
     self.name = self.load_field('name', sdict, '', str)
     self.norm = Norm.instantiate(sdict)
-    self.nominal_norm = self.load_field('nominal_norm', sdict, 1, [float, int])
+    self.nominal_norm = self.load_field('nominal_norm', sdict, None, [float, int])
     self.nominal_yield = self.load_field('nominal_yield', sdict, None, [np.ndarray, list, float, int])
     if isinstance(self.nominal_yield, (float, int)) :
       self.nominal_yield = np.array([ self.nominal_yield ], dtype=float)
