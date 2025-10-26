@@ -429,14 +429,24 @@ class Model (Serializable) :
       result = 0
       if not offset :
         if self.nbins_poisson > 0 :
-          result += np.sum(ntot[:self.nbins_poisson] - data.counts[:self.nbins_poisson]*np.log(ntot[:self.nbins_poisson]))
+          with np.errstate(invalid='raise'):
+            try :
+              result += np.sum(ntot[:self.nbins_poisson] - data.counts[:self.nbins_poisson]*np.log(ntot[:self.nbins_poisson]))
+            except FloatingPointError :
+              return np.inf
         if self.nbins_gaussian > 0 :
           delta_poi = ntot[self.nbins_poisson:] - data.counts[self.nbins_poisson:]
           result += 0.5*np.linalg.multi_dot((delta_poi, self.poi_hessian, delta_poi))
       else :
         if self.nbins_poisson > 0 :
           nexp0 = self.ref_yields.sum(axis=0)[:self.nbins_poisson]
-          result += np.sum(ntot[:self.nbins_poisson] - nexp0 - data.counts[:self.nbins_poisson]*(np.log(ntot[:self.nbins_poisson]/nexp0)))
+          with np.errstate(invalid='raise'):
+            try :
+              result += np.sum(ntot[:self.nbins_poisson] - nexp0 - data.counts[:self.nbins_poisson]*(np.log(ntot[:self.nbins_poisson]/nexp0)))
+            except FloatingPointError :
+              if self.verbosity > 1 :
+                print(f'WARNING: backing out of region with negative event yields for parameter values \n{pars} ')
+              return np.inf
         if self.nbins_gaussian > 0 :
           nexp0 = self.ref_yields.sum(axis=0)[self.nbins_poisson:]
           delta_poi = ntot[self.nbins_poisson:] - data.counts[self.nbins_poisson:]
@@ -444,12 +454,14 @@ class Model (Serializable) :
       if not no_constraints :
          result += 0.5*np.linalg.multi_dot((delta_nps, self.constraint_hessian, delta_nps))
       if math.isnan(result) : result = np.inf
+      if self.verbosity > 2 :
+        print(f'INFO: computed NLL = {result} for parameter values\n{pars}')
       return result
     except Exception as inst:
       exc_type, exc_obj, exc_tb = sys.exc_info()
       print('Fast NLL computation failed with the following exception in %s at line %g, returning +Inf' % (exc_tb.tb_frame.f_code.co_filename, exc_tb.tb_lineno))
       print(inst)
-      return np.Infinity
+      return np.inf
 
   def gradient(self, pars : Parameters, data : 'Data') -> np.ndarray :
     """Return the derivatives of the negative log-likelihood wrt the POIs
