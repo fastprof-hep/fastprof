@@ -193,7 +193,10 @@ def process_pois(spec : str, llh : Likelihood, check_pois = True, set_pois = Tru
   try:
     sets = [ v.replace(' ', '').split('=') for v in spec.split(',') ]
     for (var, var_range) in sets :
-      matching_pois = [ p for p in llh.pois.keys() if re.match(var + '$', p) ]
+      if check_pois : # if we check against the model, can also use regexp
+         matching_pois = [ p for p in llh.pois.keys() if re.match(var + '$', p) ]
+      else :
+         matching_pois = [ var ]
       if check_pois and len(matching_pois) == 0 : raise ValueError(f"Specification '{var}' does not match any POIs in the model.")
       splits = var_range.split(':')
       if len(splits) == 0 or len(splits) > 3 : raise ValueError(f"Invalid range specification '{var_range}' for parameters '{var}', expecting 'value[:min][:max]'.")
@@ -225,7 +228,8 @@ def process_pois(spec : str, llh : Likelihood, check_pois = True, set_pois = Tru
         if set_pois :
           for poi in matching_pois : llh.pois[poi].max_value = float_maxval
       if not set_pois :
-        for poi in matching_pois : pois.append(POI(poi.name, min_value=float_minval, max_value=float_maxval, initial_value=float_val))
+        for poi in matching_pois :
+          pois.append(POI(poi, min_value=float_minval, max_value=float_maxval, initial_value=float_val))
   except Exception as inst :
     print(inst)
     raise ValueError("ERROR : invalid parameter range specification '%s', expecting 'par=value[:min][:max]'." % spec)
