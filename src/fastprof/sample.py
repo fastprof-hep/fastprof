@@ -53,8 +53,8 @@ class Sample(Serializable) :
           with format { np_name: np_impacts } with the impacts provided
           as a list (over bins) of small dicts { nsigmas : relative_variation }
           for all the known variations.
-     save_norm (bool) : True if the sample norm is explicitly specified, as opposed
-                        to computed on the fly from nominal parameter values.
+     save_norm (bool) : True if the sample norm is explicitly specified (case a) above), as opposed
+          to computed on the fly from nominal parameter values.
      channel : reference to the channel this sample is part of (set when the channel
                defines the sample)
   """
@@ -121,6 +121,7 @@ class Sample(Serializable) :
     if self.nominal_norm is None :
       try :
         self.nominal_norm = self.norm.value(real_vals)
+        self.save_norm = False
       except Exception as inst :
         if verbosity > 0 : print("Using nominal norm = 1 for sample '%s' after encountering exception below :" % self.name)
         print(inst)
@@ -290,5 +291,6 @@ class Sample(Serializable) :
     sdict['name'] = self.name
     self.norm.fill_dict(sdict)
     sdict['nominal_yield'] = self.unnumpy(self.nominal_yield)
+    if not self.save_norm : sdict['nominal_norm'] = self.unnumpy(self.nominal_norm)
     sdict['impacts']       = self.unnumpy(self.impacts)
 
