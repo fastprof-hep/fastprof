@@ -291,6 +291,6 @@ class Sample(Serializable) :
     sdict['name'] = self.name
     self.norm.fill_dict(sdict)
     sdict['nominal_yield'] = self.unnumpy(self.nominal_yield)
-    if not self.save_norm : sdict['nominal_norm'] = self.unnumpy(self.nominal_norm)
+    if self.save_norm : sdict['nominal_norm'] = self.unnumpy(self.nominal_norm)
     sdict['impacts']       = self.unnumpy(self.impacts)
 
