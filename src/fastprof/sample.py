@@ -36,9 +36,14 @@ class Sample(Serializable) :
   Attributes:
      name          (str) : the name of the sample
      norm_expr     (str) : a string defining the normalization term
-                           as a function of the POIs and NPs
+          as a function of the POIs and NPs
      nominal_norm  (float) : the nominal value of the normalization term,
-                             for which the expected yields are given.
+          for which the expected yields are given. This can be set using
+          a) An explicit nominal_norm value in the spec.
+          b) If no explicit value is given, try to evaluate it as an expression,
+             using the *initial_value* of POIs and *nominal value* of NPs.
+          c) If this fails, set it to 1 with a warning
+         In all cases the norm should be strictly positive, or an error is thrown.
      nominal_yield (:class:`np.ndarray`) :
           the nominal per-bin yields, provided as an 1D np.array with
           a size equal to the number of channel bins
@@ -120,7 +125,7 @@ class Sample(Serializable) :
         if verbosity > 0 : print("Using nominal norm = 1 for sample '%s' after encountering exception below :" % self.name)
         print(inst)
         self.nominal_norm = 1
-    if self.nominal_norm == 0 or self.nominal_norm == np.nan or self.nominal_norm == np.inf :
+    if self.nominal_norm <= 0 or self.nominal_norm == np.nan or self.nominal_norm == np.inf :
       raise ValueError(f"Norm of sample '{self.name}' in channel '{self.channel_name()}' is defined as '{self.norm}' and evaluates to invalid value {self.nominal_norm}. Please provide a valid nominal_norm definition, or check that the initial values of POIs and nominal values of NPs are properly set.")
     if self.nominal_yield is None : self.nominal_yield = np.array([ self.nominal_norm ])
     for par in nps :
