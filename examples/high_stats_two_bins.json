@@ -82,6 +82,7 @@
                {
                   "name": "Signal",
                   "norm": "totalXS",
+                  "nominal_norm" : 2,
                   "nominal_yield": [ 20 ],
                   "impacts": {
                      "np_lumi": [ 0.02 ],
