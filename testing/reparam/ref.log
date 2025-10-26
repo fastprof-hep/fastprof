@@ -33,14 +33,12 @@ njpb totalXX 1.0
 @             "name": "xs2",
 @             "min_value": 0.0,
 @             "max_value": 20,
-@             "nominal_value": 1.0,
 @             "initial_value": 1.0
 @          },
 @          {
 @             "name": "xx1",
 @             "min_value": 0.0,
 @             "max_value": 20.0,
-@             "nominal_value": 0.0,
 @             "initial_value": 0.0
 @          }
 @       ],
