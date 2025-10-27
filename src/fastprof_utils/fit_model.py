@@ -68,22 +68,24 @@ def run(argv = None) :
   if hypos is None :
     hypo = None
   elif len(hypos) > 1 :
-    raise ValueError('ERROR : expected only one hypothesis, got {hypos}.')
+    raise ValueError(f'ERROR : expected only one hypothesis, got {hypos}.')
   else :
     hypo = hypos[0] if len(hypo) == 1 else None
   if options.show_timing : comp_start_time = time.time()
   opti = OptiMinimizer(llh, method=options.method, verbosity=options.verbosity)
-  min_nll = opti.minimize()
+  result = opti.minimize()
   if options.show_timing : comp_stop_time = time.time()
-
+  if result is None :
+    print('Minimization failed, exiting.')
+    return
   min_pois = opti.min_pois
-  print('\n== Best-fit: nll = %g @ at parameter values =' % min_nll)
-  print(POI.dict_str(min_pois, '  '))
+  print(f'\n== Best-fit: nll = {opti.min_nll} @ at parameter values =')
+  print(POI.dict_str(opti.min_pois, '  '))
 
   if options.output_file is not None :
     output_data = {}
-    output_data['min_nll'] = min_nll
-    output_data['min_pois'] = min_pois.dict()
+    output_data['min_nll'] = opti.min_nll
+    output_data['min_pois'] = opti.min_pois.dict()
     output_data['POIs'] = {}
   covmat = opti.covmat if opti.covmat is not None else llh.covariance_matrix(min_pois)
   cormat = opti.cormat if opti.cormat is not None else llh.correlation_matrix(covmat=covmat) if covmat is not None else None

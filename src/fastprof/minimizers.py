@@ -267,7 +267,10 @@ class OptiMinimizer (POIMinimizer) :
       print(dir(self.result))
       if hasattr(self.result, 'x')       : print('x       =', self.result.x)
       if hasattr(self.result, 'fun')     : print('fun     =', self.result.fun)
+      if hasattr(self.result, 'nit')     : print('nit     =', self.result.nit)
+      if hasattr(self.result, 'nfev')    : print('nfev    =', self.result.nfev)
       if hasattr(self.result, 'status')  : print('status  =', self.result.status)
+      if hasattr(self.result, 'success') : print('success =', self.result.success)
       if hasattr(self.result, 'message') : print('message =', self.result.message)
       return None
     self.min_nll = self.result.fun
@@ -275,7 +278,6 @@ class OptiMinimizer (POIMinimizer) :
     self.min_pois = { free_par['name'] : min_poi_values[i] for i, free_par in enumerate(free_pars) }
     self.nfev = self.result.nfev
     if self.method == 'L-BFGS-B':
-
       self.covmat = self.result.hess_inv.todense() # get a dense representation of the Hessian inverse with only free POIs
       self.ervals = np.sqrt(self.covmat.diagonal())
       self.errors = { par['name'] : err for par, err in zip(free_pars, self.ervals) }
