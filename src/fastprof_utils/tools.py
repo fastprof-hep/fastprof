@@ -203,7 +203,6 @@ def process_pois(spec : str, llh : Likelihood, check_pois = True, set_pois = Tru
     if check_pois and len(matching_pois) == 0 :
       raise ValueError(f"Specification '{var}' does not match any POIs in the model. Available POIs are {chr(10).join(llh.pois)}")
     splits = var_range.split(':')
-    print('njpb', splits)
     if len(splits) > 3 : raise ValueError(f"Invalid range specification '{var_range}' for parameters '{var}', expecting 'value[:min][:max]'.")
     if len(splits) == 0 or splits[0] == 'fixed': splits = ['', '', ''] # if we just got value, add empty (min, max)
     if len(splits) == 1 : splits = splits + ['', ''] # if we just got value, add empty (min, max)
