@@ -414,11 +414,13 @@ class Parameters :
     if self.pois is None :
       s += 'POIs = ' + str(self.poi_values) + '\n'
     else :
-      s += 'POIs : ' + '\n       '.join( [ '%-12s = %8.4f' % (p.name,v) for p, v in zip(self.pois.values(), self.poi_values) ] ) + '\n'
+      max_length = max([ len(par) for par in self.pois ]) if len(self.pois) > 0 else 0
+      s += 'POIs : ' + '\n       '.join( [ ('%-' + str(max_length) + 's = %8.4f') % (p.name,v) for p, v in zip(self.pois.values(), self.poi_values) ] ) + '\n'
     if self.nps is None :
       s += 'NPs  = ' + str(self.np_values)  + '\n'
     else :
-      s += 'NPs  : ' + '\n       '.join( [ '%-12s = %8.4f (unscaled : %12.4f)' % (p.name,v, self.unscaled(p.name)) for p, v in zip(self.nps .values(), self.np_values ) ] )
+      max_length = max([ len(par) for par in self.nps ]) if len(self.nps) > 0 else 0
+      s += 'NPs  : ' + '\n       '.join( [ ('%-' + str(max_length) + 's = %8.4f (unscaled : %12.4f)') % (p.name,v, self.unscaled(p.name)) for p, v in zip(self.nps.values(), self.np_values ) ] )
     return s
 
   def __contains__(self, par : str) -> bool :
