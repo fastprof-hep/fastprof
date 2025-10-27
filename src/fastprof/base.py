@@ -9,6 +9,7 @@
   All the classes support loading from / saving to markup files. The basic mechanism for this I/O is implemented in the :class:`Serializable` base class from which they all derive. The JSON and YAML markup formats are supported.
 """
 
+import copy
 import numpy as np
 import json, yaml
 from abc import abstractmethod
@@ -186,6 +187,54 @@ class Serializable :
         float: the same object in serializable form
     """
     return value if value is not None else float('nan')
+
+
+  @staticmethod
+  def trim_float(x : float, num_digits : int = 7) -> float :
+    """Trim a floating-point number to a given number of digits
+
+      Args:
+         x : the value to operate on
+         num_digits : the maximum number of digits to output (None to leave numbers as they are)
+
+      Returns:
+        A float with the extra digits removed
+    """
+    if num_digits is None : return x
+    return float(np.format_float_scientific(x, num_digits, trim='-'))
+
+
+  @staticmethod
+  def pack(array : np.ndarray, tolerance : float = 1E-5, num_digits : int = 7) -> np.ndarray :
+    """Check if an array has elements that are all the same (within tolerance)
+
+      Args:
+         array : the array to check
+          tolerance : the allowed difference between elements to declare them identical
+          num_digits : the maximum number of digits to output (None to leave numbers as they are)
+
+      Returns:
+        A single float giving the common value of all the elements, if they are identical.
+        The input array, if they are not
+    """
+    if isinstance(array, (int, float)) : return Serializable.trim_float(array, num_digits)
+    if len(array) == 0 : return np.array([])
+    pack_ok = True
+    print('njpb <- ', array)
+    average = np.average(array)
+    new_array = copy.deepcopy(array)
+    for value in new_array :
+      if abs(value - average) > tolerance :
+        pack_ok = False
+        value = Serializable.trim_float(value, num_digits)
+    if pack_ok :
+      if num_digits is not None :
+        average = Serializable.trim_float(average, num_digits)
+      if abs(average) < tolerance : return None
+      return average
+    print('njpb -> ', new_array)
+    return new_array
+
 
   @abstractmethod
   def load_dict(self, sdict: dict) -> 'Serializable' :

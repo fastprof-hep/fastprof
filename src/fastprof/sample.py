@@ -262,6 +262,19 @@ class Sample(Serializable) :
         rep += '\n%s o bin %2d : %g' % (pre_indent, i, y)
     return rep
 
+  def pack_impacts(self, tolerance : float = 1E-5, num_digits : int = 7) :
+    """Reduce the size of the impacts
+
+      Args:
+        tolerance : the allowed difference between elements to declare them identical
+        num_digits : the maximum number of digits to output (None to leave numbers as they are)
+    """
+    new_impacts = {}
+    for par, impacts in self.impacts.items() :
+      packed_impacts = self.pack(impacts, tolerance, num_digits)
+      if packed_impacts is not None : new_impacts[par] = packed_impacts
+    self.impacts = new_impacts
+
   def load_dict(self, sdict : dict) -> 'Sample' :
     """Load object information from a dictionary of markup data
 

@@ -57,7 +57,8 @@ import json,yaml
 import array
 import math
 import ROOT
-from fastprof_import.tools import process_setvals, process_setranges, process_setconsts, fit, make_asimov, make_binned, trim_float
+from fastprof import Serializable
+from fastprof_import.tools import process_setvals, process_setranges, process_setconsts, fit, make_asimov, make_binned
 
 class WSChannel() : pass
 class WSSample() : pass
@@ -395,9 +396,9 @@ def run(argv = None) :
         for sample in channel.samples :
           new_impacts = {}
           for par_name in sample.impacts :
-            print('njpb packing', par_name, sample.name, sample.impacts[par_name])
-            impact = pack(sample.impacts[par_name], options.packing_tolerance, options.digits)
-            print('njpb packed', impact)
+            #print('njpb packing', par_name, sample.name, sample.impacts[par_name])
+            impact = Serializable.pack(sample.impacts[par_name], options.packing_tolerance, options.digits)
+            #print('njpb packed', impact)
             if impact is not None : new_impacts[par_name] = impact
           sample.impacts = new_impacts
 
@@ -732,7 +733,7 @@ def fill_channel_yields(channel, channel_index, nchannels, nuis_pars, variations
     #for p in nuis_pars : print(p.obj.GetName(), '=', p.obj.getVal())
     fill_yields(channel, 'nominal')
     for sample in channel.samples :
-      sample.nominal_yield[i] = trim_float(sample.yields['nominal'], options.digits)
+      sample.nominal_yield[i] = Serializable.trim_float(sample.yields['nominal'], options.digits)
       if sample.normpar is not None :
         if options.verbosity > 0 : print('-- Nominal %s = %g (%s = %g)' % (sample.name, sample.nominal_yield[i], sample.normpar.GetName(), sample.nominal_norm))
       else :
@@ -771,7 +772,7 @@ def fill_channel_yields(channel, channel_index, nchannels, nuis_pars, variations
           fill_yields(channel, 'valid')
           par.obj.setVal(par.nominal)
           for s, sample in enumerate(channel.samples) : 
-            par_data[s,i,k] = trim_float(sample.yields['valid']/max(sample.yields['nominal'], 1E-5), options.digits)
+            par_data[s,i,k] = Serializable.trim_float(sample.yields['valid']/max(sample.yields['nominal'], 1E-5), options.digits)
             print('== validation %-10s: %+6g variation = %s' % (par.name, val, str(par_data[s,i,k])))
   set_normpars(channel)
   sys.stderr.write('\n')
@@ -796,23 +797,5 @@ def create_bin_integral(channel, bin_index) :
   else :
     channel.bin_integral = channel.pdf.createIntegral(ROOT.RooArgSet(channel.obs), ROOT.RooArgSet(channel.obs), 'bin_%d' % bin_index)
     channel.normalized_integral = True
-
-# Check if all the impacts are the same (within tolerance), if so return the average
-def pack(impacts, tolerance=1E-5, num_digits=7) :
-  n = len(impacts)
-  if n == 0 : return []
-  pack_ok = True
-  average = sum(impacts)/n
-  for impact in impacts :
-    if abs(impact - average) > tolerance :
-      if num_digits is None :
-        return impacts
-      else :
-        pack_ok = False
-        impact = trim_float(impact, num_digits)
-  if num_digits is not None :
-    average = trim_float(average, num_digits)
-  if pack_ok and abs(average) < tolerance : return None
-  return average if pack_ok else impacts
 
 if __name__ == '__main__' : run()
