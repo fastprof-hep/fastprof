@@ -2,7 +2,7 @@ INFO: Using model from file examples/high_stats_two_bins.json.
 INFO: Using observed dataset from file examples/high_stats_two_bins.json.
 == OptiMinimizer: cannot use method 'scalar' for multiple POIs, switching to 'L-BFGS-B'.
 
-== Best-fit: nll = -153.02506970532656 @ parameter values =
+== Best-fit: nll = -153.02507 @ parameter values =
 xs1 =    10.0219 +/-    2.47404
 xs2 =     10.003 +/-    2.38614
 

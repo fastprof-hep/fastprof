@@ -89,7 +89,7 @@ def run(argv = None) :
   cormat = opti.cormat if opti.cormat is not None else llh.correlation_matrix(covmat=covmat) if covmat is not None else None
   errors = opti.errors if opti.errors is not None else llh.parabolic_errors(covmat=covmat) if covmat is not None else None
 
-  print(f'\n== Best-fit: nll = {opti.min_nll} @ parameter values =')
+  print(f'\n== Best-fit: nll = {opti.min_nll:.5f} @ parameter values =')
   for par in opti.min_pois :
     max_length = max([ len(par) for par in min_pois ])  if len(min_pois) > 0 else 0
     print(('%-' + str(max_length) + 's = %10g +/- %10g') % (par, min_pois[par], errors[par] if errors is not None else np.nan))
