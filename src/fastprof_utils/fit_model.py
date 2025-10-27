@@ -79,8 +79,6 @@ def run(argv = None) :
     print('Minimization failed, exiting.')
     return
   min_pois = opti.min_pois
-  print(f'\n== Best-fit: nll = {opti.min_nll} @ at parameter values =')
-  print(POI.dict_str(opti.min_pois, '  '))
 
   if options.output_file is not None :
     output_data = {}
@@ -91,15 +89,16 @@ def run(argv = None) :
   cormat = opti.cormat if opti.cormat is not None else llh.correlation_matrix(covmat=covmat) if covmat is not None else None
   errors = opti.errors if opti.errors is not None else llh.parabolic_errors(covmat=covmat) if covmat is not None else None
 
-  print('\n== POI values :')
+  print(f'\n== Best-fit: nll = {opti.min_nll} @ at parameter values =')
   for par in opti.min_pois :
-    print('%-20s = %10g +/- %10g' % (par, min_pois[par], errors[par] if errors is not None else np.nan))
+    max_length = max([ len(par) for par in min_pois ])  if len(min_pois) > 0 else 0
+    print(('%-' + str(max_length) + 's = %10g +/- %10g') % (par, min_pois[par], errors[par] if errors is not None else np.nan))
     if options.output_file is not None :
       output_data['POIs'][par] = {}
       output_data['POIs'][par]['best_fit_value'] = min_pois[par]
       output_data['POIs'][par]['uncertainty'] = errors[par] if errors is not None else None
   if cormat is not None :
-    print('\n== Correlation matrix [%s]:' % ' '.join(opti.min_pois.keys()))
+    print('\n== Correlation matrix [%s]:' % ', '.join(opti.min_pois.keys()))
     print(cormat)
   else :
     print('\n== Covariance matrix is singular')
