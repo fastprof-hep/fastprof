@@ -372,7 +372,7 @@ class Parameters :
       for i in range(0, len(poi_list)) :
         if poi_list[i] in poi_values : poi_array[i] = poi_values[poi_list[i]]
       if np.isnan(poi_array).any() :
-        raise ValueError(f'Input POI dictionary did not contain a valid numerical value for each POI, got only:\n {'\n'.join(poi_values.keys())}.')
+        raise ValueError(f'Input POI dictionary did not contain a valid numerical value for each POI, got only:\n {chr(10).join(poi_values.keys())}.')
       poi_values = poi_array
     elif isinstance(poi_values, (float, int)) :
       if pois is not None :
