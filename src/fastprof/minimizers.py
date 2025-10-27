@@ -217,7 +217,8 @@ class OptiMinimizer (POIMinimizer) :
          NLL at minimum
     """
     current_hypo = self.llh.poi_array(self.init_pois)
-    free_pars = [ {'name' : bound.par, 'index' : i } for i, bound in enumerate(self.bounds.values()) if bound.is_free() ]
+    free_pars = [ bound.par for bound in self.bounds.values() if bound.is_free() ]
+    free_idxs = [ i for i, bound in enumerate(self.bounds.values()) if bound.is_free() ]
     x0     = [ self.init_pois[bound.par] for bound in self.bounds.values() if bound.is_free() ]
     bounds = [ bound.bounds()            for bound in self.bounds.values() if bound.is_free() ]
     if len(x0) == 0 and self.method != '' :
@@ -232,14 +233,13 @@ class OptiMinimizer (POIMinimizer) :
       self.method = 'L-BFGS-B'
 
     def update_current_hypo(pois) :
-      if isinstance(pois, (int, float)) : pois = np.array([ pois ])
-      for free_par, poi in zip(free_pars, pois) : current_hypo[free_par['index']] = poi
+      current_hypo[free_idxs] = pois
     def objective(pois) :
       update_current_hypo(pois)
       return self.llh.nll(current_hypo)
     def jacobian(pois) :
       update_current_hypo(pois)
-      return self.llh.jacobian(current_hypo)
+      return self.llh.jacobian(current_hypo)[free_idxs]
 
     jac = jacobian if self.llh.nll(self.init_pois) is not None and self.force_num_jac is False else None
     if self.verbosity > 0 :
@@ -257,7 +257,9 @@ class OptiMinimizer (POIMinimizer) :
     elif self.method == 'L-BFGS-B':
       if self.verbosity > 0 :
         print("== OptiMinimizer: minimizing the following parameters using method 'L-BFGS-B' :")
-        for bound in self.bounds.values() : print('%20s = %10g (%s)' % (bound.par, self.init_pois[bound.par], str(bound)))
+        max_length = max([ len(bound.par) for bound in self.bounds.values() ]) if len(self.bounds) > 0 else 0
+        for bound in self.bounds.values() :
+          print(('%' + str(max_length) + 's = %10g (%s)') % (bound.par, self.init_pois[bound.par], str(bound)))
       self.result = scipy.optimize.minimize(objective, x0=x0, bounds=bounds, method='L-BFGS-B', jac=jac, options={'gtol': 1e-5, 'ftol':1e-5 })
     else :
       raise ValueError('Optiminimizer: unknown method %s.' % self.method)
@@ -275,12 +277,12 @@ class OptiMinimizer (POIMinimizer) :
       return None
     self.min_nll = self.result.fun
     min_poi_values = self.result.x if isinstance(self.result.x, np.ndarray) else np.array([self.result.x])
-    self.min_pois = { free_par['name'] : min_poi_values[i] for i, free_par in enumerate(free_pars) }
+    self.min_pois = { free_par : min_poi_values[i] for i, free_par in enumerate(free_pars) }
     self.nfev = self.result.nfev
     if self.method == 'L-BFGS-B':
       self.covmat = self.result.hess_inv.todense() # get a dense representation of the Hessian inverse with only free POIs
       self.ervals = np.sqrt(self.covmat.diagonal())
-      self.errors = { par['name'] : err for par, err in zip(free_pars, self.ervals) }
+      self.errors = { free_par : err for free_par, err in zip(free_pars, self.ervals) }
       self.cormat = (self.covmat.T / self.ervals).T / self.ervals
     else :
       self.covmat = None
