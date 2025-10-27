@@ -88,7 +88,8 @@ class POI (Serializable) :
 
 
   def dict_str(poi_dict : dict, indent : str = '') :
-      return indent + ('\n' + indent).join( [ '%-12s = %8.4f' % (par, val) for par, val in poi_dict.items() ] ) + '\n'
+    max_length = max([ len(par) for par in poi_dict ])  if len(poi_dict) > 0 else 0
+    return indent + ('\n' + indent).join( [ ('%-' + str(max_length) +'s = %8.4f') % (par, val) for par, val in poi_dict.items() ] ) + '\n'
 
 
   def load_dict(self, sdict) -> 'POI' :
@@ -202,7 +203,7 @@ class Likelihood :
     """
     if len(poi_values) != len(self.pois) :
       raise ValueError(f"ERROR: length of provided POI array {poi_values} does not match the number POIs in likelihood {name}: {self.pois.keys()}.")
-    return { pois : poi_values[i] for i, poi in enumerate(self.pois) }
+    return { poi : poi_values[i] for i, poi in enumerate(self.pois) }
 
 
   def initial_values(self) :
