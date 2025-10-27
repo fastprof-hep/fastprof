@@ -321,7 +321,7 @@ class Model (Serializable) :
       Returns:
          The event yield modifiers
     """
-    if self.verbosity > 2 :
+    if self.verbosity > 3 :
       print('== k_exp eval:')
       print('delta = ', self.impacts.dot(pars.np_values))
       if self.verbosity > 3 :
@@ -353,7 +353,7 @@ class Model (Serializable) :
     real_vals = self.real_vals(pars)
     nnom = np.stack([ np.concatenate([ self.samples[(channel_name, s)].yields(real_vals) if s < len(channel.samples) else np.zeros(channel.nbins()) \
                       for channel_name, channel in self.channels.items()]) for s in range(0, self.max_nsamples) ])
-    if self.verbosity > 3 : print(nnom)
+    if self.verbosity > 4 : print(nnom)
     return nnom*self.cut_k_exp(pars)
 
   def channel_n_exp(self, pars : Parameters = None, nexp : np.array = None, channel : str = None, sample : str = None) -> np.array :
@@ -454,7 +454,7 @@ class Model (Serializable) :
       if not no_constraints :
          result += 0.5*np.linalg.multi_dot((delta_nps, self.constraint_hessian, delta_nps))
       if math.isnan(result) : result = np.inf
-      if self.verbosity > 2 :
+      if self.verbosity > 3 :
         print(f'INFO: computed NLL = {result} for parameter values\n{pars}')
       return result
     except Exception as inst:
