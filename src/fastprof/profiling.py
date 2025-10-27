@@ -15,7 +15,7 @@
 import numpy as np
 import scipy.linalg
 from .params import Parameters
-from .likelihood import Likelihood
+from .likelihood import Likelihood, POI
 from .core import Model, Data
 
 # -------------------------------------------------------------------------
@@ -197,8 +197,8 @@ class Profiler :
     self.min_deltas = Parameters(hypo.poi_values, deltas, self.data.model.pois, self.data.model.nps)
     self.min_pars   = Parameters(hypo.poi_values, nps   , self.data.model.pois, self.data.model.nps)
     if self.verbosity > 2 :
-      print('== Profiler:')
-      print('for hypo = ', hypo)
+      print('== Profiler: for hypo :')
+      print(hypo)
       print('obtained deltas = ', deltas)
       print('profiled nps = ', nps)
     return self.min_pars
@@ -270,14 +270,20 @@ class ProfileLikelihood (Likelihood) :
         poi_values : array of POI values
     """
     self.profile_nps(poi_values)
-    if self.verbosity > 2 : print('== ProfileLikelihood: eval at %s -> %g%s' % (str(poi_values), self.prof_nll, ' with parameters' if self.verbosity > 3 else ''))
+    if self.verbosity > 2 :
+      print(f'== ProfileLikelihood: nll = {self.prof_nll} at par values')
+      print(POI.dict_str(self.poi_dict(poi_values)))
     if self.verbosity > 3 : print(self.prof.min_pars)
     return self.prof_nll
 
 
   def jacobian(self, poi_values) :
     self.profile_nps(poi_values)
-    if self.verbosity > 2 : print('== ProfileLikelihood: jacobian at:', self.model.gradient(self.prof.min_pars, self.data))
+    if self.verbosity > 2 :
+      print('== ProfileLikelihood: jacobian = ')
+      print(POI.dict_str(self.poi_dict(self.model.gradient(self.prof.min_pars, self.data))))
+      print('=- for POI values -----------------')
+      print(POI.dict_str(self.poi_dict(poi_values)))
     return self.model.gradient(self.prof.min_pars, self.data)
 
 
