@@ -43,6 +43,11 @@ reparam:
     - testing/reparam/run.sh > out.log
     - testing/reparam/diff.sh out.log testing/reparam/ref.log
 
+model_merge:
+  script:
+    - testing/model_merge/run.sh > out.log
+    - testing/model_merge/diff.sh out.log testing/model_merge/ref.log
+
 prune_nps:
   script:
     - testing/prune_nps/run.sh > out.log
