@@ -170,8 +170,11 @@ class Serializable :
     """
     if isinstance(obj, np.int64) : return int(obj)
     if isinstance(obj, np.float64) : return float(obj)
-    if isinstance(obj, np.ndarray) or isinstance(obj, list) : 
-      return [ Serializable.unnumpy(element) for element in obj ]
+    if isinstance(obj, np.ndarray) or isinstance(obj, list) :
+      if len(obj) == 1 :
+        return Serializable.unnumpy(obj[0])
+      else :
+        return [ Serializable.unnumpy(element) for element in obj ]
     if isinstance(obj, dict) :
       return { key : Serializable.unnumpy(value) for key, value in obj.items() }
     return obj
