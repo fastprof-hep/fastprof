@@ -77,7 +77,7 @@ def make_parser() :
   parser.add_argument(      "--default-sample"   , type=str  , default=None     , help="Names of the model samples, in the form s1,s2,..., in the same order as the RooAddPdf components")
   parser.add_argument("-b", "--binning"          , type=str  , default=None     , help="Binning used for unbinned models, in the form xmin:xmax:nbins[:log]~...")
   parser.add_argument("-e", "--epsilon"          , type=float, default=1        , help="Scale factor applied to uncertainties for impact computations")
-  parser.add_argument("-=", "--setval"           , type=str  , default=''       , help="List of variable value changes, in the form var1=val1,var2=val2,...")
+  parser.add_argument("-p", "--setval"           , type=str  , default=''       , help="List of variable value changes, in the form var1=val1,var2=val2,...")
   parser.add_argument("-k", "--setconst"         , type=str  , default=''       , help="List of variables to set constant")
   parser.add_argument(      "--setfree"          , type=str  , default=''       , help="List of variables to set free")
   parser.add_argument("-r", "--setrange"         , type=str  , default=''       , help="List of variable range changes, in the form var1=[min1]:[max1],var2=[min2]:[max2],...")
