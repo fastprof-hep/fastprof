@@ -119,17 +119,18 @@ def make_binned(dataset, rebinnings) :
   return dataset.binnedClone()
 
 
-def fit(pdf, dataset, robust = False, n_max = 3, ref_nll = 0, silent=True) :
-  result = pdf.fitTo(dataset, ROOT.RooFit.Offset(), ROOT.RooFit.SumW2Error(False), ROOT.RooFit.Minimizer('Minuit2', 'migrad'), ROOT.RooFit.Hesse(True),
+def fit(pdf, dataset, repeat = 3, ref_nll = 0, silent=True, hesse=True) :
+  result = pdf.fitTo(dataset, ROOT.RooFit.Offset(), ROOT.RooFit.SumW2Error(False), ROOT.RooFit.Minimizer('Minuit2', 'migrad'), ROOT.RooFit.Hesse(hesse),
                      ROOT.RooFit.Save(), ROOT.RooFit.Verbose(not silent), ROOT.RooFit.PrintLevel(-1 if silent else 1))
-  if robust and (result.status() != 0 or abs(result.minNll() - ref_nll) > 1) and n_max > 0 :
-    return fit(pdf, dataset, robust, n_max - 1, result.minNll())
+  if repeat > 0 and (result.status() != 0 or abs(result.minNll() - ref_nll) > 1) :
+    return fit(pdf, dataset, repeat, result.minNll())
   else :
     return result
 
-def make_asimov(setvals, mconfig, pdf = None, data = None, robust = True) :
+
+def make_asimov(setvals, mconfig, pdf = None, data = None, repeat = 3) :
   saves = process_setval(setvals)
-  if data : fit(pdf, data, robust)
+  if data : fit(pdf, data, repeat)
   asimov = ROOT.RooStats.AsymptoticCalculator.MakeAsimovData(mconfig, ROOT.RooArgSet(), ROOT.RooArgSet())
   print('INFO: generating Asimov for parameter values :')
   for (var, val, save_val) in saves : print("INFO :   %s=%g" % (var.GetName(), val)) 
@@ -137,6 +138,7 @@ def make_asimov(setvals, mconfig, pdf = None, data = None, robust = True) :
   mconfig.GetNuisanceParameters().selectByAttrib('Constant', False).Print('V')
   for (var, val, save_val) in saves : var.setVal(save_val)
   return asimov
+
 
 def format_float(x, num_digits = 7) :
   if x == 0 or abs(np.log10(abs(x))) < 4 : return np.format_float_positional(x, num_digits, True, False, trim='-')
