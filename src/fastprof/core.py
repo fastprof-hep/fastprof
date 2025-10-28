@@ -1124,7 +1124,7 @@ class Data (Serializable) :
       aux_data = { 'name' : par.aux_obs, 'value' : par.unscaled_value(self.aux_obs[p]) }
       sdict['data']['aux_obs'].append(aux_data)
 
-  def save_with_model(self, filename : str, flavor : str = None) :
+  def save_with_model(self, filename : str, flavor : str = None, pack_tolerance : bool = 1E-5, pack_digits : int = 5) :
     """Utility function to save model+data information together
     
       Saves the information of the dataset together with that
@@ -1133,7 +1133,10 @@ class Data (Serializable) :
       Args
         filename: file name to save to
         flavor: markup flavor (currently either 'json' or 'yaml')
+        pack_tolerance : tolerance for packing impacts (None for no packing)
+        num_digits : number of significanct digits for packing (None for no reduction)
     """
+    if pack_tolerance is not None or num_digits is not None : self.model.pack_impacts(pack_tolerance, num_digits)
     sdict = self.model.dump_dict()
     sdict.update(self.dump_dict())
     self.save(filename, flavor, payload=sdict)
