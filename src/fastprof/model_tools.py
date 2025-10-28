@@ -4,7 +4,7 @@ Utility classes for model manipulation:
 * :class:`ModelMerger`: tool to combine multiple models into a single one.
 
 * :class:`ChannelMerger`: tool to merge groups of model channels into a single
-  multi-bin channel (useful for some moels where bins spanning a range where
+  multi-bin channel (useful for some models where bins spanning a range where
   defined as single bins, but can be better merged into a single `binned_range` channel)
 
 * :class:`ModelReparam`: tool to reparameterize the model (define new model parameters
@@ -122,13 +122,8 @@ class ModelMerger :
     all_models = [ self.target ] + self.models 
     max_nsamples = max([ model.max_nsamples for model in all_models ])
     if self.verbosity > 1 : print('Will resize all models to %d samples' % max_nsamples)
-    self.target.sym_impact_coeffs = np.concatenate(tuple(np.pad(model.sym_impact_coeffs, ((0, max_nsamples - model.max_nsamples),(0,0),(0,0))) for model in all_models), axis=1)
-    self.target.pos_impact_coeffs = np.concatenate(tuple(np.pad(model.pos_impact_coeffs, ((0, max_nsamples - model.max_nsamples),(0,0),(0,0),(0,0))) for model in all_models), axis=1)
-    self.target.neg_impact_coeffs = np.concatenate(tuple(np.pad(model.neg_impact_coeffs, ((0, max_nsamples - model.max_nsamples),(0,0),(0,0),(0,0))) for model in all_models), axis=1)
-    if self.target.use_lognormal_terms :
-      self.target.log_sym_impact_coeffs = np.concatenate(tuple(np.pad(model.log_sym_impact_coeffs, ((0, max_nsamples - model.max_nsamples),(0,0),(0,0))) for model in all_models), axis=1)
-      self.target.log_pos_impact_coeffs = np.concatenate(tuple(np.pad(model.log_pos_impact_coeffs, ((0, max_nsamples - model.max_nsamples),(0,0),(0,0),(0,0))) for model in all_models), axis=1)
-      self.target.log_neg_impact_coeffs = np.concatenate(tuple(np.pad(model.log_neg_impact_coeffs, ((0, max_nsamples - model.max_nsamples),(0,0),(0,0),(0,0))) for model in all_models), axis=1)
+    self.impacts = np.zeros((self.max_nsamples, self.nbins, len(self.nps)))
+    self.target.impacts = np.concatenate(tuple(np.pad(model.impacts, ((0, max_nsamples - model.max_nsamples),(0,0),(0,0))) for model in all_models), axis=1)
     self.target.nominal_yield = np.concatenate(tuple(np.pad(model.nominal_yield, ((0, max_nsamples - model.max_nsamples),(0,0))) for model in all_models), axis=1)
     return self.target
 
@@ -147,7 +142,7 @@ class ChannelMerger :
   by `obs_bins`, while `obs_name` and `obs_unit` specify the observable.
 
   Attributes:
-    llh (ProfileLikelihood) : the likelihood on which to operate.
+    model (Model) : the likelihood on which to operate.
     channels_to_merge (list) : list of names of channels to merge.
     merged_name (str) : name of the merged channel.
     obs_bins (list) : list of (lo, hi) pairs, defining the range of the observable
@@ -160,13 +155,13 @@ class ChannelMerger :
   """
 
 
-  def __init__(self, llh : ProfileLikelihood, channels_to_merge : list, merged_name : str,
+  def __init__(self, model : Model, channels_to_merge : list, merged_name : str,
                obs_bins : list = None, obs_name : str = None, obs_unit : str = '',
                verbosity : int = 0) :
     """Initialize the object
 
     Args:
-      llh : the likelihood on which to operate.
+      model : the model on which to operate.
       channels_to_merge : list of names of channels to merge.
       merged_name : name of the merged channel.
       obs_bins : list of bin (lo, hi) values, for a merge into a BinnedRangeChannel.
@@ -174,7 +169,7 @@ class ChannelMerger :
       obs_unit : unit of the observable, for a merge into a BinnedRangeChannel.
       verbosity : the verbosity of the output
     """
-    self.llh = llh
+    self.model = model
     self.channels_to_merge = channels_to_merge
     self.merged_name = merged_name
     self.obs_bins = obs_bins
@@ -210,13 +205,13 @@ class ChannelMerger :
       print('ERROR: cannot merge an empty list of channels')
       return False
     for channel in self.channels_to_merge[1:] :
-      if channel not in self.llh.model.channels :
+      if channel not in self.model.channels :
         print("ERROR: unknown channel '%s'." % channel)
         return False   
     self.merged_samples = {}
     longest_channel = None
     for channel in self.channels_to_merge :
-      chan = self.llh.model.channels[channel]
+      chan = self.model.channels[channel]
       if isinstance(chan, BinnedRangeChannel) :
         print("ERROR: cannot cannot merge channel '%s' of binned range type." % chan.name)
         return False
@@ -224,7 +219,7 @@ class ChannelMerger :
         longest_channel = chan
     for sample in longest_channel.samples.values() : self.add_sample(sample)
     for channel in self.channels_to_merge :
-      chan = self.llh.model.channels[channel]
+      chan = self.model.channels[channel]
       for sample in chan.samples : 
         if sample not in self.merged_samples :
           self.add_sample(chan.samples[sample])
