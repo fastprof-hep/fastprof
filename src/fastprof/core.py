@@ -1134,9 +1134,9 @@ class Data (Serializable) :
         filename: file name to save to
         flavor: markup flavor (currently either 'json' or 'yaml')
         pack_tolerance : tolerance for packing impacts (None for no packing)
-        num_digits : number of significanct digits for packing (None for no reduction)
+        pack_digits : number of significanct digits for packing (None for no reduction)
     """
-    if pack_tolerance is not None or num_digits is not None : self.model.pack_impacts(pack_tolerance, num_digits)
+    if pack_tolerance is not None or pack_digits is not None : self.model.pack_impacts(pack_tolerance, pack_digits)
     sdict = self.model.dump_dict()
     sdict.update(self.dump_dict())
     self.save(filename, flavor, payload=sdict)
