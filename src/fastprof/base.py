@@ -205,35 +205,36 @@ class Serializable :
 
 
   @staticmethod
-  def pack(array : np.ndarray, tolerance : float = 1E-5, num_digits : int = 7) -> np.ndarray :
-    """Check if an array has elements that are all the same (within tolerance)
+  def pack(data : list, tolerance : float = 1E-2, num_digits : int = 7, zero_tolerance = 1E-5) -> np.ndarray :
+    """Check if a list has elements that are all the same (within tolerance)
 
       Args:
-         array : the array to check
-          tolerance : the allowed difference between elements to declare them identical
-          num_digits : the maximum number of digits to output (None to leave numbers as they are)
+        data : the input data
+        tolerance : the allowed relative difference between elements to declare them identical
+        num_digits : the maximum number of digits to output (None to leave numbers as they are)
+        zero_tolerance : (absolute) tolerance for == 0
 
       Returns:
-        A single float giving the common value of all the elements, if they are identical.
-        The input array, if they are not
+        None if all the elements are identical and within zero_tolerance of 0.
+        If all elements are equal but not zero, a single float giving their common value
+        Otherwise a copy of the input data.
     """
-    if isinstance(array, (int, float)) : return Serializable.trim_float(array, num_digits)
-    if len(array) == 0 : return np.array([])
+    if isinstance(data, (int, float)) :
+      new_data = Serializable.trim_float(data, num_digits)
+      return new_data if abs(new_data) > zero_tolerance else None
+    if len(data) == 0 : return []
     pack_ok = True
-    print('njpb <- ', array)
-    average = np.average(array)
-    new_array = copy.deepcopy(array)
-    for value in new_array :
-      if abs(value - average) > tolerance :
+    average = sum(data)/len(data)
+    new_data = []
+    for value in data :
+      if abs(value - average) > tolerance*average :
         pack_ok = False
-        value = Serializable.trim_float(value, num_digits)
+      new_data.append(Serializable.trim_float(value, num_digits))
     if pack_ok :
       if num_digits is not None :
         average = Serializable.trim_float(average, num_digits)
-      if abs(average) < tolerance : return None
-      return average
-    print('njpb -> ', new_array)
-    return new_array
+        return average if abs(average) > zero_tolerance else None
+    return new_data
 
 
   @abstractmethod

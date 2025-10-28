@@ -889,6 +889,17 @@ class Model (Serializable) :
     for aux  in self.aux_obs.values()     : sdict['model']['aux_obs']     .append(aux.dump_dict())
     for channel in self.channels.values() : sdict['model']['channels'].append(channel.dump_dict())
 
+  def pack_impacts(self, tolerance : float = 1E-2, num_digits : int = 4) :
+    """Reduce the size of the impacts in each sample
+
+      Args:
+        tolerance : the allowed difference between elements to declare them identical
+        num_digits : the maximum number of digits to output (None to leave numbers as they are)
+    """
+    for channel in self.channels.values() :
+      for sample in channel.samples.values() :
+        sample.pack_impacts(1E-2, 4)
+
   def __str__(self) -> str :
     """Provides a description string
 
