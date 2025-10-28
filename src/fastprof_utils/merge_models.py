@@ -21,6 +21,7 @@ def make_parser() :
   parser.description = __doc__
   parser.add_argument("input_files"               , type=str  , nargs='+'     , help="List of input files, either comma-separated or specified using wildcards.")
   parser.add_argument("-o", "--output-file"       , type=str  , required=True , help="Name of output file")
+  parser.add_argument(      "--name"              , type=str  , required=True , help="Name to give to the merged model")
   parser.add_argument("-n", "--numeric-sort"      , action='store_true'       , help="Sort input files numerically")
   parser.add_argument("-z", "--min-sample-signif" , type=float, default=None  , help="Prune away samples with significance below the specified threshold")  
   parser.add_argument("-v", "--verbosity"         , type=int  , default=0     , help="Verbosity level")
@@ -62,6 +63,7 @@ def run(argv = None) :
 
   if options.verbosity > 0 : print('Merging models')
   big_model = ModelMerger(models).merge()
+  if options.name is not None : big_model.name = options.name
   print("Exporting merged model to '%s'." % options.output_file)
   big_model.save(options.output_file)
 
