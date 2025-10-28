@@ -188,7 +188,6 @@ class Model (Serializable) :
     for p, par in enumerate(self.pois.values()) : self.poi_indices[par.name] = p
     self.samples = {}
     self.nbins = 0
-    self.nvariations = 1
     self.max_nsamples = 0
     self.channel_offsets = {}
     if len(self.channels) == 0 : return
