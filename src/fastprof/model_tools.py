@@ -122,7 +122,7 @@ class ModelMerger :
     all_models = [ self.target ] + self.models 
     max_nsamples = max([ model.max_nsamples for model in all_models ])
     if self.verbosity > 1 : print('Will resize all models to %d samples' % max_nsamples)
-    self.impacts = np.zeros((self.max_nsamples, self.nbins, len(self.nps)))
+    self.impacts = np.zeros((max_nsamples, self.target.nbins, len(self.target.nps)))
     self.target.impacts = np.concatenate(tuple(np.pad(model.impacts, ((0, max_nsamples - model.max_nsamples),(0,0),(0,0))) for model in all_models), axis=1)
     self.target.nominal_yield = np.concatenate(tuple(np.pad(model.nominal_yield, ((0, max_nsamples - model.max_nsamples),(0,0))) for model in all_models), axis=1)
     return self.target
