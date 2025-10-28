@@ -277,6 +277,21 @@ class Sample(Serializable) :
     self.impacts = new_impacts
 
 
+  def pruned_impacts(self, zero_tolerance : float = 1E-7) :
+    """Remove entries with 0 impact
+
+      Args:
+        zero_tolerance : the maximum absolute value of impacts to declare them to be 0.
+    """
+    pruned_impacts = {}
+    for par, impacts in self.impacts.items() :
+      packed_impacts = self.pack(impacts, zero_tolerance, num_digits = None)
+      if packed_impacts is None : continue
+      if isinstance(packed_impacts, float) and abs(packed_impacts) < zero_tolerance : continue
+      pruned_impacts[par] = packed_impacts
+    return pruned_impacts
+
+
   def load_dict(self, sdict : dict) -> 'Sample' :
     """Load object information from a dictionary of markup data
 
@@ -307,5 +322,5 @@ class Sample(Serializable) :
     self.norm.fill_dict(sdict)
     sdict['nominal_yield'] = self.unnumpy(self.nominal_yield)
     if self.save_norm : sdict['nominal_norm'] = self.unnumpy(self.nominal_norm)
-    sdict['impacts']       = self.unnumpy(self.impacts)
+    sdict['impacts']       = self.unnumpy(self.pruned_impacts())
 
