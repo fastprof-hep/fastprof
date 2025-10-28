@@ -47,7 +47,7 @@ def run(argv = None) :
   
   if options.numeric_sort :
     convert = lambda text: int(text) if text.isdigit() else text
-    alphanum = lambda key: [convert(c) for c in re.split('(\W)', key)]
+    alphanum = lambda key: [convert(c) for c in re.split(r'\W|_', key)] # \\W is "non-word characters", '|' is an or of two patterns
     files = sorted(files, key=alphanum)
     if options.verbosity > 0 : 
       print('Will merge in this order :')
