@@ -3,7 +3,7 @@ Loading model file 'examples/high_stats_two_bkg.json' [2/2].
 Exporting merged model to 'test_merge.json'.
 @ {
 @    "model": {
-@       "name": "twin_bins",
+@       "name": "merged_model",
 @       "POIs": [
 @          {
 @             "name": "xs1",
