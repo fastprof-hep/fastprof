@@ -1,3 +1,5 @@
+INFO: Using model from file examples/high_stats_two_bins.json.
+INFO: Using observed dataset from file examples/high_stats_two_bins.json.
 @ {
 @    "model": {
 @       "name": "twin_bins",
@@ -64,27 +66,15 @@
 @                {
 @                   "name": "Signal",
 @                   "norm": "totalXS",
-@                   "nominal_yield": [
-@                      18.18181818181818
-@                   ],
+@                   "nominal_yield": 18.18181818181818,
 @                   "impacts": {
-@                      "np_lumi": [
-@                         0.02
-@                      ],
-@                      "np_bkg2": 0.0
+@                      "np_lumi": 0.02
 @                   }
 @                },
 @                {
 @                   "name": "Background",
-@                   "nominal_yield": [
-@                      51.94300591270423
-@                   ],
-@                   "impacts": {
-@                      "np_lumi": [
-@                         0
-@                      ],
-@                      "np_bkg2": 0.0
-@                   }
+@                   "nominal_yield": 51.94300591270423,
+@                   "impacts": {}
 @                }
 @             ]
 @          },
@@ -95,26 +85,16 @@
 @                {
 @                   "name": "Signal",
 @                   "norm": "xs2",
-@                   "nominal_yield": [
-@                      4.545454545454545
-@                   ],
+@                   "nominal_yield": 4.545454545454545,
 @                   "impacts": {
-@                      "np_lumi": [
-@                         0.02
-@                      ],
-@                      "np_bkg2": 0.0
+@                      "np_lumi": 0.02
 @                   }
 @                },
 @                {
 @                   "name": "Background",
 @                   "norm": "np_bkg2",
-@                   "nominal_yield": [
-@                      50.0
-@                   ],
+@                   "nominal_yield": 50.0,
 @                   "impacts": {
-@                      "np_lumi": [
-@                         0
-@                      ],
 @                      "np_bkg2": 0.1
 @                   }
 @                }
