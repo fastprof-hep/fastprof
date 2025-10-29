@@ -86,6 +86,7 @@ def set_pois(llh, options) :
 
 
 def set_vals(model, data, options) :
+  par_dict = {}
   if options.setval is not None :
     try :
       par_dict = process_setvals(options.setval, model, match_pois = True, match_nps = True)
