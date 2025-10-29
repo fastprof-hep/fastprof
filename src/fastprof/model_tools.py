@@ -42,7 +42,6 @@ class ModelMerger :
   merges everything into the first one, which is modified in place.
   All the models should have the same number of POIs, NPs and samples,
   and distinct channels.
-  TODO: make this class a bit more versatile
 
   Atttributes:
     target (Model) : the model into which the others
@@ -55,7 +54,7 @@ class ModelMerger :
     """Initialize the object
 
     Args:
-      model : the list of models
+      models : the list of models
       verbosity : the verbosity of the output
     """
     if len(models) == 0 :
@@ -64,46 +63,35 @@ class ModelMerger :
     self.models = models[1:]
     self.verbosity = verbosity
 
+
   def check(self) -> bool :
     """Perform checks on the merging inputs
 
-    Checks that the structure of POIs, NPs and samples
-    is the same for all models (should be relaxed ?...)
-    and that no channels overlap.
+    Checks that NPs are consistent and that
+    channels don't overlap.
 
     Returns:
       True if the check is passed, False otherwise.
     """
     for i, model in enumerate(self.models) :
-      if model.npois != self.target.npois :
-        print("Merging not possible: unexpected number of POIs for model at index %d : got %d, should be %d." % (i+1, model.npois, self.target.npois))
-        return False
-      if model.nnps != self.target.nnps :
-        print("Merging not possible: unexpected number of NPs for model at index %d : got %d, should be %d." % (i+1, model.nnps, self.target.nnps))
-        return False
-      if model.ncons != self.target.ncons :
-        print("Merging not possible: unexpected number of constrained NPs for model at index %d : got %d, should be %d." % (i+1, model.ncons, self.target.ncons))
-        return False
-      if len(model.samples) != len(self.target.samples) :
-        print("Merging not possible: unexpected number of samples for model at index %d : got %d, should be %d." % (i+1, len(model.samples), len(self.target.samples)))
-        return False
-      for par_mod, par_ref in zip(model.pois, self.target.pois) :
-        if par_mod != par_ref :
-          print("Merging not possible: unexpected POI at index %d : got %s, should be %s." % (i, par_mod, par_ref))
+      for par_mod in model.nps.values() :
+        if par_mod.name not in self.target.nps : continue
+        par_ref = self.target.nps[par_mod.name]
+        if par_mod.variation != par_ref.variation :
+          print(f"ERROR: cannot merge model {model.name} at index {i} : NP ({par_mod.name}) has variation {par_mod.variation} where the reference has ({par_ref.variation}).")
           return False
-      for par_mod, par_ref in zip(model.nps, self.target.nps) :
-        if par_mod != par_ref :
-          print("Merging not possible: unexpected NP at index %d : got %s, should be %s." % (i, par_mod, par_ref))
+        if par_mod.constraint != par_ref.constraint :
+          print(f"ERROR: cannot merge model {model.name} at index {i} : NP ({par_mod.name}) has constaint {par_mod.constraint} where the reference has ({par_ref.constraint}).")
           return False
-      for sample_ref, sample_mod in zip(model.samples, self.target.samples) :
-        if sample_mod != sample_ref :
-          print("Merging not possible: unexpected sample at index %d : got %s, should be %s." % (i, sample_mod, sample_ref))
+        if par_mod.aux_obs != par_ref.aux_obs :
+          print(f"ERROR: cannot merge model {model.name} at index {i} : NP ({par_mod.name}) has aux_obs {par_mod.aux_obs} where the reference has ({par_ref.aux_obs}).")
           return False
       for channel_mod in enumerate(model.channels) :
         if channel_mod in self.target.channels :
-          print("Merging not possible: model at index %d includes channel %s, which is already present in the target model." % (i, channel_mod))
+          print(f"ERROR: cannot merge model {model.name} at index {i} : a channel with name ({channel_mod}) is already defined.")
           return False
     return True
+
 
   def merge(self) -> Model :
     """Perform the model merge
@@ -114,17 +102,92 @@ class ModelMerger :
     Returns:
       the merged Model
     """
+    if not self.check() : return None
     for model in self.models :
+      for poi in model.pois :
+        if poi in self.target.pois :
+          if self.verbosity > 0 : print(f"Warning: POI '{poi}' defined in multiple models, will keep the first instance.")
+        else :
+          if self.verbosity > 0 : print(f"Info: adding POI '{poi}'.")
+          self.target.pois[poi] = model.pois[poi]
+      for expr in model.expressions :
+        if expr in self.target.expressions :
+          if self.verbosity > 0 : print(f"Warning: expressions '{expr}' defined in multiple models, will keep the first instance.")
+        else :
+          if self.verbosity > 0 : print(f"Info: adding expression '{expr}'.")
+          self.target.expressions[expr] = model.expressions[expr]
+      for par in model.nps :
+        if par in self.target.nps :
+          if self.verbosity > 0 : print(f"Warning: NP '{par}' defined in multiple models, will keep the first instance.")
+        else :
+          if self.verbosity > 0 : print(f"Info: adding NP '{par}'.")
+          self.target.nps[par] = model.nps[par]
+      for obs in model.aux_obs :
+        if obs in self.target.aux_obs :
+          if self.verbosity > 0 : print(f"Warning: aux_obs '{obs}' defined in multiple models, will keep the first instance.")
+        else :
+          if self.verbosity > 0 : print(f"Info: adding aux_obs '{obs}'.")
+          self.target.aux_obs[obs] = model.aux_obs[obs]
       for channel in model.channels :
         self.target.channels[channel] = model.channels[channel]
-        self.target.channel_offsets[channel] = model.channel_offsets[channel] + self.target.nbins
-        self.target.nbins += model.nbins
-    all_models = [ self.target ] + self.models 
-    max_nsamples = max([ model.max_nsamples for model in all_models ])
-    if self.verbosity > 1 : print('Will resize all models to %d samples' % max_nsamples)
-    self.impacts = np.zeros((max_nsamples, self.target.nbins, len(self.target.nps)))
-    self.target.impacts = np.concatenate(tuple(np.pad(model.impacts, ((0, max_nsamples - model.max_nsamples),(0,0),(0,0))) for model in all_models), axis=1)
-    self.target.nominal_yield = np.concatenate(tuple(np.pad(model.nominal_yield, ((0, max_nsamples - model.max_nsamples),(0,0))) for model in all_models), axis=1)
+    self.target.set_internal_vars()
+    return self.target
+
+
+
+# -------------------------------------------------------------------------
+class DataMerger :
+  """Utility class to combine multiple datasets
+
+  The functionality goes together with that of `ModelMerger`:
+  the dataset is intended to be read by the merged model produced
+  by the latter.
+
+  Atttributes:
+    target (Data) : the dataset into which the others
+                     will be merged.
+    datas (list) : the list of datasets to merge
+    merged_model (Model) : the merged model
+    verbosity (int) : the verbosity of the output
+  """
+  def __init__(self, datas, merged_model, verbosity : int = 0) :
+    """Initialize the object
+
+    Args:
+      datas : the list of models
+      merged_model : the merged model
+      verbosity : the verbosity of the output
+    """
+    if len(datas) == 0 :
+      raise ValueError('Merging not possible: no datasets specified')
+    self.target = datas[0]
+    self.datas = datas[1:]
+    self.merged_model = merged_model
+    self.verbosity = verbosity
+
+
+  def merge(self) -> Data :
+    """Perform the dataset merge
+
+    Merges the datasets by concatenating the lists of channels
+
+    Returns:
+      the merged dataset
+    """
+    counts = np.concatenate( [ data.counts for data in self.datas ] )
+    self.target.counts = np.concatenate ( [ self.target.counts, counts ] )
+    aux_obs = np.zeros(len(self.merged_model.aux_obs))
+    for i, obs in enumerate(self.merged_model.aux_obs) :
+      # The first aux_obs all come from the first model
+      if i < len(self.target.aux_obs) :
+        aux_obs[i] = self.target.aux_obs[i]
+        continue
+      # After this, we have to look around
+      for data in self.datas :
+        if obs not in data.model.aux_obs : continue
+        local_i = list(data.model.aux_obs).index(obs)
+        aux_obs[i] = data.aux_obs[local_i]
+    self.target.aux_obs = aux_obs
     return self.target
 
 
