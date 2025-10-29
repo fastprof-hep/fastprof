@@ -378,7 +378,7 @@ class Model (Serializable) :
          expected event yields per sample per bin
     """
     if nexp is None and pars is None : raise ValueError("ERROR: must specify either 'pars' or 'nexp' for expected yields.")
-    nexpval = nexp if nexp is not None else self.n_exp(pars)
+    nexpval = np.array(nexp) if nexp is not None else self.n_exp(pars)
     if sample is not None :
       nexpval = nexpval[list(self.channels[channel].samples.keys()).index(sample)]
     if len(nexpval.shape) == 1 :
@@ -542,9 +542,10 @@ class Model (Serializable) :
       return None
 
 
-  def plot(self, pars : Parameters, data : 'Data' = None, channel_names : str = None, only : list = None, exclude : list = None,
-           variations : list = None, residuals : bool = False, canvas : tuple = (None, None), labels : bool = True, stack : bool = False, figsize=(8,6),
-           bin_width : float = None, index_bins : bool = False, logy : bool = False, legend : bool = True) :
+  def plot(self, pars : Parameters, data : 'Data' = None, canvas : tuple = (None, None), figsize=(8,6), dpi : int = 200,
+           logy : bool = False, bin_width : float = None, index_bins : bool = False,
+           channel_names : str = None, only : list = None, exclude : list = None, variations : list = None,
+           residuals : bool = False, stack : bool = False, title : bool = True, labels : bool = True,  legend : bool = True) :
     """Plot the expected event yields, and optionally the data as well
 
       The plot is performed for the channel(s) specified by `channel_names`, or all channels
@@ -562,21 +563,24 @@ class Model (Serializable) :
       Args:
          pars       : parameter values for which to compute the expected yields
          data       : observed dataset to plot alongside the expected yields
-         channel    : name of the channel to plot. If `None`, plot the first channel.
-         exclude    : list of sample names to exclude from the plot
-         variations : list of NP variations to plot, as a list of (str, float) pairs
-                      providing the NP name and the value to set.
-         residuals  : if `True`, plot the data-model differences in a lower panel.
-         stack      : if `True`, plot the samples stacked on top of each other.
          canvas     : a matplotlib (fig, axs) pair on which to plot (if None, a new figure is created)
          figsize    : the size of the figure to create, as a (size_x, size_y) tuple (default: (8,6))
+         dpi        : The figure DPI
+         logy       : if `True`, use a logarithmic scale on the Y axis
          bin_width  : bin width to normalize the yields to, in case of channels with unequal bins
                       if not specified, plot unnormalized bin yields.
          index_bins : for binned ranges, plot the bin index on the x-axis instead of the bin position.
                       (useful to visualize small bins in cases with very unequal bins)
-         logy       : if `True`, use a logarithmic scale on the Y axis
-         legend     : if `True` (default), add a legend to the plot
+         channel_names    : name of the channel to plot. If `None`, plot the first channel.
+         only       : list of sample names to include in the plot, excluding others
+         exclude    : list of sample names to exclude from the plot, including others
+         variations : list of NP variations to plot, as a list of (str, float) pairs
+                      providing the NP name and the value to set.
+         residuals  : if `True`, plot the data-model differences.
+         stack      : if `True`, plot the samples stacked on top of each other.
+         title      : if `True`, give the plot a title
          labels     : if `True` (default), add labels to the legend
+         legend     : if `True` (default), add a legend to the plot
     """
     if not isinstance(only, list)    and only    is not None : only = [ only ]
     if not isinstance(exclude, list) and exclude is not None : exclude = [ exclude ]
@@ -586,16 +590,23 @@ class Model (Serializable) :
       nrows = int(math.sqrt(nchan))
       ncols = int(nchan/nrows + 0.5)
       if canvas == (None, None) :
-        fig, axs = plt.subplots(nrows, ncols, figsize=figsize, dpi=100, constrained_layout=True)
+        fig, axs = plt.subplots(nrows, ncols, figsize=figsize, dpi=300, constrained_layout=True)
       else :
         fig, axs = canvas
       if not isinstance(axs, list) : axs = np.array([ axs ])
       for ax in axs.flatten()[nchan:] : ax.set_visible(False)
       #plt.rcParams['figure.constrained_layout.use'] = True
       for channel, ax in zip(channel_names, axs.flatten()[:nchan]) :
-        self.plot(pars=pars, data=data, channel_names=channel, only=only, exclude=exclude, variations=variations, residuals=residuals, canvas=(fig, ax), labels=labels, stack=stack, bin_width=bin_width, index_bins = index_bins, logy=logy, legend=legend)
-      fig.tight_layout() # replaced by constrained_layout above
+        self.plot(pars=pars, data=data, canvas=(fig, ax), logy=logy, bin_width=bin_width, index_bins = index_bins,
+                  channel_names=channel, only=only, exclude=exclude, variations=variations, residuals=residuals,
+                  labels=labels, stack=stack, legend=legend, title=title)
+      fig.tight_layout()
       return fig, axs
+    if canvas == (None, None) :
+      fig, axs = plt.subplots(figsize=figsize, dpi=300, constrained_layout=True)
+    else :
+      fig, axs = canvas
+    if logy: axs.set_yscale('log')
     if not channel_names in self.channels : raise KeyError('ERROR: Channel %s is not defined.' % channel_names)
     channel = self.channels[channel_names]
     if isinstance(channel, BinnedRangeChannel) :
@@ -610,11 +621,6 @@ class Model (Serializable) :
       grid = np.linspace(0, channel.nbins(), channel.nbins() + 1)
     else :
       raise ValueError("Channel '%s' is of an unsupported type" % channel.name)
-    if canvas == (None, None) :
-      fig, axs = plt.subplots(figsize=figsize, dpi=100, constrained_layout=True)
-    else :
-      fig, axs = canvas
-    if logy: axs.set_yscale('log')
     if isinstance(pars, dict) : pars = Parameters(pars, pois=self.pois, nps=self.nps)
     xvals = [ (grid[i] + grid[i+1])/2 for i in range(0, len(grid) - 1) ]
     nexp = self.channel_n_exp(pars=pars, channel=channel.name)
@@ -627,7 +633,7 @@ class Model (Serializable) :
       subtract = nexp[samples,:].sum(axis=0)
       subtract = tot_exp - subtract
       line_style = '--'
-      title = ','.join(only)
+      plot_label = ','.join(only)
     elif exclude is not None :
       samples = []
       for sample_name in exclude :
@@ -635,31 +641,33 @@ class Model (Serializable) :
         samples.append(list(channel.samples).index(sample_name))
       subtract = nexp[samples,:].sum(axis=0)
       line_style = '--'
-      title = 'Model excluding ' + ','.join(exclude)
+      plot_label = 'Model excluding ' + ','.join(exclude)
     else :
       subtract = np.zeros(nexp.shape[1])
       line_style = '-'
-      title = 'Full model'
+      plot_label = 'Full model'
       samples = range(0, len(channel.samples))
     counts = self.channel_n_exp(nexp=data.counts, channel=channel.name) if data is not None else None
-    yvals = tot_exp - subtract if not residuals or data is None else tot_exp - subtract - counts
+    ref_model_yvals = tot_exp - subtract
     if isinstance(channel, BinnedRangeChannel) and bin_width is not None :
       bin_corrs = np.array([ bin_width/(b['hi_edge'] - b['lo_edge']) for b in channel.bins ])
-      yvals *= bin_corrs
-    axs.hist(xvals, weights=yvals, bins=grid, histtype='step',color='b', linestyle=line_style, label=title if labels else None)
+      ref_model_yvals *= bin_corrs
+    model_yvals = ref_model_yvals if not residuals else np.zeros(channel.nbins())
+    axs.hist(xvals, weights=model_yvals, bins=grid, histtype='step',color='b', linestyle=line_style, label=plot_label if labels else None)
     if stack :
       for sample in samples :
         stack_exp = nexp[sample:,:].sum(axis=0)
-        yvals = stack_exp - subtract if not residuals or data is None else stack_exp - subtract - counts
-        if isinstance(channel, BinnedRangeChannel)  and bin_width is not None : yvals *= bin_corrs
-        axs.hist(xvals, weights=yvals, bins=grid, histtype='step', linestyle=line_style, fill=True, label=list(channel.samples)[sample])
+        stack_yvals = stack_exp - subtract if not residuals or data is None else stack_exp - subtract - ref_model_yvals
+        if isinstance(channel, BinnedRangeChannel)  and bin_width is not None : stack_yvals *= bin_corrs
+        axs.hist(xvals, weights=stack_yvals, bins=grid, histtype='step', linestyle=line_style, fill=True, label=list(channel.samples)[sample])
     if data is not None :
-      yerrs = [ math.sqrt(n) if n > 0 else 0 for n in counts ]
-      yvals = counts if not residuals else np.zeros(channel.nbins())
+      data_yerrs = [ math.sqrt(n) if n > 0 else 0 for n in counts ]
+      data_yvals = counts
       if isinstance(channel, BinnedRangeChannel) and bin_width is not None :
-        yvals *= bin_corrs
-        yerrs *= bin_corrs
-      axs.errorbar(xvals, yvals, xerr=[0]*channel.nbins(), yerr=yerrs, fmt='ko', label='Data' if labels else None, zorder=99)
+        data_yvals *= bin_corrs
+        data_yerrs *= bin_corrs
+      data_yvals = data_yvals if not residuals else data_yvals - ref_model_yvals
+      axs.errorbar(xvals, data_yvals, xerr=[0]*channel.nbins(), yerr=data_yerrs, fmt='ko', label='Data' if labels else None, zorder=99)
     axs.set_xlim(grid[0], grid[-1])
     if variations is not None :
       for v in variations :
@@ -674,9 +682,10 @@ class Model (Serializable) :
           if only is not None : subtract = nexp.sum(axis=0) - subtract
         tot_exp = nexp.sum(axis=0) - subtract
         if isinstance(channel, BinnedRangeChannel) and bin_width is not None : tot_exp *= bin_corrs
-        axs.hist(xvals, weights=tot_exp, bins=grid, histtype='step',color=col, linestyle=line_style, label='%s=%+g' %(v[0], v[1]) if labels else None)
+        var_yvals = tot_exp if not residuals else tot_exp - ref_model_yvals
+        axs.hist(xvals, weights=var_yvals, bins=grid, histtype='step',color=col, linestyle=line_style, label='%s=%+g' %(v[0], v[1]) if labels else None)
     if legend and labels : axs.legend().set_zorder(100)
-    axs.set_title(channel.name)
+    axs.set_title(channel.name if title else '')
     if isinstance(channel, BinnedRangeChannel) :
       axs.set_xlabel(channel.obs_name + ((' ['  + channel.obs_unit + ']') if channel.obs_unit != '' else ''))
       axs.set_ylabel('Events / %g %s ' % (bin_width, channel.obs_unit) if bin_width is not None else 'Events')
