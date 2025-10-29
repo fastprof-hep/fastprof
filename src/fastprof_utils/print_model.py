@@ -20,7 +20,12 @@ def make_parser() :
   parser.description = __doc__
   parser.add_argument("-m", "--model-file"       , type=str  , required=True   , help="Name of markup file defining model")
   parser.add_argument("-d", "--data-file"        , type=str  , default=''      , help="Name of markup file defining the dataset (optional, otherwise taken from model file)")
-  parser.add_argument("-v", "--verbosity"        , type = int, default=1       , help="Verbosity level")
+  parser.add_argument("-v", "--verbosity"        , type=int  , default=1       , help="Verbosity level")
+  parser.add_argument("-p", "--no-pois"          , action='store_true'         , help="Show POI information.")
+  parser.add_argument("-n", "--no-nps"           , action='store_true'         , help="Show NP information.")
+  parser.add_argument("-a", "--no-aux"           , action='store_true'         , help="Show Aux obs information.")
+  parser.add_argument("-c", "--no-channels"      , action='store_true'         , help="Show channel information.")
+  parser.add_argument(      "--no-data"          , action='store_true'         , help="Show data information.")
   return parser
 
 def run(argv = None) :
@@ -32,11 +37,13 @@ def run(argv = None) :
 
   llh = make_llh(options)
 
-  print('')
-  print('Model')
-  print('=====')
-  print(llh.model.string_repr(verbosity=options.verbosity))
-  if llh.data is not None :
+  if not (options.no_pois and options.no_nps and options.no_aux and options.no_channels) :
+    print('')
+    print('Model')
+    print('=====')
+    print(llh.model.string_repr(verbosity=options.verbosity, show_pois=not options.no_pois, show_nps=not options.no_nps,
+                                show_aux=not options.no_aux, show_channels=not options.no_channels))
+  if not options.no_data and llh.data is not None :
     print('\n##########################################\n')
     print('')
     print('Data')

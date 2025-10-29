@@ -23,16 +23,16 @@
             "aux_obs": "aux_eff"
          },
          {
-            "name": "np_bkg1",
+            "name": "np_bg1",
             "nominal_value": 50,
             "constraint": 5,
-            "aux_obs": "aux_bkg1"
+            "aux_obs": "aux_bg1"
          },
          {
-            "name": "np_bkg2",
+            "name": "np_bg2",
             "nominal_value": 50,
             "constraint": 5,
-            "aux_obs": "aux_bkg2"
+            "aux_obs": "aux_bg2"
          }
       ],
       "channels": [
@@ -51,7 +51,7 @@
                },
                {
                   "name": "Background1",
-                  "norm": "np_bkg1",
+                  "norm": "np_bg1",
                   "impacts": {
                      "np_lumi": 0,
                      "np_eff" : 0
@@ -59,7 +59,7 @@
                },
                {
                   "name": "Background2",
-                  "norm": "np_bkg2",
+                  "norm": "np_bg2",
                   "impacts": {
                      "np_lumi": 0,
                      "np_eff" : 0
@@ -87,11 +87,11 @@
             "value": 0.0
          },
          {
-            "name": "aux_bkg1",
+            "name": "aux_bg1",
             "value": 50
          },
          {
-            "name": "aux_bkg2",
+            "name": "aux_bg2",
             "value": 30
          }
       ]

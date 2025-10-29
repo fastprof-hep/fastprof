@@ -1,5 +1,6 @@
 Loading model file 'examples/high_stats_two_bins.json' [1/2].
 Loading model file 'examples/high_stats_two_bkg.json' [2/2].
+Merging data
 Exporting merged model to 'test_merge.json'.
 @ {
 @    "model": {
@@ -13,6 +14,12 @@ Exporting merged model to 'test_merge.json'.
 @          },
 @          {
 @             "name": "xs2",
+@             "min_value": 0.0,
+@             "max_value": 20,
+@             "initial_value": 1.0
+@          },
+@          {
+@             "name": "xs_BSM",
 @             "min_value": 0.0,
 @             "max_value": 20,
 @             "initial_value": 1.0
@@ -46,6 +53,20 @@ Exporting merged model to 'test_merge.json'.
 @             "variation": 5,
 @             "constraint": 5,
 @             "aux_obs": "aux_bkg2"
+@          },
+@          {
+@             "name": "np_bg1",
+@             "nominal_value": 50,
+@             "variation": 5,
+@             "constraint": 5,
+@             "aux_obs": "aux_bg1"
+@          },
+@          {
+@             "name": "np_bg2",
+@             "nominal_value": 50,
+@             "variation": 5,
+@             "constraint": 5,
+@             "aux_obs": "aux_bg2"
 @          }
 @       ],
 @       "expressions": [
@@ -83,6 +104,16 @@ Exporting merged model to 'test_merge.json'.
 @             "unit": "",
 @             "min_value": 0.0,
 @             "max_value": 100.0
+@          },
+@          {
+@             "name": "aux_bg1",
+@             "min_value": null,
+@             "max_value": null
+@          },
+@          {
+@             "name": "aux_bg2",
+@             "min_value": null,
+@             "max_value": null
 @          }
 @       ],
 @       "channels": [
@@ -147,21 +178,66 @@ Exporting merged model to 'test_merge.json'.
 @                },
 @                {
 @                   "name": "Background1",
-@                   "norm": "np_bkg1",
+@                   "norm": "np_bg1",
 @                   "nominal_yield": 50.0,
 @                   "impacts": {
-@                      "np_bkg1": 0.1
+@                      "np_bg1": 0.1
 @                   }
 @                },
 @                {
 @                   "name": "Background2",
-@                   "norm": "np_bkg2",
+@                   "norm": "np_bg2",
 @                   "nominal_yield": 50.0,
 @                   "impacts": {
-@                      "np_bkg2": 0.1
+@                      "np_bg2": 0.1
 @                   }
 @                }
 @             ]
+@          }
+@       ]
+@    },
+@    "data": {
+@       "channels": [
+@          {
+@             "name": "SR1",
+@             "type": "bin",
+@             "counts": 250
+@          },
+@          {
+@             "name": "SR2",
+@             "type": "bin",
+@             "counts": 100
+@          },
+@          {
+@             "name": "Measurement",
+@             "type": "bin",
+@             "counts": 150
+@          }
+@       ],
+@       "aux_obs": [
+@          {
+@             "name": "aux_lumi",
+@             "value": 0.0
+@          },
+@          {
+@             "name": "aux_eff",
+@             "value": 0.0
+@          },
+@          {
+@             "name": "aux_bkg1",
+@             "value": 50.0
+@          },
+@          {
+@             "name": "aux_bkg2",
+@             "value": 50.0
+@          },
+@          {
+@             "name": "aux_bg1",
+@             "value": 50.0
+@          },
+@          {
+@             "name": "aux_bg2",
+@             "value": 30.0
 @          }
 @       ]
 @    }
