@@ -641,6 +641,7 @@ class Model (Serializable) :
       line_style = '-'
       title = 'Full model'
       samples = range(0, len(channel.samples))
+    counts = self.channel_n_exp(nexp=data.counts, channel=channel.name) if data is not None else None
     yvals = tot_exp - subtract if not residuals or data is None else tot_exp - subtract - counts
     if isinstance(channel, BinnedRangeChannel) and bin_width is not None :
       bin_corrs = np.array([ bin_width/(b['hi_edge'] - b['lo_edge']) for b in channel.bins ])
@@ -653,7 +654,6 @@ class Model (Serializable) :
         if isinstance(channel, BinnedRangeChannel)  and bin_width is not None : yvals *= bin_corrs
         axs.hist(xvals, weights=yvals, bins=grid, histtype='step', linestyle=line_style, fill=True, label=list(channel.samples)[sample])
     if data is not None :
-      counts = self.channel_n_exp(nexp=data.counts, channel=channel.name)
       yerrs = [ math.sqrt(n) if n > 0 else 0 for n in counts ]
       yvals = counts if not residuals else np.zeros(channel.nbins())
       if isinstance(channel, BinnedRangeChannel) and bin_width is not None :
