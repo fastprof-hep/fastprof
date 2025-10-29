@@ -1127,9 +1127,10 @@ class Data (Serializable) :
       channel.save_dataset_dict(channel_data, self.model.channel_n_exp(nexp=self.counts, channel=channel_name))
       sdict['data']['channels'].append(channel_data)
     sdict['data']['aux_obs'] = []
-    for p, par in enumerate(self.model.nps.values()) :
+    for par in self.model.nps.values() :
       if par.aux_obs is None : continue
-      aux_data = { 'name' : par.aux_obs, 'value' : par.unscaled_value(self.aux_obs[p]) }
+      obs_idx = list(self.model.aux_obs.keys()).index(par.aux_obs)
+      aux_data = { 'name' : par.aux_obs, 'value' : par.unscaled_value(self.aux_obs[obs_idx]) }
       sdict['data']['aux_obs'].append(aux_data)
 
   def save_with_model(self, filename : str, flavor : str = None, pack_tolerance : bool = 1E-5, pack_digits : int = 5) :
