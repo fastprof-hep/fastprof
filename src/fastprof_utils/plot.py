@@ -153,7 +153,7 @@ def run(argv = None) :
       if ymin is not None : ax.set_ylim(ymin, ymax)
   elif variations is not None :
     if not options.residuals :
-      fig, axs = llh.model.plot(pars, figsize=(width, height), dpi=dpi, data=llh.data, labels=True, channel_names=channels,
+      fig, axs = llh.model.plot(pars, figsize=(width, height), dpi=options.dpi, data=llh.data, labels=True, channel_names=channels,
                  stack=options.stack, logy=options.log_scale, bin_width=options.bin_width, index_bins = options.index_bins, legend=not options.no_legend,
                  variations=variations)
       if options.plot_without is not None or options.plot_alone is not None :
