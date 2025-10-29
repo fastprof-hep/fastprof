@@ -907,7 +907,8 @@ class Model (Serializable) :
     """
     return 'Model ' + self.string_repr(verbosity = 1)
 
-  def string_repr(self, verbosity : int = 1, pre_indent : str = '', indent : str = '   ') -> str :
+  def string_repr(self, verbosity : int = 1, pre_indent : str = '', indent : str = '   ',
+                  show_pois : bool = True, show_nps : bool = True, show_aux : bool = True, show_channels : bool = True) -> str :
     """Return a string representation of the object
 
       Same as __str__ but with options
@@ -921,34 +922,37 @@ class Model (Serializable) :
         the object description
     """
     rep = '%s%s' % (pre_indent, self.name)
-    #if verbosity > 0 : rep += '\n'
-    rep += '\n%sParameters of interest' % pre_indent
-    if verbosity == 0 :
-      rep += ' : ' + ', '.join([ par.string_repr(verbosity) for par in self.pois.values() ])
-    else :
-      for par in self.pois.values() :
-        rep += '\n - ' + par.string_repr(verbosity, indent='  ')
-    if verbosity > 0 : rep += '\n'
-    rep += '\n%sNuisance parameters' % pre_indent
-    if verbosity == 0 :
-      rep += '    : ' + ', '.join([ par.string_repr(verbosity) for par in self.nps.values() ])
-    else :
-      for par in self.nps.values() :
-        rep += '\n - ' + par.string_repr(verbosity, indent='   ')
-    if verbosity > 0 : rep += '\n'
-    rep += '\n%sAuxiliary observables' % pre_indent
-    if verbosity == 0 :
-      rep += '  : ' + ', '.join([ par.string_repr(verbosity) for par in self.aux_obs.values() ])
-    else :
-      for par in self.aux_obs.values() :
-        rep += '\n - ' + par.string_repr(verbosity, indent='   ')
-    if verbosity > 0 : rep += '\n'
-    rep += '\n%sChannels' % pre_indent
-    if verbosity == 0 :
-      rep += ' : ' + ', '.join([ channel.string_repr(verbosity) for channel in self.channels.values() ])
-    else :
-      for channel in self.channels.values() :
-        rep += '\n - ' + channel.string_repr(verbosity, indent='   ')
+    if show_pois :
+      rep += '\n%sParameters of interest' % pre_indent
+      if verbosity == 0 :
+        rep += ' : ' + ', '.join([ par.string_repr(verbosity) for par in self.pois.values() ])
+      else :
+        for par in self.pois.values() :
+          rep += '\n - ' + par.string_repr(verbosity, indent='  ')
+      if verbosity > 0 : rep += '\n'
+    if show_nps :
+      rep += '\n%sNuisance parameters' % pre_indent
+      if verbosity == 0 :
+        rep += '    : ' + ', '.join([ par.string_repr(verbosity) for par in self.nps.values() ])
+      else :
+        for par in self.nps.values() :
+          rep += '\n - ' + par.string_repr(verbosity, indent='   ')
+      if verbosity > 0 : rep += '\n'
+    if show_aux :
+      rep += '\n%sAuxiliary observables' % pre_indent
+      if verbosity == 0 :
+        rep += '  : ' + ', '.join([ par.string_repr(verbosity) for par in self.aux_obs.values() ])
+      else :
+        for par in self.aux_obs.values() :
+          rep += '\n - ' + par.string_repr(verbosity, indent='   ')
+      if verbosity > 0 : rep += '\n'
+    if show_channels :
+      rep += '\n%sChannels' % pre_indent
+      if verbosity == 0 :
+        rep += ' : ' + ', '.join([ channel.string_repr(verbosity) for channel in self.channels.values() ])
+      else :
+        for channel in self.channels.values() :
+          rep += '\n - ' + channel.string_repr(verbosity, indent='   ')
     rep += '\n%sdescription = %s' % self.description if self.description is not None else ''
     return rep
 
@@ -991,6 +995,7 @@ class Data (Serializable) :
     self.set_aux_obs(aux_obs if aux_obs is not None else [])
     self.description = description
 
+
   def clone(self, model : Model = None, counts : np.array = None, aux_obs : np.array = None) :
     """Return a clone of the object
 
@@ -1030,6 +1035,7 @@ class Data (Serializable) :
       self.counts = np.zeros(self.model.nbins)
     return self
 
+
   def set_aux_obs(self, aux_obs : np.ndarray = []) -> 'Data' :
     """Set the aux. obs.
 
@@ -1057,6 +1063,7 @@ class Data (Serializable) :
       raise ValueError('Cannot set aux obs data from an array of size %d, expecting a size of either %d (aux obs only) or %d (all NPs)' % (len(aux_obs), self.model.nauxs, self.model.nnps))
     return self
 
+
   def set_data(self, counts : np.ndarray, aux_obs : np.ndarray) -> 'Data' :
     """Set both the observed bin counts and aux. obs.
 
@@ -1069,6 +1076,7 @@ class Data (Serializable) :
     self.set_counts(counts)
     self.set_aux_obs(aux_obs)
     return self
+
 
   def load_dict(self, sdict : dict) -> 'Data' :
     """Load object information from a dictionary of markup data
