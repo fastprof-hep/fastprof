@@ -26,6 +26,7 @@ def make_parser() :
   parser.add_argument("-a", "--no-aux"           , action='store_true'         , help="Show Aux obs information.")
   parser.add_argument("-c", "--no-channels"      , action='store_true'         , help="Show channel information.")
   parser.add_argument(      "--no-data"          , action='store_true'         , help="Show data information.")
+  parser.add_argument("-i", "--large-impacts"    , type=float, default=None    , help="Print impacts larger than the provided value")
   return parser
 
 def run(argv = None) :
@@ -43,12 +44,31 @@ def run(argv = None) :
     print('=====')
     print(llh.model.string_repr(verbosity=options.verbosity, show_pois=not options.no_pois, show_nps=not options.no_nps,
                                 show_aux=not options.no_aux, show_channels=not options.no_channels))
+  if options.large_impacts :
+    print('Large impacts')
+    current_channel = None
+    current_sample = None
+    for channel in llh.model.channels.values() :
+      for sample in channel.samples.values() :
+        for par in llh.model.nps :
+          impacts = sample.impact(par)
+          if all(abs(impacts) < options.large_impacts) : continue
+          if current_channel is None :
+            current_channel = channel.name
+            print('-', current_channel)
+          if current_sample is None :
+            current_sample = sample.name
+            print('  o', current_sample)
+          print('    -', par, impacts)
+        current_sample = None
+      current_channel = None
+
   if not options.no_data and llh.data is not None :
     print('\n##########################################\n')
     print('')
     print('Data')
     print('====')
-    print(llh.data.string_repr(verbosity=options.verbosity))
+    print(llh.data.string_repr(verbosity=options.verbosity, show_aux=not options.no_aux))
 
 
 if __name__ == '__main__' : run()
