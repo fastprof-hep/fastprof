@@ -599,7 +599,7 @@ class NPPruner :
     return self.remove_nps({ par : None for par in pruned_nps })
 
 
-  def remove_nps(self, par_values : dict, clone_model : bool = False) :
+  def remove_nps(self, par_values : dict, clone_model : bool = False, unscaled_values : bool = False) :
     """Remove NPs from the model
 
     The specified NPs are removed from the list of model NPs.
@@ -613,7 +613,9 @@ class NPPruner :
 
     Args:
       par_values : NPs to remove, as a { name_spec: value } dict. name_spec can contain wildcards.
+                   The values should be scaled (i.e. in pull form), unless the unscaled_values flag is passed
       clone_model : if `True`, a cloned model is produced. If `False` (default), the model is pruned in situ
+      unscaled_values : if `True`, specifies that par_values contains unscaled values (i.e. original NP values, not scaled pulls)
     Returns:
       the pruned model
     """
@@ -630,10 +632,13 @@ class NPPruner :
           raise KeyError("Cannot remove NP '%s' from model, no matching NP is defined." % np_name)
       for selected_name in selected_names :
         par = model.nps[selected_name]
-        value = par_values[selected_name] if selected_name in par_values and par_values[selected_name] is not None else par.nominal_value
-        pars[selected_name] = value
-        if self.verbosity > 0 : print("Applying %s=%g" % (selected_name, par.unscaled_value(value)))
-        removed[par.name] = par
+        if par.name in par_values and par_values[par.name] is not None :
+          par_value = par_values[par.name]
+        else :
+          par_value = 0 if not unscaled_values else par.nominal_value
+        pars.set(par.name, par_value, unscaled=unscaled_values)
+        if self.verbosity > 0 : print(f"Applying {par.name} = {pars.get(par.name)} (unscaled: {pars.get(par.name, unscaled=True)})")
+        removed[par.name] = pars.get(par.name, unscaled=True)
     nexp = model.n_exp(pars)
     if self.verbosity > 1 : print('Old pars :\n', model.ref_pars)
     if self.verbosity > 1 : print('New pars :\n', pars)
@@ -644,18 +649,17 @@ class NPPruner :
         # TODO: should also replace by its value in complex expressions.
         if isinstance(sample.norm, ExpressionNorm) and sample.norm.expr_name in removed :
           if self.verbosity > 0 :
-            print("Replacing %s=%g in normalization of sample '%s' of channel '%s'." % 
-                  (sample.norm.expr_name, sample.nominal_norm, sample.name, channel.name))
+            print(f"Replacing {sample.norm.expr_name} = {removed[sample.norm.expr_name]} in normalization of sample '{sample.name}' of channel '{channel.name}'.")
           # This is counterintuitive but correct: we are removing NPs, which have their effect implemented in the nexp computation -- including
           # those coming from the norm. To avoid double-counting, the norm itself is therefore kept at its nominal.
-          sample.norm = FixedNorm()
+          sample.norm = FixedNorm(removed[sample.norm.expr_name])
         for par_name in removed : 
           if par_name in sample.impacts : sample.impacts.pop(par_name)
         sample.nominal_yield = model.channel_n_exp(nexp=nexp, channel=channel.name, sample=sample.name)
         if self.verbosity > 2 : print('New yields :\n', sample.nominal_yield)
-    for par in removed.values() :
-      if par.aux_obs : model.aux_obs.pop(par.aux_obs)
-      model.nps.pop(par.name)
+    for par_name in removed :
+      if model.nps[par_name].aux_obs : model.aux_obs.pop(model.nps[par_name].aux_obs)
+      model.nps.pop(par_name)
     model.set_internal_vars()
     return model
 

@@ -103,10 +103,10 @@ class Norm(Serializable) :
          load_data: if `True`, also initialize the norm from markup
     """
     norm = cls.load_field('norm', sdict, None, [int, float, str])
-    if norm is None :
-      norm_type = FixedNorm.type_str
-    else :
+    if isinstance(norm, str) :
       norm_type = ExpressionNorm.type_str
+    else :
+      norm_type = FixedNorm.type_str
     if norm_type == FixedNorm.type_str :
       norm = FixedNorm()
     elif norm_type == ExpressionNorm.type_str :
@@ -121,18 +121,19 @@ class Norm(Serializable) :
 class FixedNorm(Serializable) :
   """Class representing a fixed sample normalization
 
-    Essentially a placeholder.
+  Attributes:
+     val     (float) : value of the normalization term
   """
 
   type_str = 'fixed'
 
-  def __init__(self) :
+  def __init__(self, value : float = 1) :
     """Create a new FixedNorm object. 
   
-     This is essentially a placeholder for the 'norm' field of samples
-     in cases where an expression is not needed.
+      Args:
+        value : the normalization value
     """
-    pass
+    self.val = value
 
   
   def implicit_impact(self, par : ModelNP, reals : dict, real_vals : dict) -> list :
@@ -153,6 +154,7 @@ class FixedNorm(Serializable) :
     """
     return None
 
+
   def value(self, real_vals : dict) -> float :
     """Compute the overall normalization factor
 
@@ -162,7 +164,8 @@ class FixedNorm(Serializable) :
       Returns:
          normalization factor value
     """
-    return 1
+    return self.val
+
 
   def gradient(self, pars : dict, reals : dict, real_vals : dict) -> np.array :
     """Compute the gradient of the normalization wrt parameters
@@ -180,6 +183,7 @@ class FixedNorm(Serializable) :
     """
     return np.zeros(len(pars))
 
+
   def hessian(self, pars : dict, reals : dict, real_vals : dict) -> np.array :
     """Compute the Hessian of the expression wrt parameters
 
@@ -196,6 +200,7 @@ class FixedNorm(Serializable) :
     """
     return np.zeros((len(pars), len(pars)))
 
+
   def load_dict(self, sdict : dict) -> 'FixedNorm' :
     """Load object information from a dictionary of markup data
 
@@ -205,6 +210,7 @@ class FixedNorm(Serializable) :
       Returns:
         self
     """
+    self.val = self.load_field('norm', sdict, 1, [float, int])
     return self
 
   def fill_dict(self, sdict : dict) :
@@ -213,7 +219,7 @@ class FixedNorm(Serializable) :
       Args:
          sdict: A dictionary containing markup data
     """
-    pass
+    sdict['norm'] = self.val
 
   def __str__(self) -> str :
     """Provide a description string
@@ -221,7 +227,7 @@ class FixedNorm(Serializable) :
       Returns:
         the description string
     """
-    return '1'
+    return str(self.val)
 
 
 # -------------------------------------------------------------------------
