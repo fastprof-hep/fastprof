@@ -899,7 +899,7 @@ class Model (Serializable) :
     for aux  in self.aux_obs.values()     : sdict['model']['aux_obs']     .append(aux.dump_dict())
     for channel in self.channels.values() : sdict['model']['channels'].append(channel.dump_dict())
 
-  def pack_impacts(self, tolerance : float = 1E-2, num_digits : int = 4) :
+  def pack_impacts(self, tolerance : float = 1E-2, num_digits : int = 4, zero_tolerance = 1E-5) :
     """Reduce the size of the impacts in each sample
 
       Args:
@@ -908,7 +908,7 @@ class Model (Serializable) :
     """
     for channel in self.channels.values() :
       for sample in channel.samples.values() :
-        sample.pack_impacts(tolerance, num_digits)
+        sample.pack_impacts(tolerance, num_digits, zero_tolerance)
 
   def __str__(self) -> str :
     """Provides a description string

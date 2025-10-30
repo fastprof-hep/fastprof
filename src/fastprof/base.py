@@ -230,7 +230,7 @@ class Serializable :
     average = sum(data)/len(data)
     new_data = []
     for value in data :
-      if abs(value - average) > abs(tolerance*average) :
+      if abs(value - average) > abs(tolerance*average) and abs(value - average) > abs(zero_tolerance) :
         pack_ok = False
       new_data.append(Serializable.trim_float(value, num_digits))
     if pack_ok :

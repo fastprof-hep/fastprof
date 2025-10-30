@@ -263,16 +263,17 @@ class Sample(Serializable) :
     return rep
 
 
-  def pack_impacts(self, tolerance : float = 1E-2, num_digits : int = 4) :
+  def pack_impacts(self, tolerance : float = 1E-2, num_digits : int = 4, zero_tolerance = 1E-5) :
     """Reduce the size of the impacts
 
       Args:
         tolerance : the allowed difference between elements to declare them identical
         num_digits : the maximum number of digits to output (None to leave numbers as they are)
+        zero_tolerance : (absolute) tolerance for == 0
     """
     new_impacts = {}
     for par, impacts in self.impacts.items() :
-      packed_impacts = self.pack(impacts, tolerance, num_digits)
+      packed_impacts = self.pack(impacts, tolerance, num_digits, zero_tolerance)
       if packed_impacts is not None : new_impacts[par] = packed_impacts
     self.impacts = new_impacts
 
