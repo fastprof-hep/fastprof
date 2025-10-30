@@ -908,7 +908,7 @@ class Model (Serializable) :
     """
     for channel in self.channels.values() :
       for sample in channel.samples.values() :
-        sample.pack_impacts(1E-2, 4)
+        sample.pack_impacts(tolerance, num_digits)
 
   def __str__(self) -> str :
     """Provides a description string
@@ -1169,7 +1169,7 @@ class Data (Serializable) :
     """
     return 'Data ' + self.string_repr(verbosity = 1)
 
-  def string_repr(self, verbosity : int = 1, pre_indent : str = '', indent : str = '   ') -> str :
+  def string_repr(self, verbosity : int = 1, pre_indent : str = '', indent : str = '   ', show_counts : bool = True, show_aux : bool = True) -> str :
     """Return a string representation of the object
 
       Same as __str__ but with options
@@ -1185,16 +1185,18 @@ class Data (Serializable) :
     rep = '%s (model : %s), counts = %g, aux_obs = %s' % (pre_indent,  self.model.name, np.sum(self.counts), str(self.aux_obs))
     if verbosity >= 1 :
       rep = '%s (model : %s)' % (pre_indent,  self.model.name)
-      rep += '\n'
-      rep += '\n%scounts' % pre_indent
-      for channel_name, channel in self.model.channels.items() :
-        counts = self.model.channel_n_exp(nexp=self.counts, channel=channel_name)
-        rep += '\n%s - channel %s : %s = %s' % (pre_indent, channel_name, 'total counts' if verbosity == 1 else 'counts', str(np.sum(counts)) if verbosity == 1 else str(counts))
-      rep += '\n'
-      rep += '\n%sauxiliary observables' % pre_indent
-      for aux_name, aux_val in zip(self.model.aux_obs, self.aux_obs) :
-        rep += '\n%s - %s = %g' % (pre_indent, aux_name, aux_val)
-      rep += '\n%sdescription = %s' % self.description if self.description is not None else ''
+      if show_counts :
+        rep += '\n'
+        rep += '\n%scounts' % pre_indent
+        for channel_name, channel in self.model.channels.items() :
+          counts = self.model.channel_n_exp(nexp=self.counts, channel=channel_name)
+          rep += '\n%s - channel %s : %s = %s' % (pre_indent, channel_name, 'total counts' if verbosity == 1 else 'counts', str(np.sum(counts)) if verbosity == 1 else str(counts))
+      if show_aux :
+        rep += '\n'
+        rep += '\n%sauxiliary observables' % pre_indent
+        for aux_name, aux_val in zip(self.model.aux_obs, self.aux_obs) :
+          rep += '\n%s - %s = %g' % (pre_indent, aux_name, aux_val)
+    rep += '\n%sdescription = %s' % self.description if self.description is not None else ''
     return rep
 
 
