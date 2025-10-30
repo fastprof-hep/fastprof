@@ -588,7 +588,7 @@ class Model (Serializable) :
     if isinstance(channel_names, list) :
       nchan = len(channel_names)
       nrows = int(math.sqrt(nchan))
-      ncols = int((nchan)/nrows + 0.5)
+      ncols = int(nchan/nrows + 0.5)
       if canvas == (None, None) :
         fig, axs = plt.subplots(nrows, ncols, figsize=figsize, dpi=dpi, constrained_layout=True)
       else :
@@ -600,7 +600,7 @@ class Model (Serializable) :
         self.plot(pars=pars, data=data, canvas=(fig, ax), logy=logy, bin_width=bin_width, index_bins = index_bins,
                   channel_names=channel, only=only, exclude=exclude, variations=variations, residuals=residuals,
                   labels=labels, stack=stack, legend=False, title=title)
-        labels = False # only store one ste of labels since the legend is global
+        labels = False # only store one set of labels since the legend is global
       fig.legend(loc='outside lower right')
       fig.tight_layout()
       return fig, axs
