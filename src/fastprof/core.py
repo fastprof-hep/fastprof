@@ -571,7 +571,7 @@ class Model (Serializable) :
                       if not specified, plot unnormalized bin yields.
          index_bins : for binned ranges, plot the bin index on the x-axis instead of the bin position.
                       (useful to visualize small bins in cases with very unequal bins)
-         channel_names    : name of the channel to plot. If `None`, plot the first channel.
+         channel_names    : name of the channel to plot. If `None`, plot the all channels.
          only       : list of sample names to include in the plot, excluding others
          exclude    : list of sample names to exclude from the plot, including others
          variations : list of NP variations to plot, as a list of (str, float) pairs
@@ -588,9 +588,9 @@ class Model (Serializable) :
     if isinstance(channel_names, list) :
       nchan = len(channel_names)
       nrows = int(math.sqrt(nchan))
-      ncols = int(nchan/nrows + 0.5)
+      ncols = int((nchan)/nrows + 0.5)
       if canvas == (None, None) :
-        fig, axs = plt.subplots(nrows, ncols, figsize=figsize, dpi=300, constrained_layout=True)
+        fig, axs = plt.subplots(nrows, ncols, figsize=figsize, dpi=dpi, constrained_layout=True)
       else :
         fig, axs = canvas
       if not isinstance(axs, list) : axs = np.array([ axs ])
@@ -599,7 +599,9 @@ class Model (Serializable) :
       for channel, ax in zip(channel_names, axs.flatten()[:nchan]) :
         self.plot(pars=pars, data=data, canvas=(fig, ax), logy=logy, bin_width=bin_width, index_bins = index_bins,
                   channel_names=channel, only=only, exclude=exclude, variations=variations, residuals=residuals,
-                  labels=labels, stack=stack, legend=legend, title=title)
+                  labels=labels, stack=stack, legend=False, title=title)
+        labels = False # only store one ste of labels since the legend is global
+      fig.legend(loc='outside lower right')
       fig.tight_layout()
       return fig, axs
     if canvas == (None, None) :
