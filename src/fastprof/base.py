@@ -224,19 +224,19 @@ class Serializable :
     """
     if isinstance(data, (int, float)) :
       new_data = Serializable.trim_float(data, num_digits)
-      return new_data if abs(new_data) > zero_tolerance else None
+      return new_data if abs(new_data) > abs(zero_tolerance) else None
     if len(data) == 0 : return []
     pack_ok = True
     average = sum(data)/len(data)
     new_data = []
     for value in data :
-      if abs(value - average) > tolerance*average :
+      if abs(value - average) > abs(tolerance*average) :
         pack_ok = False
       new_data.append(Serializable.trim_float(value, num_digits))
     if pack_ok :
       if num_digits is not None :
         average = Serializable.trim_float(average, num_digits)
-        return average if abs(average) > zero_tolerance else None
+        return average if abs(average) > abs(zero_tolerance) else None
     return new_data
 
 
