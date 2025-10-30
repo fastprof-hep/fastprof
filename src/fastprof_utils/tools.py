@@ -9,7 +9,7 @@ import numpy as np
 
 
 def process_setvals(setvals : str, model : Model, match_pois : bool = True, match_nps : bool = False,
-                    check_val : bool = True) -> dict :
+                    check_val : bool = True, scale_np_values : bool = False) -> dict :
 
   """Parse a set of model parameter value assignments
 
@@ -54,12 +54,15 @@ def process_setvals(setvals : str, model : Model, match_pois : bool = True, matc
     try :
       float_val = float(val)
     except ValueError as inst :
-      if check_val : raise ValueError("Invalid numerical value '%s' in assignment to variable(s) '%s'." % (val, var))
-      float_val = None
+      if check_val : # if we're not checking, juste continue'
+        print(inst)
+        raise ValueError("Invalid numerical value '%s' in assignment to variable(s) '%s'." % (val, var))
     for var in matching_all :
       if match_nps and var in matching_nps and float_val is not None :
-        float_val = model.nps[var].scaled_value(float_val) if float_val is not None else None
-      par_dict[var] = float_val if float_val is not None else val
+        par_val = model.nps[var].scaled_value(float_val) if scale_np_values else float_val
+      else :
+        par_val = None
+      par_dict[var] = par_val if par_val is not None else val
   return par_dict
 
 
