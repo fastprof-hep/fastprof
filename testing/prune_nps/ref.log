@@ -66,14 +66,14 @@ INFO: Using observed dataset from file examples/high_stats_two_bins.json.
 @                {
 @                   "name": "Signal",
 @                   "norm": "totalXS",
-@                   "nominal_yield": 18.18181818181818,
+@                   "nominal_yield": 9.09090909090909,
 @                   "impacts": {
 @                      "np_lumi": 0.02
 @                   }
 @                },
 @                {
 @                   "name": "Background",
-@                   "nominal_yield": 51.94300591270423,
+@                   "norm": 51.94300591270423,
 @                   "impacts": {}
 @                }
 @             ]
@@ -93,7 +93,6 @@ INFO: Using observed dataset from file examples/high_stats_two_bins.json.
 @                {
 @                   "name": "Background",
 @                   "norm": "np_bkg2",
-@                   "nominal_yield": 50.0,
 @                   "impacts": {
 @                      "np_bkg2": 0.1
 @                   }
@@ -129,8 +128,7 @@ INFO: Using observed dataset from file examples/high_stats_two_bins.json.
 @ }
 INFO: Using model from file high_stats_two_bins_lessNPs.json.
 INFO: Using observed dataset from file examples/high_stats_two_bins.json.
-Producing PLR scan with POI(s) ['xs1'], bounds {'xs1': 0 <= xs1 <= 20, 'xs2': 0 <= xs2 <= 20}.
-== OptiMinimizer: cannot use method 'scalar' for multiple POIs, switching to 'L-BFGS-B'.
+INFO: using cached results from file 'test_prune_raster.json'.
 | xs1             | tmu             | pv              
 | 0               | 12.151          | 0.000490623     
 | 1               | 10.0752         | 0.00150279      

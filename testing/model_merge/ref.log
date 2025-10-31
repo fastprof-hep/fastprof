@@ -124,7 +124,7 @@ Exporting merged model to 'test_merge.json'.
 @                {
 @                   "name": "Signal",
 @                   "norm": "totalXS",
-@                   "nominal_yield": 20.0,
+@                   "nominal_yield": 10.0,
 @                   "impacts": {
 @                      "np_lumi": 0.02,
 @                      "np_eff": 0.1
@@ -133,7 +133,6 @@ Exporting merged model to 'test_merge.json'.
 @                {
 @                   "name": "Background",
 @                   "norm": "np_bkg1",
-@                   "nominal_yield": 50.0,
 @                   "impacts": {
 @                      "np_bkg1": 0.1
 @                   }
@@ -156,7 +155,6 @@ Exporting merged model to 'test_merge.json'.
 @                {
 @                   "name": "Background",
 @                   "norm": "np_bkg2",
-@                   "nominal_yield": 50.0,
 @                   "impacts": {
 @                      "np_bkg2": 0.1
 @                   }
@@ -179,7 +177,6 @@ Exporting merged model to 'test_merge.json'.
 @                {
 @                   "name": "Background1",
 @                   "norm": "np_bg1",
-@                   "nominal_yield": 50.0,
 @                   "impacts": {
 @                      "np_bg1": 0.1
 @                   }
@@ -187,7 +184,6 @@ Exporting merged model to 'test_merge.json'.
 @                {
 @                   "name": "Background2",
 @                   "norm": "np_bg2",
-@                   "nominal_yield": 50.0,
 @                   "impacts": {
 @                      "np_bg2": 0.1
 @                   }
