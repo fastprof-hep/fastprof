@@ -25,8 +25,8 @@ def make_parser() :
   parser.add_argument("-m", "--model-file"        , type=str  , required=True    , help="Name of markup file defining model")
   parser.add_argument("-d", "--data-file"         , type=str  , default=None     , help="Use the dataset stored in the specified markup file")
   parser.add_argument("-o", "--output-file"       , type=str  , required=True    , help="Name of output file")
-  parser.add_argument("-p", "--nps"               , type=str  , default=None     , help="NPs to prune and value to assign (par1=val1,par2=val2...). By default values are scaled (i.e. pulls), but this can be changed using the --unscaled-values flag")
-  parser.add_argument("-u", "--unscaled-values"   , action='store_true'          , help="Indicates that the values provided with --nps are unscaled (i.e. in their original form)")
+  parser.add_argument("-p", "--nps"               , type=str  , default=None     , help="NPs to prune and value to assign (par1=val1,par2=val2...). By default values are unscaled (i.e. in original form), but this can be changed to scaled (i.e. pulls) using the --scaled-values flag")
+  parser.add_argument("-s", "--scaled-values"     , action='store_true'          , help="Indicates that the values provided with --nps are scaled (i.e. as pulls)")
   parser.add_argument("-i", "--min-np-impact"     , type=float, default=None     , help="Prune away NPs with an impact below the specified threshold")
   parser.add_argument("-z", "--min-sample-signif" , type=float, default=None     , help="Prune away samples with significance below the specified threshold")  
   parser.add_argument("-v", "--verbosity"         , type=int  , default=0        , help="Verbosity level")
@@ -46,7 +46,7 @@ def run(argv = None) :
     SamplePruner(llh.model, options.verbosity).prune(options.min_sample_signif)
 
   if options.nps is not None :
-    par_dict = process_setvals(options.nps, llh.model, match_pois=False, match_nps=True, scale_np_values=options.unscaled_values)
+    par_dict = process_setvals(options.nps, llh.model, match_pois=False, match_nps=True, scale_np_values=not options.scaled_values)
     # Note that the NP values in par_dict are *scaled* (either provided that way by the user, or scaled by the parser)
     NPPruner(llh.model, options.verbosity).remove_nps(par_dict)
   
