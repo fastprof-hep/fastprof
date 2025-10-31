@@ -35,10 +35,10 @@ class Sample(Serializable) :
 
   For the general case of a multi-bin sample, the bin yields are computed as
 
-     yields = (norm/nominal_norm) * nominal_yield
+     yields = (norm/nominal_norm) * nominal_yields
 
   The norm gives the overall normalization factor (often driven by a parameter)
-  while nominal_yield gives the bin distribution. Often the nominal yields are
+  while nominal_yields gives the bin distribution. Often the nominal yields are
   normalized to their value at norm=1, which makes norm a simple scaling factor
   on top of the yields. In other cases (e.g. if norm is a cross-section), the
   yields are normalized to a specific value of the norm, which is specified using
@@ -47,13 +47,13 @@ class Sample(Serializable) :
   if nominal_norm is 1 then it is not written out to the model spec for conciseness.
 
   For the single-bin case, things can be simplified further since in principle the
-  norm itself is sufficient so specify the (single) yield. The nominal_yields
+  norm itself is sufficient so specify the (single) yield. The nominal_yieldss
   does not need to be specified in this case, and is assumed to be [1]. Together
   with nominal_norm=1, this makes the norm the only useful parameter. Again, the
-  nominal_yield is not written to the spec in this case to keep things simple.
+  nominal_yields is not written to the spec in this case to keep things simple.
 
-  Finally, in 1-bin cases where the nominal_yield happens to be != 1, the spec is
-  written by absorbing nominal_yield in the norm when possible (i.e. when it is fixed
+  Finally, in 1-bin cases where the nominal_yields happens to be != 1, the spec is
+  written by absorbing nominal_yields in the norm when possible (i.e. when it is fixed
   number).
 
   Attributes:
@@ -67,7 +67,7 @@ class Sample(Serializable) :
              using the *initial_value* of POIs and *nominal value* of NPs.
           c) If this fails, set it to 1 with a warning
          In all cases the norm should be strictly positive, or an error is thrown.
-     nominal_yield (:class:`np.ndarray`) :
+     nominal_yields (:class:`np.ndarray`) :
           the nominal per-bin yields, provided as an 1D np.array with
           a size equal to the number of channel bins
      impacts (dict) : the relative variations in the per-bin yields
@@ -81,20 +81,20 @@ class Sample(Serializable) :
   """
 
   def __init__(self, name : str = '', norm : Norm = None, nominal_norm : float = None,
-               nominal_yield : np.ndarray = None, impacts : dict = None) :
+               nominal_yields : np.ndarray = None, impacts : dict = None) :
     """Create a new Sample object
 
       Args:
          name: sample name
          norm: object describing the sample normalization
          nominal_norm: value of the normalization factor for which the nominal yields are provided
-         nominal_yield: nominal event yields for all channel bins (np. array of size `nbins`)
+         nominal_yields: nominal event yields for all channel bins (np. array of size `nbins`)
          impacts: relative change of the nominal event yields for each NP (see class description for format)
     """
     self.name = name
     self.norm = norm
     self.nominal_norm = nominal_norm
-    self.nominal_yield = nominal_yield
+    self.nominal_yields = nominal_yields
     self.impacts = impacts if impacts is not None else {}
     self.channel = None
 
@@ -108,7 +108,7 @@ class Sample(Serializable) :
       Returns:
         the new clone
     """
-    return Sample(self.name, self.norm, np.array(self.nominal_yield), copy.deepcopy(self.impacts))
+    return Sample(self.name, self.norm, np.array(self.nominal_yields), copy.deepcopy(self.impacts))
 
 
   def set_np_data(self, nps : list, reals : dict, real_vals : dict, verbosity : int = 0) :
@@ -155,7 +155,7 @@ class Sample(Serializable) :
       Returns:
          per-bin relative variations (shape : nbins)
     """
-    if not par in self.impacts : return np.zeros(len(self.nominal_yield)) # no registered impact: return [0...0]
+    if not par in self.impacts : return np.zeros(len(self.nominal_yields)) # no registered impact: return [0...0]
     #  raise KeyError('No impact defined in sample %s for parameters %s.' % (self.name, par))
     impacts = None
     # Case 1 : the impacts are provided as a list, with one entry per bin. Each list entry is the per-bin impact 
@@ -170,7 +170,7 @@ class Sample(Serializable) :
         raise(inst)
     # Case 2 : the impacts are provided as a single float, which is common for all the bins
     if isinstance(self.impacts[par], (float, int)) :
-      impacts = np.array( [ self.impacts[par] ] * len(self.nominal_yield), dtype=float)
+      impacts = np.array( [ self.impacts[par] ] * len(self.nominal_yields), dtype=float)
     return impacts
 
 
@@ -194,7 +194,7 @@ class Sample(Serializable) :
       Returns:
          the array of normalized event yields
     """
-    return self.normalization(real_vals)*self.nominal_yield
+    return self.normalization(real_vals)*self.nominal_yields
 
 
   def gradient(self, pois : dict, reals : dict, real_vals : dict) -> np.array :
@@ -212,7 +212,7 @@ class Sample(Serializable) :
     """
     norm_grad = self.norm.gradient(pois, reals, real_vals)
     if norm_grad is None : return None
-    return self.nominal_yield[:,None]*norm_grad/self.nominal_norm
+    return self.nominal_yields[:,None]*norm_grad/self.nominal_norm
 
 
   def hessian(self, pois : dict, reals : dict, real_vals : dict) -> np.array :
@@ -230,7 +230,7 @@ class Sample(Serializable) :
     """
     norm_hess = self.norm.hessian(pois, reals, real_vals)
     if norm_hess is None : return None
-    return self.nominal_yield[:, None, None]*norm_hess/self.nominal_norm
+    return self.nominal_yields[:, None, None]*norm_hess/self.nominal_norm
 
 
   def channel_name(self) :
@@ -266,10 +266,10 @@ class Sample(Serializable) :
     """
     rep = self.name
     if verbosity == 1 :
-      rep += ', norm = %s (nominal norm = %s), nominal yield = %g' % (str(self.norm), str(self.nominal_norm), np.sum(self.nominal_yield))
+      rep += ', norm = %s (nominal norm = %s), nominal yield = %g' % (str(self.norm), str(self.nominal_norm), np.sum(self.nominal_yields))
     if verbosity >= 2 :
       rep += ', norm = %s (nominal norm = %s), nominal yield : ' % (str(self.norm), str(self.nominal_norm))
-      for i, y in enumerate(self.nominal_yield) :
+      for i, y in enumerate(self.nominal_yields) :
         rep += '\n%s o bin %2d : %g' % (pre_indent, i, y)
     return rep
 
@@ -316,11 +316,11 @@ class Sample(Serializable) :
     self.name = self.load_field('name', sdict, '', str)
     self.norm = Norm.instantiate(sdict)
     self.nominal_norm = self.load_field('nominal_norm', sdict, 1, [float, int])
-    self.nominal_yield = self.load_field('nominal_yield', sdict, [1], [np.ndarray, list, float, int])
-    if isinstance(self.nominal_yield, (float, int)) :
-      self.nominal_yield = np.array([ self.nominal_yield ], dtype=float)
-    if isinstance(self.nominal_yield, list) :
-      self.nominal_yield = np.array(self.nominal_yield, dtype=float)
+    self.nominal_yields = self.load_field('nominal_yields', sdict, [1], [np.ndarray, list, float, int])
+    if isinstance(self.nominal_yields, (float, int)) :
+      self.nominal_yields = np.array([ self.nominal_yields ], dtype=float)
+    if isinstance(self.nominal_yields, list) :
+      self.nominal_yields = np.array(self.nominal_yields, dtype=float)
     self.impacts = self.load_field('impacts', sdict, {}, dict)
     return self
 
@@ -332,12 +332,12 @@ class Sample(Serializable) :
     """
     sdict['name'] = self.name
     # In the 1-bin case, we can absorb the nominal yields in the norm
-    if len(self.nominal_yield) == 1 and isinstance(self.norm, FixedNorm) :
-      self.norm.val = self.norm.val*self.nominal_yield[0]
-      self.nominal_yield[0] = 1
+    if len(self.nominal_yields) == 1 and isinstance(self.norm, FixedNorm) :
+      self.norm.val = self.norm.val*self.nominal_yields[0]
+      self.nominal_yields[0] = 1
     self.norm.fill_dict(sdict)
-    if not (len(self.nominal_yield) == 1 and self.nominal_yield[0] == 1) :
-        sdict['nominal_yield'] = self.unnumpy(self.nominal_yield)
+    if not (len(self.nominal_yields) == 1 and self.nominal_yields[0] == 1) :
+        sdict['nominal_yields'] = self.unnumpy(self.nominal_yields)
     if self.nominal_norm != 1 :
       sdict['nominal_norm'] = self.unnumpy(self.nominal_norm)
     sdict['impacts']       = self.unnumpy(self.pruned_impacts())

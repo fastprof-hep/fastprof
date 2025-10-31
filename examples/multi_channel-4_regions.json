@@ -25,7 +25,7 @@
          },
          {
             "name": "nBkg",
-            "nominal_value": 64,
+            "nominal_value": 183,
             "variation": 8
          }
       ],
@@ -35,7 +35,7 @@
             "type": "binned_range",
             "obs_name": "m_{jj}",
             "obs_unit": "GeV",
-            "bins": [ 
+            "bins": [
                { "lo_edge": 150, "hi_edge":  250 },
                { "lo_edge": 250, "hi_edge":  500 },
                { "lo_edge": 500, "hi_edge": 2000 }
@@ -44,7 +44,7 @@
                {
                   "name": "Signal",
                   "norm": "xs_BSM",
-                  "nominal_yield": [
+                  "nominal_yields": [
                      0.01,
                      0.1,
                      2
@@ -65,11 +65,12 @@
                {
                   "name": "Background",
                   "norm": "nBkg",
-                  "nominal_yield": [
+                  "nominal_yields": [
                      50,
                      10,
                      1
-                  ]
+                  ],
+                  "nominal_norm": 183
                }
             ]
          },
@@ -78,7 +79,7 @@
             "type": "binned_range",
             "obs_name": "m_{jj}",
             "obs_unit": "GeV",
-            "bins": [ 
+            "bins": [
                { "lo_edge": 150, "hi_edge":  250 },
                { "lo_edge": 250, "hi_edge":  500 },
                { "lo_edge": 500, "hi_edge": 2000 }
@@ -87,7 +88,7 @@
                {
                   "name": "Signal",
                   "norm": "xs_BSM",
-                  "nominal_yield": [
+                  "nominal_yields": [
                      0.01,
                      0.1,
                      2
@@ -108,11 +109,12 @@
                {
                   "name": "Background",
                   "norm": "nBkg",
-                  "nominal_yield": [
+                  "nominal_yields": [
                      50,
                      10,
                      1
-                  ]
+                  ],
+                  "nominal_norm": 183
                }
             ]
          },
@@ -121,7 +123,7 @@
             "type": "binned_range",
             "obs_name": "m_{jj}",
             "obs_unit": "GeV",
-            "bins": [ 
+            "bins": [
                { "lo_edge": 150, "hi_edge":  250 },
                { "lo_edge": 250, "hi_edge":  500 },
                { "lo_edge": 500, "hi_edge": 2000 }
@@ -130,7 +132,7 @@
                {
                   "name": "Signal",
                   "norm": "xs_BSM",
-                  "nominal_yield": [
+                  "nominal_yields": [
                      0.01,
                      0.1,
                      2
@@ -151,11 +153,12 @@
                {
                   "name": "Background",
                   "norm": "nBkg",
-                  "nominal_yield": [
+                  "nominal_yields": [
                      50,
                      10,
                      1
-                  ]
+                  ],
+                  "nominal_norm": 183
                }
             ]
          },
@@ -166,7 +169,7 @@
                {
                   "name": "Signal",
                   "norm": "xs_BSM",
-                  "nominal_yield": [ 1.5 ],
+                  "nominal_yields": [ 1.5 ],
                   "impacts": {
                      "np_lumi": [ 0.20 ],
                      "np_eff" : [ 0.30 ]
@@ -175,7 +178,8 @@
                {
                   "name": "Background",
                   "norm": "nBkg",
-                  "nominal_yield": [ 3 ]
+                  "nominal_yields": 3,
+                  "nominal_norm": 183
                }
             ]
          }

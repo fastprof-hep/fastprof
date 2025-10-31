@@ -18,11 +18,10 @@
                {
                   "name": "Signal",
                   "norm": "xs_signal",
-                  "nominal_yield": [ 1 ]
                },
                {
                   "name": "Background",
-                  "nominal_yield": [ 2 ],
+                  "norm" :: 2,
                   "impacts": {
                      "np_bkg": 0.10
                   }

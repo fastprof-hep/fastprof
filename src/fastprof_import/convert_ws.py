@@ -322,7 +322,7 @@ def run(argv = None) :
         if sample.normpar is not None :
           if sample.normpar.getMin() > 0 : sample.normpar.setMin(0) # allow setting variable to 0
           if sample.normpar.getMax() < 0 : sample.normpar.setMax(0) # allow setting variable to 0
-        # If a normpar is zero, we cannot get the expected nominal_yield for this component. In this case, fit an Asimov and set the parameter at the +2sigma level
+        # If a normpar is zero, we cannot get the expected nominal_yields for this component. In this case, fit an Asimov and set the parameter at the +2sigma level
       for sample in channel.samples : 
         if sample.normpar is not None and sample.normpar.getVal() == 0 and sample.normpar not in zero_normpars :
           zero_normpars.append(sample.normpar)
@@ -352,7 +352,7 @@ def run(argv = None) :
       for par in zero_normpars : 
         par.setVal(2*par.getError())
         if par.getVal() == 0 :
-          raise ValueError('ERROR : normalization parameter %s is exactly 0, cannot extract sample nominal_yield' % par.GetName())
+          raise ValueError('ERROR : normalization parameter %s is exactly 0, cannot extract sample nominal_yields' % par.GetName())
         print('=== Set POI nominal value to %s = %g' % (par.GetName(), par.getVal()))
       asimov_pdf.getVariables().Print('V')
 
@@ -463,13 +463,13 @@ def run(argv = None) :
         channel_spec['bins'] = bin_specs
       sample_specs = []
       for sample in channel.samples :
-        if np.count_nonzero(sample.nominal_yield) == 0 : continue
+        if np.count_nonzero(sample.nominal_yields) == 0 : continue
         sample_spec = {}
         sample_spec['name'] = sample.name
         if sample.normpar is not None and (pois.find(sample.normpar.GetName()) or nps.find(sample.normpar.GetName())) :
           sample_spec['norm'] = sample.normpar.GetName()
           sample_spec['nominal_norm'] = sample.nominal_norm
-        sample_spec['nominal_yield'] = sample.nominal_yield.tolist()
+        sample_spec['nominal_yields'] = sample.nominal_yields.tolist()
         sample_spec['impacts'] = sample.impacts
         sample_specs.append(sample_spec)
       channel_spec['samples'] = sample_specs
@@ -540,7 +540,7 @@ def run(argv = None) :
       channel_valid = {}
       for par in nuis_pars : 
         for i, sample in enumerate(channel.samples) :
-          if np.count_nonzero(sample.nominal_yield) == 0 :
+          if np.count_nonzero(sample.nominal_yields) == 0 :
             channel.valid_data[par.name] = np.concatenate([channel.valid_data[par.name][:i], channel.valid_data[par.name][i+1:]])
         channel_valid[par.name] = channel.valid_data[par.name].tolist()
       valid_lists[channel.name] = channel_valid
@@ -705,7 +705,7 @@ def fill_channel_yields(channel, channel_index, nchannels, nuis_pars, variations
     if sample.normpar is not None :
       sample.normpar.setVal(sample.nominal_norm)
       sample.normpar.setVal(0)
-    sample.nominal_yield = np.zeros(nbins) 
+    sample.nominal_yields = np.zeros(nbins) 
     sample.yields = {}
     sample.impacts = {}
     for par in nuis_pars : sample.impacts[par.name] = []
@@ -733,11 +733,11 @@ def fill_channel_yields(channel, channel_index, nchannels, nuis_pars, variations
     #for p in nuis_pars : print(p.obj.GetName(), '=', p.obj.getVal())
     fill_yields(channel, 'nominal')
     for sample in channel.samples :
-      sample.nominal_yield[i] = Serializable.trim_float(sample.yields['nominal'], options.digits)
+      sample.nominal_yields[i] = Serializable.trim_float(sample.yields['nominal'], options.digits)
       if sample.normpar is not None :
-        if options.verbosity > 0 : print('-- Nominal %s = %g (%s = %g)' % (sample.name, sample.nominal_yield[i], sample.normpar.GetName(), sample.nominal_norm))
+        if options.verbosity > 0 : print('-- Nominal %s = %g (%s = %g)' % (sample.name, sample.nominal_yields[i], sample.normpar.GetName(), sample.nominal_norm))
       else :
-        if options.verbosity > 0 : print('-- Nominal %s = %g' % (sample.name, sample.nominal_yield[i]))
+        if options.verbosity > 0 : print('-- Nominal %s = %g' % (sample.name, sample.nominal_yields[i]))
     for p, par in enumerate(nuis_pars) :
       sys.stderr.write("\rProcessing channel '%s' (%3d of %3d), bin %3d of %3d, NP %4d of %4d [%30s]" % (channel.name, channel_index + 1, nchannels, i+1, nbins, p, len(nuis_pars), par.name[:30]))
       sys.stderr.flush()

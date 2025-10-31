@@ -82,7 +82,7 @@
                {
                   "name": "Signal",
                   "norm": "totalXS",
-                  "nominal_yield": 10,
+                  "nominal_yields": 10,
                   "impacts": {
                      "np_lumi": 0.02,
                      "np_eff" : 0.10
@@ -105,7 +105,7 @@
                {
                   "name": "Signal",
                   "norm": "xs2",
-                  "nominal_yield": 5,
+                  "nominal_yields": 5,
                   "impacts": {
                      "np_lumi": 0.02,
                      "np_eff" : 0.10

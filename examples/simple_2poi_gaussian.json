@@ -26,12 +26,12 @@
                {
                   "name": "Signal",
                   "norm": "xs_BSM",
-                  "nominal_yield" : [1, 0]
+                  "nominal_yields" : [1, 0]
                },
                {
                   "name": "Background",
                   "norm": "nbkg",
-                  "nominal_yield" : [1, 1]
+                  "nominal_yields" : [1, 1]
                }
             ]
          }

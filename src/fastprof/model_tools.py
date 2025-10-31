@@ -252,7 +252,7 @@ class ChannelMerger :
     Args:
       sample : Sample object to add to the list
     """
-    self.merged_samples[sample.name] = Sample(sample.name, sample.norm, sample.nominal_norm, sample.nominal_yield, sample.impacts)
+    self.merged_samples[sample.name] = Sample(sample.name, sample.norm, sample.nominal_norm, sample.nominal_yields, sample.impacts)
 
 
   def check(self) -> bool :
@@ -313,10 +313,10 @@ class ChannelMerger :
         chan = self.llh.model.channels[channel]
         if merged_sample.name in chan.samples :
           sample = chan.samples[merged_sample.name]
-          all_yields.append(sample.nominal_yield/sample.nominal_norm*merged_sample.nominal_norm)
+          all_yields.append(sample.nominal_yields/sample.nominal_norm*merged_sample.nominal_norm)
         else :
           all_yields.append(np.zeros(chan.nbins()))
-      merged_sample.nominal_yield = np.concatenate(all_yields)
+      merged_sample.nominal_yields = np.concatenate(all_yields)
       for par in merged_sample.impacts :
         all_impacts = []
         for channel in self.channels_to_merge :
@@ -460,7 +460,7 @@ class ModelReparam :
         # fix nominal values
         if self.verbosity > 1 : print("Adjusting nominal yields to account change of nominal norm (old=%g, new=%g)" % 
                                       (sample.nominal_norm, matching_norms[0].value(ref_vals)))
-        sample.nominal_yield = sample.nominal_yield/sample.nominal_norm*matching_norms[0].value(ref_vals)
+        sample.nominal_yields = sample.nominal_yields/sample.nominal_norm*matching_norms[0].value(ref_vals)
         sample.norm = matching_norms[0]
 
   def remove_pois(self, poi_names : list, values : dict = {}) :
@@ -541,7 +541,7 @@ class ModelReparam :
         if isinstance(sample.norm, ExpressionNorm) and sample.norm.expr_name == name :
           if name in values :
             sample.norm = FixedNorm()
-            sample.nominal_yield = sample.nominal_yield*values[selected_name]
+            sample.nominal_yields = sample.nominal_yields*values[selected_name]
             if self.verbosity > 0 :
                 print("Using %s=%g replacement in the normalization of sample '%s' of channel '%s'." % (name, values[name], sample.name, channel.name))
           else :
@@ -646,7 +646,7 @@ class NPPruner :
     for channel in model.channels.values() :
       for s, sample in enumerate(channel.samples.values()) :
         if self.verbosity > 1 : print("Applying changes to the nominal yields of sample '%s' of channel '%s'." % (sample.name, channel.name))
-        if self.verbosity > 2 : print('Old yields :\n', sample.nominal_yield)
+        if self.verbosity > 2 : print('Old yields :\n', sample.nominal_yields)
         # TODO: should also replace by its value in complex expressions.
         if isinstance(sample.norm, ExpressionNorm) and sample.norm.expr_name in removed :
           if self.verbosity > 0 :
@@ -658,8 +658,8 @@ class NPPruner :
           if par_name in sample.impacts : sample.impacts.pop(par_name)
         norm_yields  = model.channel_n_exp(nexp=nexp , channel=channel.name, sample=sample.name)
         norm_yields0 = model.channel_n_exp(nexp=nexp0, channel=channel.name, sample=sample.name)
-        sample.nominal_yield = norm_yields/norm_yields0*sample.nominal_yield
-        if self.verbosity > 2 : print('New yields :\n', sample.nominal_yield)
+        sample.nominal_yields = norm_yields/norm_yields0*sample.nominal_yields
+        if self.verbosity > 2 : print('New yields :\n', sample.nominal_yields)
     for par_name in removed :
       if model.nps[par_name].aux_obs : model.aux_obs.pop(model.nps[par_name].aux_obs)
       model.nps.pop(par_name)
@@ -707,11 +707,11 @@ class SamplePruner :
     """
     changed = False
     for channel in self.model.channels.values() :
-      total_nominal_yield = np.zeros(channel.nbins())
-      for sample in channel.samples.values() : total_nominal_yield += sample.nominal_yield
+      total_nominal_yields = np.zeros(channel.nbins())
+      for sample in channel.samples.values() : total_nominal_yields += sample.nominal_yields
       to_remove = []
       for sample in channel.samples.values() :
-        z = self.total_significance(sample.nominal_yield, total_nominal_yield)
+        z = self.total_significance(sample.nominal_yields, total_nominal_yields)
         if z < min_signif :
           to_remove.append(sample.name)
           if self.verbosity > 0 :

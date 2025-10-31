@@ -83,7 +83,7 @@ class Model (Serializable) :
      nbins (int): total number of measurement bins, summing over all channels
      channel_offsets (dict): maps channel name to the index of the first bin of this channel in the overall bin list.
        (of size `nbins`).
-     nominal_yield (np.array): expected event yields for each sample, as a 2D array of size
+     nominal_yields (np.array): expected event yields for each sample, as a 2D array of size
        `nsamples` x `nbins`.
      impacts (np.array): array of per-sample event yield variations as a function of NPs, as
         a 3D array of size `nsamples` x `nbins` x `nnps`.
@@ -212,7 +212,7 @@ class Model (Serializable) :
         sample.set_np_data(self.nps.values(), reals, self.real_vals(self.ref_pars), verbosity=self.verbosity)
         self.samples[(channel.name, s)] = sample
     if self.verbosity > 1 : print('Initializing nominal event yields')
-    self.nominal_yield = np.stack([ np.concatenate([ self.samples[(channel.name, s)].nominal_yield if s < len(channel.samples) else np.zeros(channel.nbins()) for channel in self.channels.values()]) for s in range(0, self.max_nsamples) ])      
+    self.nominal_yields = np.stack([ np.concatenate([ self.samples[(channel.name, s)].nominal_yields if s < len(channel.samples) else np.zeros(channel.nbins()) for channel in self.channels.values()]) for s in range(0, self.max_nsamples) ])      
     self.impacts = np.zeros((self.max_nsamples, self.nbins, len(self.nps)))
     for p, par in enumerate(self.nps) :
       if self.verbosity > 1 :
@@ -872,9 +872,9 @@ class Model (Serializable) :
         raise ValueError('ERROR: multiple channels defined with the same name (%s)' % channel.name)
       for sample in channel.samples.values() :
         # nominal yields can be None, which corresponds to [nominal_norm]*nbins which automatically works
-        if sample.nominal_yield is not None and len(sample.nominal_yield) != channel.nbins() :
-          raise ValueError("ERROR: sample '%s' of channel '%s' has nominal_yield of the wrong size (%d, expected %d)."
-                           % (sample.name, channel.name, len(sample.nominal_yield), channel.nbins()))
+        if sample.nominal_yields is not None and len(sample.nominal_yields) != channel.nbins() :
+          raise ValueError("ERROR: sample '%s' of channel '%s' has nominal_yields of the wrong size (%d, expected %d)."
+                           % (sample.name, channel.name, len(sample.nominal_yields), channel.nbins()))
       self.channels[channel.name] = channel
     self.set_internal_vars()
     return self

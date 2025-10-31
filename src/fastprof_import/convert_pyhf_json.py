@@ -138,10 +138,10 @@ def run(argv = None) :
       for pyhf_sample in pyhf_channel['samples'] :
         if options.verbosity > 2 : print('** Channel %s, sample %s' % (pyhf_channel['name'], pyhf_sample['name']))
         sample = {}
-        nominal_yield = pyhf_sample['data']
-        if channel['type'] == 'multi_bin' and len(channel['bins']) == 0 : channel['bins'] = [ 'bin%d' % b for b in range(0, len(nominal_yield)) ]
+        nominal_yields = pyhf_sample['data']
+        if channel['type'] == 'multi_bin' and len(channel['bins']) == 0 : channel['bins'] = [ 'bin%d' % b for b in range(0, len(nominal_yields)) ]
         sample['name'] = pyhf_sample['name']
-        sample['nominal_yield'] = nominal_yield
+        sample['nominal_yields'] = nominal_yields
         normfactors = [ modifier['name'] for modifier in pyhf_sample['modifiers'] if modifier['type'] == 'normfactor' ]
         if len(normfactors) > 1 : raise("Sample '%s' has %d normfactors, can only handle one -- exiting." % (sample['name'], len(normfactors)))
         if len(normfactors) == 1 :
@@ -162,20 +162,20 @@ def run(argv = None) :
                                                                                                      str(modifier['data']['hi'])))
             add_impact(sample, modifier['name'], impact)
           elif modifier['type'] == 'histosys' :
-            impact = [ { "+1" : hi/y - 1, "-1" : lo/y - 1 } for y, hi, lo in zip(nominal_yield, modifier['data']['hi_data'], modifier['data']['lo_data']) ]
+            impact = [ { "+1" : hi/y - 1, "-1" : lo/y - 1 } for y, hi, lo in zip(nominal_yields, modifier['data']['hi_data'], modifier['data']['lo_data']) ]
             if options.verbosity > 2 : print('  Parameter %s of type %s : impact_up = %s / %s = %s' % (modifier['name'], modifier['type'],
                                                                                                      str(modifier['data']['hi_data']),
-                                                                                                     str(nominal_yield), str(impact)))
+                                                                                                     str(nominal_yields), str(impact)))
             add_impact(sample, modifier['name'], impact)
           elif modifier['type'] == 'shapesys' or modifier['type'] == 'staterror' :
-            for b, (y, sigma) in enumerate(zip(nominal_yield, modifier['data'])) :
+            for b, (y, sigma) in enumerate(zip(nominal_yields, modifier['data'])) :
               if y > 0 :
                 impact = [ 
                   { "+1" : sigma/y if b == b2 and y != 0 else 0,
                     "-1" : -sigma/y if b == b2 and y !=0 else 0 } 
-                  for b2 in range(0, len(nominal_yield)) ]
-              par_name = '%s_bin%d' % (modifier['name'], b) if len(nominal_yield) > 1 else modifier['name']
-              if options.verbosity > 2 : print('  Parameter %s of type %s : impact = %s / %s = %s' % (par_name, modifier['type'], str(modifier['data']), str(nominal_yield), str(impact)))
+                  for b2 in range(0, len(nominal_yields)) ]
+              par_name = '%s_bin%d' % (modifier['name'], b) if len(nominal_yields) > 1 else modifier['name']
+              if options.verbosity > 2 : print('  Parameter %s of type %s : impact = %s / %s = %s' % (par_name, modifier['type'], str(modifier['data']), str(nominal_yields), str(impact)))
               add_impact(sample, par_name, impact)
           else :
             raise ValueError("Unknown modifier type '%s' in channel '%s'." % (modifier['type'], pyhf_channel['name']))

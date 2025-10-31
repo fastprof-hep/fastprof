@@ -37,7 +37,7 @@
                {
                   "name": "Signal",
                   "norm": "xs_BSM",
-                  "nominal_yield": 10,
+                  "nominal_yields": 10,
                   "impacts": {
                      "np_lumi": 0.02,
                      "np_eff" : 0.10
