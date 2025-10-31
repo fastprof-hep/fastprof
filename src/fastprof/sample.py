@@ -118,17 +118,8 @@ class Sample(Serializable) :
       real_vals : list of the current numerical values of each real.
       verbosity : verbosity level of the output
     """
-    if self.nominal_norm is None :
-      try :
-        self.nominal_norm = self.norm.value(real_vals)
-        self.save_norm = False
-      except Exception as inst :
-        if verbosity > 0 : print("Using nominal norm = 1 for sample '%s' after encountering exception below :" % self.name)
-        print(inst)
-        self.nominal_norm = 1
     if self.nominal_norm <= 0 or self.nominal_norm == np.nan or self.nominal_norm == np.inf :
       raise ValueError(f"Norm of sample '{self.name}' in channel '{self.channel_name()}' is defined as '{self.norm}' and evaluates to invalid value {self.nominal_norm}. Please provide a valid nominal_norm definition, or check that the initial values of POIs and nominal values of NPs are properly set.")
-    if self.nominal_yield is None : self.nominal_yield = np.array([ self.nominal_norm ])
     for par in nps :
       if par.name in self.impacts : continue
       imp_impact = self.norm.implicit_impact(par, reals, real_vals)
@@ -304,8 +295,8 @@ class Sample(Serializable) :
     """
     self.name = self.load_field('name', sdict, '', str)
     self.norm = Norm.instantiate(sdict)
-    self.nominal_norm = self.load_field('nominal_norm', sdict, None, [float, int])
-    self.nominal_yield = self.load_field('nominal_yield', sdict, None, [np.ndarray, list, float, int])
+    self.nominal_norm = self.load_field('nominal_norm', sdict, 1, [float, int])
+    self.nominal_yield = self.load_field('nominal_yield', sdict, [1], [np.ndarray, list, float, int])
     if isinstance(self.nominal_yield, (float, int)) :
       self.nominal_yield = np.array([ self.nominal_yield ], dtype=float)
     if isinstance(self.nominal_yield, list) :
@@ -321,7 +312,9 @@ class Sample(Serializable) :
     """
     sdict['name'] = self.name
     self.norm.fill_dict(sdict)
-    sdict['nominal_yield'] = self.unnumpy(self.nominal_yield)
-    if self.save_norm : sdict['nominal_norm'] = self.unnumpy(self.nominal_norm)
+    if not (len(self.nominal_yield) == 1 and self.nominal_yield == 1) :
+      sdict['nominal_yield'] = self.unnumpy(self.nominal_yield)
+    if self.nominal_norm != 1 :
+      sdict['nominal_norm'] = self.unnumpy(self.nominal_norm)
     sdict['impacts']       = self.unnumpy(self.pruned_impacts())
 

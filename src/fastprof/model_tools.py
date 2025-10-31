@@ -623,6 +623,7 @@ class NPPruner :
     pars = model.ref_pars.clone()
     ref_vals = model.real_vals(pars)
     removed = {}
+    nexp0 = model.n_exp(pars)
     for np_name in par_values :
       if np_name in model.nps :
         selected_names = [ np_name ]
@@ -655,7 +656,9 @@ class NPPruner :
           sample.norm = FixedNorm(removed[sample.norm.expr_name])
         for par_name in removed : 
           if par_name in sample.impacts : sample.impacts.pop(par_name)
-        sample.nominal_yield = model.channel_n_exp(nexp=nexp, channel=channel.name, sample=sample.name)
+        norm_yields  = model.channel_n_exp(nexp=nexp , channel=channel.name, sample=sample.name)
+        norm_yields0 = model.channel_n_exp(nexp=nexp0, channel=channel.name, sample=sample.name)
+        sample.nominal_yield = norm_yields/norm_yields0*sample.nominal_yield
         if self.verbosity > 2 : print('New yields :\n', sample.nominal_yield)
     for par_name in removed :
       if model.nps[par_name].aux_obs : model.aux_obs.pop(model.nps[par_name].aux_obs)
