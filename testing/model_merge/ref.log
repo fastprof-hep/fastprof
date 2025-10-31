@@ -124,7 +124,7 @@ Exporting merged model to 'test_merge.json'.
 @                {
 @                   "name": "Signal",
 @                   "norm": "totalXS",
-@                   "nominal_yield": 10.0,
+@                   "nominal_yields": 10.0,
 @                   "impacts": {
 @                      "np_lumi": 0.02,
 @                      "np_eff": 0.1
@@ -146,7 +146,7 @@ Exporting merged model to 'test_merge.json'.
 @                {
 @                   "name": "Signal",
 @                   "norm": "xs2",
-@                   "nominal_yield": 5.0,
+@                   "nominal_yields": 5.0,
 @                   "impacts": {
 @                      "np_lumi": 0.02,
 @                      "np_eff": 0.1
@@ -168,7 +168,7 @@ Exporting merged model to 'test_merge.json'.
 @                {
 @                   "name": "Signal",
 @                   "norm": "xs_BSM",
-@                   "nominal_yield": 10.0,
+@                   "nominal_yields": 10.0,
 @                   "impacts": {
 @                      "np_lumi": 0.02,
 @                      "np_eff": 0.1

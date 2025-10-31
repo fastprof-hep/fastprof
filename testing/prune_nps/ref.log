@@ -66,7 +66,7 @@ INFO: Using observed dataset from file examples/high_stats_two_bins.json.
 @                {
 @                   "name": "Signal",
 @                   "norm": "totalXS",
-@                   "nominal_yield": 9.09090909090909,
+@                   "nominal_yields": 9.09090909090909,
 @                   "impacts": {
 @                      "np_lumi": 0.02
 @                   }
@@ -85,7 +85,7 @@ INFO: Using observed dataset from file examples/high_stats_two_bins.json.
 @                {
 @                   "name": "Signal",
 @                   "norm": "xs2",
-@                   "nominal_yield": 4.545454545454545,
+@                   "nominal_yields": 4.545454545454545,
 @                   "impacts": {
 @                      "np_lumi": 0.02
 @                   }
