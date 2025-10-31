@@ -10,7 +10,7 @@
 """
 
 from .base import Serializable
-from .norms import Norm
+from .norms import Norm, FixedNorm
 import numpy as np
 from abc import abstractmethod
 import copy
@@ -33,6 +33,29 @@ class Sample(Serializable) :
   * The relative variation of the per-bin yields with each model NP
     (see :class:`ModelNP`)
 
+  For the general case of a multi-bin sample, the bin yields are computed as
+
+     yields = (norm/nominal_norm) * nominal_yield
+
+  The norm gives the overall normalization factor (often driven by a parameter)
+  while nominal_yield gives the bin distribution. Often the nominal yields are
+  normalized to their value at norm=1, which makes norm a simple scaling factor
+  on top of the yields. In other cases (e.g. if norm is a cross-section), the
+  yields are normalized to a specific value of the norm, which is specified using
+  nominal_norm. All this works out as expected following the formula above.
+  If nominal_norm is not specified, it is assumed to be 1 by default. Conversely,
+  if nominal_norm is 1 then it is not written out to the model spec for conciseness.
+
+  For the single-bin case, things can be simplified further since in principle the
+  norm itself is sufficient so specify the (single) yield. The nominal_yields
+  does not need to be specified in this case, and is assumed to be [1]. Together
+  with nominal_norm=1, this makes the norm the only useful parameter. Again, the
+  nominal_yield is not written to the spec in this case to keep things simple.
+
+  Finally, in 1-bin cases where the nominal_yield happens to be != 1, the spec is
+  written by absorbing nominal_yield in the norm when possible (i.e. when it is fixed
+  number).
+
   Attributes:
      name          (str) : the name of the sample
      norm_expr     (str) : a string defining the normalization term
@@ -53,8 +76,6 @@ class Sample(Serializable) :
           with format { np_name: np_impacts } with the impacts provided
           as a list (over bins) of small dicts { nsigmas : relative_variation }
           for all the known variations.
-     save_norm (bool) : True if the sample norm is explicitly specified (case a) above), as opposed
-          to computed on the fly from nominal parameter values.
      channel : reference to the channel this sample is part of (set when the channel
                defines the sample)
   """
@@ -75,7 +96,6 @@ class Sample(Serializable) :
     self.nominal_norm = nominal_norm
     self.nominal_yield = nominal_yield
     self.impacts = impacts if impacts is not None else {}
-    self.save_norm = True
     self.channel = None
 
 
@@ -311,9 +331,13 @@ class Sample(Serializable) :
          sdict: A dictionary containing markup data
     """
     sdict['name'] = self.name
+    # In the 1-bin case, we can absorb the nominal yields in the norm
+    if len(self.nominal_yield) == 1 and isinstance(self.norm, FixedNorm) :
+      self.norm.val = self.norm.val*self.nominal_yield[0]
+      self.nominal_yield[0] = 1
     self.norm.fill_dict(sdict)
-    if not (len(self.nominal_yield) == 1 and self.nominal_yield == 1) :
-      sdict['nominal_yield'] = self.unnumpy(self.nominal_yield)
+    if not (len(self.nominal_yield) == 1 and self.nominal_yield[0] == 1) :
+        sdict['nominal_yield'] = self.unnumpy(self.nominal_yield)
     if self.nominal_norm != 1 :
       sdict['nominal_norm'] = self.unnumpy(self.nominal_norm)
     sdict['impacts']       = self.unnumpy(self.pruned_impacts())
