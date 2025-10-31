@@ -653,7 +653,7 @@ class NPPruner :
             print(f"Replacing {sample.norm.expr_name} = {removed[sample.norm.expr_name]} in normalization of sample '{sample.name}' of channel '{channel.name}'.")
           # This is counterintuitive but correct: we are removing NPs, which have their effect implemented in the nexp computation -- including
           # those coming from the norm. To avoid double-counting, the norm itself is therefore kept at its nominal.
-          sample.norm = FixedNorm(removed[sample.norm.expr_name])
+          sample.norm = FixedNorm(model.nps[sample.norm.expr_name].nominal_value)
         for par_name in removed : 
           if par_name in sample.impacts : sample.impacts.pop(par_name)
         norm_yields  = model.channel_n_exp(nexp=nexp , channel=channel.name, sample=sample.name)
