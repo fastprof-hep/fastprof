@@ -1,10 +1,10 @@
 """Module containing the building blocks for fastprof models:
 
   * :class:`Norm` objects, defining the normalization of a sample
-  
+
   At the moment two types of norms are defined: :class:`FixedNorm` for fixed normalizations
   and :class:`ExpressionNorm` for a parameter expression
-  (either a single POI or NP, or an expression of these -- see 
+  (either a single POI or NP, or an expression of these -- see
   :class:`fastprof.expressions.Expression`).
 
 """
@@ -18,7 +18,7 @@ from abc import abstractmethod
 # -------------------------------------------------------------------------
 class Norm(Serializable) :
   """Base class for the normalization term of a sample
-  
+
   The base class for other types of normalization.
   """
 
@@ -26,7 +26,8 @@ class Norm(Serializable) :
     """Create a new Norm object
     """
     pass
-  
+
+
   def implicit_impact(self, par : ModelNP, reals : dict, real_vals : dict) -> list :
     """Provide the NP variations that are implicit in the norm
 
@@ -40,6 +41,7 @@ class Norm(Serializable) :
     """
     return None
 
+
   @abstractmethod
   def value(self, real_vals : dict) -> float :
     """Compute the overall normalization factor
@@ -51,13 +53,13 @@ class Norm(Serializable) :
     """
     pass
 
-  
+
   def gradient(self, pars : dict, reals : dict, real_vals : dict) -> np.array :
     """Compute the gradient of the normalization wrt parameters
 
       Returns the gradient of the expression as a 1D array of size len(pars).
       The order of the gradients is the same as that of the `pars` arg.
-    
+
       Args:
         pars : expression parameters as a dictionary of { name: object } pairs
         reals: sub-expressions as a dictionary of { name: object } pairs
@@ -66,6 +68,7 @@ class Norm(Serializable) :
         gradients wrt parameters
     """
     return None
+
 
   def hessian(self, pars : dict, reals : dict, real_vals : dict) -> np.array :
     """Compute the Hessian of the expression wrt parameters
@@ -81,6 +84,7 @@ class Norm(Serializable) :
     """
     return None
 
+
   @abstractmethod
   def __str__(self) -> str :
     """Provide a description string
@@ -89,6 +93,7 @@ class Norm(Serializable) :
         the description string
     """
     pass
+
 
   @classmethod
   def instantiate(cls, sdict : dict, load_data : bool = True) -> 'Norm' :
@@ -117,6 +122,7 @@ class Norm(Serializable) :
     return norm
 
 
+
 # -------------------------------------------------------------------------
 class FixedNorm(Serializable) :
   """Class representing a fixed sample normalization
@@ -129,13 +135,13 @@ class FixedNorm(Serializable) :
 
   def __init__(self, value : float = 1) :
     """Create a new FixedNorm object. 
-  
+
       Args:
         value : the normalization value
     """
     self.val = value
 
-  
+
   def implicit_impact(self, par : ModelNP, reals : dict, real_vals : dict) -> list :
     """Provides the NP variations that are implicit in the norm
 
@@ -160,7 +166,7 @@ class FixedNorm(Serializable) :
 
       Args:
          real_vals : a dictionary of parameter name: value pairs
-      
+
       Returns:
          normalization factor value
     """
@@ -172,12 +178,12 @@ class FixedNorm(Serializable) :
 
       Returns the gradient of the expression as a 1D array of size len(pars).
       Here just return zeros since the norm is a constant number.
-    
+
       Args:
         pars : expression parameters as a dictionary of { name: object } pairs
         reals: sub-expressions as a dictionary of { name: object } pairs
         real_vals: values of all reals and pars, as { name: value} pairs
-      
+
       Returns:
         gradients wrt parameters
     """
@@ -194,7 +200,7 @@ class FixedNorm(Serializable) :
         pars : expression parameters as a dictionary of { name: object } pairs
         reals: sub-expressions as a dictionary of { name: object } pairs
         real_vals: values of all reals and pars, as { name: value} pairs
-      
+
       Returns:
         Hessian wrt parameter pairs
     """
@@ -213,6 +219,7 @@ class FixedNorm(Serializable) :
     self.val = self.load_field('norm', sdict, 1, [float, int])
     return self
 
+
   def fill_dict(self, sdict : dict) :
     """Save information to a dictionary of markup data
 
@@ -221,6 +228,7 @@ class FixedNorm(Serializable) :
     """
     sdict['norm'] = self.val
 
+
   def __str__(self) -> str :
     """Provide a description string
 
@@ -228,6 +236,7 @@ class FixedNorm(Serializable) :
         the description string
     """
     return str(self.val)
+
 
 
 # -------------------------------------------------------------------------
