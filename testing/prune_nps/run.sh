@@ -1,5 +1,5 @@
 prune_model.py -m examples/high_stats_two_bins.json \
-               -o high_stats_two_bins_lessNPs.json \
+               -o test_high_stats_two_bins_lessNPs.json \
                -p np_bkg1=52,np_eff=-1
 sed -e 's/^/@ /' test_high_stats_two_bins_lessNPs.json
 echo
