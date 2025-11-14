@@ -79,7 +79,7 @@ def make_hypos(llh, options) :
 def set_pois(llh, options) :
   if options.poi is None : return
   try :
-    process_pois(options.poi, llh, check_pois = True, set_pois = True)
+    process_pois(options.poi, llh, check_pois = True, set_pois = True, verbosity=options.verbosity)
   except Exception as inst :
     print(inst)
     raise ValueError("ERROR : invalid POI specification string '%s'." % options.poi)

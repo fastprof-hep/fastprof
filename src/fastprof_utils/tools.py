@@ -9,7 +9,7 @@ import numpy as np
 
 
 def process_setvals(setvals : str, model : Model, match_pois : bool = True, match_nps : bool = False,
-                    check_val : bool = True, scale_np_values : bool = False) -> dict :
+                    check_val : bool = True, scale_np_values : bool = False, verbosity : int = 0) -> dict :
 
   """Parse a set of model parameter value assignments
 
@@ -62,6 +62,7 @@ def process_setvals(setvals : str, model : Model, match_pois : bool = True, matc
         par_val = model.nps[var].scaled_value(float_val) if scale_np_values else float_val
       else :
         par_val = None
+      if verbosity > 1 : print(f'Read {var} = {par_val if par_val is not None else val} from command arguments')
       par_dict[var] = par_val if par_val is not None else val
   return par_dict
 
@@ -222,7 +223,7 @@ def process_pois(spec : str, llh : Likelihood, check_pois = True, set_pois = Tru
         raise ValueError(f"Invalid number '{val}' for the nominal value of variable '{var}'.")
       if set_pois :
         for poi in matching_pois :
-          if verbosity > 1 : print(f'INFO: setting initial value {poi} = {float_val}')
+          if verbosity > 1 : print(f'Setting initial value {poi} = {float_val}')
           llh.pois[poi].initial_value = float_val
     if minval != '' :
       try :
@@ -231,7 +232,7 @@ def process_pois(spec : str, llh : Likelihood, check_pois = True, set_pois = Tru
         raise ValueError(f"Invalid number '{minval}' for the lower bound of variable '{var}'.")
       if set_pois :
         for poi in matching_pois :
-          if verbosity > 1 : print(f'INFO: setting lower bound {poi} >= {float_minval}')
+          if verbosity > 1 : print(f'Setting lower bound {poi} >= {float_minval}')
           llh.pois[poi].min_value = float_minval
     if maxval != '' :
       try :
@@ -240,7 +241,7 @@ def process_pois(spec : str, llh : Likelihood, check_pois = True, set_pois = Tru
         raise ValueError(f"Invalid number '{maxval}' for the upper bound of variable '{var}'.")
       if set_pois :
         for poi in matching_pois :
-          if verbosity > 1 : print(f'INFO: setting upper bound {poi} <= {float_maxval}')
+          if verbosity > 1 : print(f'Setting upper bound {poi} <= {float_maxval}')
           llh.pois[poi].max_value = float_maxval
     if not set_pois :
       for poi in matching_pois :

@@ -273,8 +273,9 @@ class Likelihood :
          the parabolic uncertaintiees of the POIs
     """
     cov = covmat if covmat is not None else self.covariance_matrix(pois)
+    pois = pois if pois is not None else self.pois
     errors = np.sqrt(cov.diagonal())
-    return { poi : errors[i] for i, poi in enumerate(self.pois) }
+    return { poi : errors[i] for i, poi in enumerate(pois) }
 
 
   def correlation_matrix(self, pois : dict = None, covmat : np.array = None) -> np.ndarray :
@@ -292,7 +293,27 @@ class Likelihood :
     errors = np.sqrt(cov.diagonal())
     return (cov.T / errors).T / errors
 
+  def truncate_to_pois(self, array : np.ndarray, pois : dict) -> np.ndarray :
+    """Truncate an array of size npois x npois to the subarray
+       corresponding to the provided subset of POIs
 
+      Args:
+        array : the array to be truncated
+         pois : a collection of POIs, subset of this likelihoods POI set.
+      Returns:
+         the truncated array
+    """
+    nx, ny = array.shape
+    all_pois = list(self.pois.keys())
+    indices = []
+    if nx != ny :
+      raise ValueError(f"ERROR: the provided array is not square (shape is {nx}x{ny}).")
+    try :
+      indices = [ all_pois.index(poi) for poi in pois ]
+    except Exception as inst :
+      print(inst)
+      raise KeyError(f"ERROR: some of the provided parameters are not POIs of this likelihood:\n{chr(10).join([ poi for poi in pois if poi not in all_pois ])} ")
+    return (array[indices].T)[indices].T # slice along i in rows, transpose, slide again in columns (which are now rows), and flip back the right way.
 
 # -------------------------------------------------------------------------
 class ReparamLikelihood (Likelihood) :

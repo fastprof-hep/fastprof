@@ -328,7 +328,10 @@ class ProfileLikelihood (Likelihood) :
       Returns:
          the covariance matrix of the POIs
     """
-    hess = self.model.hessian(self.model.expected_pars(pois), self.data)
+    pars = self.model.ref_pars.clone() # start with initial values of POIs, nominal values of NPs
+    for poi, val in pois.items() : pars.set(poi, val) # set the POIs we are given (maybe just a subset)
+    hess = self.model.hessian(self.model.expected_pars(pars), self.data)
+    hess = self.truncate_to_pois(hess, pois)
     try:
       return np.linalg.inv(hess)
     except np.linalg.LinAlgError :
