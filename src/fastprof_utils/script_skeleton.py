@@ -10,7 +10,7 @@ def make_model(options) :
   print('INFO: Using model from file %s.' % options.model_file)
   if hasattr(options, 'regularize') and options.regularize is not None : model.set_gamma_regularization(options.regularize)
   if hasattr(options, 'cutoff')     and options.cutoff     is not None : model.cutoff = options.cutoff
-  if hasattr(options, 'poi')        and options.poi        is not None : process_pois(options.poi, model)
+  if hasattr(options, 'poi')        and options.poi        is not None : process_pois(options.poi, model, verbosity=options.verbosity)
   return model
 
 
