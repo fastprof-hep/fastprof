@@ -279,12 +279,13 @@ class ProfileLikelihood (Likelihood) :
 
   def jacobian(self, poi_values) :
     self.profile_nps(poi_values)
+    jacobian = self.model.gradient(self.prof.min_pars, self.data)
     if self.verbosity > 2 :
       print('== ProfileLikelihood: jacobian = ')
-      print(POI.dict_str(self.poi_dict(self.model.gradient(self.prof.min_pars, self.data))))
+      print(POI.dict_str(self.poi_dict(jacobian)))
       print('=- for POI values -----------------')
       print(POI.dict_str(self.poi_dict(poi_values)))
-    return self.model.gradient(self.prof.min_pars, self.data)
+    return jacobian
 
 
   def np_values(self) -> dict :
