@@ -133,9 +133,7 @@ Exporting merged model to 'test_merge.json'.
 @                {
 @                   "name": "Background",
 @                   "norm": "np_bkg1",
-@                   "impacts": {
-@                      "np_bkg1": 0.1
-@                   }
+@                   "impacts": {}
 @                }
 @             ]
 @          },
@@ -155,9 +153,7 @@ Exporting merged model to 'test_merge.json'.
 @                {
 @                   "name": "Background",
 @                   "norm": "np_bkg2",
-@                   "impacts": {
-@                      "np_bkg2": 0.1
-@                   }
+@                   "impacts": {}
 @                }
 @             ]
 @          },
@@ -177,16 +173,12 @@ Exporting merged model to 'test_merge.json'.
 @                {
 @                   "name": "Background1",
 @                   "norm": "np_bg1",
-@                   "impacts": {
-@                      "np_bg1": 0.1
-@                   }
+@                   "impacts": {}
 @                },
 @                {
 @                   "name": "Background2",
 @                   "norm": "np_bg2",
-@                   "impacts": {
-@                      "np_bg2": 0.1
-@                   }
+@                   "impacts": {}
 @                }
 @             ]
 @          }
