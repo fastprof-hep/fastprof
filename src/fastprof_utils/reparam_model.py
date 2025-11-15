@@ -13,7 +13,7 @@ import numpy as np
 import json
 
 from fastprof import Model, Data, POI, Expression, ModelReparam, Norm
-from fastprof_utils import process_setval_list, process_setvals, process_pois
+from fastprof_utils import process_setval_list, process_setvals, process_pois, process_expressions
 
 
 ####################################################################################################################################
@@ -27,7 +27,7 @@ def make_parser() :
   parser.add_argument("-n", "--norms"       , type=str  , default=None , help="New normalization terms to apply, in the form channel1:sample1:norm1,...")
   parser.add_argument("-f", "--file"        , type=str  , default=None , help="Best-fit computation: at all points (all), at best point (single) or just the best fixed fit (best_fixed)")
   parser.add_argument("-e", "--expressions" , type=str  , default=None , help="New expressions to add (comma-separated list of the form name=type:data)")
-  parser.add_argument("-a", "--add"         , type=str  , default=None , help="POI(s) to be added or modified (comma-separated list)")
+  parser.add_argument("-p", "--pois"        , type=str  , default=None , help="POI(s) to be added or modified (comma-separated list)")
   parser.add_argument("-r", "--remove"      , type=str  , default=None , help="POI(s) to be removed (comma-separated list)")
   parser.add_argument(      "--replacements", type=str  , default=None , help="Replacement values for removed POIs, in the form name=value [default: use nominal values]")
   parser.add_argument("-v", "--verbosity"   , type=int  , default=0    , help="Verbosity level")
@@ -68,7 +68,6 @@ def run(argv = None) :
       print(inst)
       print("Could not load norm data from '%s'." % options.file)
       return
-
   if options.norms is not None :
     try:
       norm_specs = options.norms.replace(' ', '').replace('\n', '').split(',')
@@ -82,48 +81,7 @@ def run(argv = None) :
       print(inst)
       raise ValueError('Invalid normalization factor specification %s : should be of the form chan1:samp1:norm1,chan2:samp2:norm2,...' % options.norms)
 
-  add_expressions = []
-  
-  if 'expressions' in fdict : # from file
-    try :
-      for expr_dict in fdict['expressions'] :
-        add_expressions.append(Expression.instantiate(expr_dict))
-    except Exception as inst :
-      print(inst)
-      print("Could not load expression data from '%s'." % options.file)
-      return
-  
-  if options.expressions is not None :
-    expr_dict = {}
-    try:
-      expr_specs = options.expressions.replace(' ', '').replace('\n', '').split(',')
-      for spec in expr_specs :
-        if spec == '' : continue
-        spec_name_def = spec.split('=')
-        if len(spec_name_def) != 2 : raise ValueError("Expected an expression in the form name=definition, got '%s'" % spec)
-        spec_name = spec_name_def[0]
-        spec_def  = spec_name_def[1].split(':')
-        if len(spec_def) == 1 : 
-          expr_dict = { 'name' : spec_name, 'type' : 'formula', 'formula' : spec_def[0] }
-        elif spec_def[0] == 'linear_combination' : 
-          expr_dict = { 'name' : spec_name, 'type' : spec_def[0], 'coeffs' : {} }
-          for pc_spec in spec_def[1].split('#') :
-            par_name, coeff_str = pc_spec.split('*')
-            expr_dict['coeffs'][par_name] = float(coeff_str)
-        else :
-          raise ValueError("Invalid expression type '%s'." % spec_def[0])
-        expr = Expression.instantiate(expr_dict, load_data=True)
-        add_expressions.append(expr)
-    except Exception as inst :
-      print(inst)
-      raise ValueError('Invalid expression specification %s : should be of the form name1=type1:data1,...' % options.expressions)    
-
-  add_pois = []
-  remove_pois = []
-  change_pois = []
-  new_pois = {}
   replacements = {}
-
   if 'replacements' in fdict : # from file
     try :
       for par, value in fdict['replacements'].items() :
@@ -132,7 +90,6 @@ def run(argv = None) :
       print(inst)
       print("Could not load replacement data from '%s'." % options.file)
       return
-
   if options.replacements is not None :
     try :
       for repl_spec in options.replacements.split(',') :
@@ -143,6 +100,23 @@ def run(argv = None) :
       print("Could not parse replacement data")
       return
 
+  add_expressions = []
+  if 'expressions' in fdict : # from file
+    try :
+      for expr_dict in fdict['expressions'] :
+        add_expressions.append(Expression.instantiate(expr_dict))
+    except Exception as inst :
+      print(inst)
+      print("Could not load expression data from '%s'." % options.file)
+      return
+  if options.expressions is not None :
+    exprs = process_expressions(options.expressions, model, options.verbosity)
+    add_expressions.extend(exprs)
+
+  add_pois = []
+  change_pois = []
+  remove_pois = []
+  new_pois = {}
   if 'POIs' in fdict : # from file
     try :
       for poi in fdict['POIs'] :
@@ -161,15 +135,13 @@ def run(argv = None) :
     for poi in model.pois.values() :
       if poi.name not in new_pois :
         remove_pois.append(poi.name)
-
-  if options.add is not None :
-    pois = process_pois(options.add, model, check_pois=False, set_pois = False)
+  if options.pois is not None :
+    pois = process_pois(options.pois, model, check_pois=False, set_pois = False)
     for poi in pois :
       if poi.name in model.pois :
         change_pois.append(poi)
       else :
         add_pois.append(poi)
-    
   if options.remove is not None :
     remove_pois = [ v.replace(' ', '') for v in options.remove.split(',') ]
 
