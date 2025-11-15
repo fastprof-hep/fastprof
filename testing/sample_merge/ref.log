@@ -1,0 +1,179 @@
+INFO: Using model from file examples/high_stats_two_signals.json.
+INFO: Using observed dataset from file examples/high_stats_two_signals.json.
+In channel(s) '['SR1']', merging samples ['Signal1', 'Signal2'] into new sample 'Signal' with norm 'xs1'.
+@ {
+@    "model": {
+@       "name": "two_signals",
+@       "POIs": [
+@          {
+@             "name": "xs1",
+@             "min_value": 0.0,
+@             "max_value": 20,
+@             "initial_value": 1.0
+@          },
+@          {
+@             "name": "xs2",
+@             "min_value": 0.0,
+@             "max_value": 20,
+@             "initial_value": 1.0
+@          }
+@       ],
+@       "NPs": [
+@          {
+@             "name": "np_lumi",
+@             "nominal_value": 0.0,
+@             "variation": 1,
+@             "constraint": 1,
+@             "aux_obs": "aux_lumi"
+@          },
+@          {
+@             "name": "np_eff",
+@             "nominal_value": 0.0,
+@             "variation": 1,
+@             "constraint": 1,
+@             "aux_obs": "aux_eff"
+@          },
+@          {
+@             "name": "np_bkg1",
+@             "nominal_value": 50,
+@             "variation": 5,
+@             "constraint": 5,
+@             "aux_obs": "aux_bkg1"
+@          },
+@          {
+@             "name": "np_bkg2",
+@             "nominal_value": 50,
+@             "variation": 5,
+@             "constraint": 5,
+@             "aux_obs": "aux_bkg2"
+@          }
+@       ],
+@       "expressions": [],
+@       "aux_obs": [
+@          {
+@             "name": "aux_lumi",
+@             "unit": "",
+@             "min_value": -5,
+@             "max_value": 5
+@          },
+@          {
+@             "name": "aux_eff",
+@             "unit": "",
+@             "min_value": -5,
+@             "max_value": 5
+@          },
+@          {
+@             "name": "aux_bkg1",
+@             "unit": "",
+@             "min_value": 0.0,
+@             "max_value": 100.0
+@          },
+@          {
+@             "name": "aux_bkg2",
+@             "unit": "",
+@             "min_value": 0.0,
+@             "max_value": 100.0
+@          }
+@       ],
+@       "channels": [
+@          {
+@             "name": "SR1",
+@             "type": "bin",
+@             "samples": [
+@                {
+@                   "name": "Signal",
+@                   "norm": "xs1",
+@                   "nominal_yields": 20.0,
+@                   "impacts": {
+@                      "np_eff": 0.1,
+@                      "np_lumi": 0.02
+@                   }
+@                },
+@                {
+@                   "name": "Background",
+@                   "norm": "np_bkg1",
+@                   "impacts": {}
+@                }
+@             ]
+@          },
+@          {
+@             "name": "SR2",
+@             "type": "bin",
+@             "samples": [
+@                {
+@                   "name": "Signal2",
+@                   "norm": "xs2",
+@                   "nominal_yields": 5.0,
+@                   "impacts": {
+@                      "np_lumi": 0.02,
+@                      "np_eff": 0.1
+@                   }
+@                },
+@                {
+@                   "name": "Background",
+@                   "norm": "np_bkg2",
+@                   "impacts": {}
+@                }
+@             ]
+@          }
+@       ]
+@    },
+@    "data": {
+@       "channels": [
+@          {
+@             "name": "SR1",
+@             "type": "bin",
+@             "counts": 250
+@          },
+@          {
+@             "name": "SR2",
+@             "type": "bin",
+@             "counts": 100
+@          }
+@       ],
+@       "aux_obs": [
+@          {
+@             "name": "aux_lumi",
+@             "value": 0.0
+@          },
+@          {
+@             "name": "aux_eff",
+@             "value": 0.0
+@          },
+@          {
+@             "name": "aux_bkg1",
+@             "value": 50.0
+@          },
+@          {
+@             "name": "aux_bkg2",
+@             "value": 50.0
+@          }
+@       ]
+@    }
+@ }
+INFO: Using model from file test_high_stats_merged_signals.json.
+INFO: Using observed dataset from file test_high_stats_merged_signals.json.
+Producing PLR scan with POI(s) ['xs1'], bounds {'xs1': 0 <= xs1 <= 20, 'xs2': 0 <= xs2 <= 20}.
+== OptiMinimizer: cannot use method 'scalar' for multiple POIs, switching to 'L-BFGS-B'.
+| xs1             | tmu             | pv              
+| 0               | 237.454         | 1.41195e-53     
+| 1               | 171.126         | 4.19917e-39     
+| 2               | 117.965         | 1.76455e-27     
+| 3               | 76.3812         | 2.33866e-18     
+| 4               | 47.3368         | 5.97803e-12     
+| 5               | 28.0185         | 1.20163e-07     
+| 6               | 15.4948         | 8.27332e-05     
+| 7               | 7.63569         | 0.00572245      
+| 8               | 3.01174         | 0.0826636       
+| 9               | 0.676211        | 0.410895        
+| 10              | -6.92599e-07    | 1               
+| 11              | 0.56313         | 0.453002        
+| 12              | 2.08511         | 0.148742        
+| 13              | 4.37976         | 0.0363682       
+| 14              | 7.32539         | 0.00679872      
+| 15              | 10.8447         | 0.000990783     
+| 16              | 14.8911         | 0.000113901     
+| 17              | 19.4389         | 1.0387e-05      
+| 18              | 24.4771         | 7.51966e-07     
+| 19              | 30.0046         | 4.31018e-08     
+xs1 = 9.99981 +1.35178 -1.20338 @ 68.3% CL

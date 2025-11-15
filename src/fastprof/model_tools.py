@@ -205,7 +205,7 @@ class ChannelMerger :
   by `obs_bins`, while `obs_name` and `obs_unit` specify the observable.
 
   Attributes:
-    model (Model) : the likelihood on which to operate.
+    model (Model) : the model on which to operate.
     channels_to_merge (list) : list of names of channels to merge.
     merged_name (str) : name of the merged channel.
     obs_bins (list) : list of (lo, hi) pairs, defining the range of the observable
@@ -245,7 +245,7 @@ class ChannelMerger :
   def add_sample(self, sample) :
     """Internal function to add a new merged sample
 
-    Adds one sample to the lst of samples for the merged channel.
+    Adds one sample to the list of samples for the merged channel.
     (The merged channel needs to contain all the samples present
     in at least one of the channels to merge.)
 
@@ -295,7 +295,7 @@ class ChannelMerger :
     return True
 
 
-  def merge(self) -> ProfileLikelihood :
+  def merge(self) -> Data :
     """Perform the channel merge
 
     Merges the channels specified in __init__ and returns
@@ -310,7 +310,7 @@ class ChannelMerger :
     for merged_sample in self.merged_samples.values() :
       all_yields = []
       for channel in self.channels_to_merge :
-        chan = self.llh.model.channels[channel]
+        chan = self.model.channels[channel]
         if merged_sample.name in chan.samples :
           sample = chan.samples[merged_sample.name]
           all_yields.append(sample.nominal_yields/sample.nominal_norm*merged_sample.nominal_norm)
@@ -320,10 +320,10 @@ class ChannelMerger :
       for par in merged_sample.impacts :
         all_impacts = []
         for channel in self.channels_to_merge :
-          chan = self.llh.model.channels[channel]
+          chan = self.model.channels[channel]
           impact = [ 0 ]
           if merged_sample.name in chan.samples :
-            sample = self.llh.model.channels[channel].samples[merged_sample.name]
+            sample = self.model.channels[channel].samples[merged_sample.name]
             if par in sample.impacts : impact = sample.impacts[par]
             if isinstance(impact, (int, float)) : impact = [ impact ]
           all_impacts.extend(impact)
@@ -331,7 +331,7 @@ class ChannelMerger :
     if self.obs_bins is None :
       merged_bins = []
       for channel in self.channels_to_merge :
-        chan = self.llh.model.channels[channel]
+        chan = self.model.channels[channel]
         if isinstance(chan, SingleBinChannel) :
           merged_bins.append(channel)
         elif isinstance(chan, MultiBinChannel) :
@@ -343,7 +343,7 @@ class ChannelMerger :
       merged_bins = [ { 'lo_edge' : obs_bin[0], 'hi_edge' : obs_bin[1] } for obs_bin in self.obs_bins ]
     merged_channels = {}
     merged_added = False
-    for channel in self.llh.model.channels.values() :
+    for channel in self.model.channels.values() :
       if channel.name not in self.channels_to_merge :
         merged_channels[channel.name] = channel
       elif not merged_added :
@@ -352,10 +352,10 @@ class ChannelMerger :
         else :
           merged_channels[self.merged_name] = BinnedRangeChannel(self.merged_name, merged_bins, self.obs_name, self.obs_unit, self.merged_samples)    
         merged_added = True
-    new_model = Model(self.llh.model.name, self.llh.model.pois, self.llh.model.nps, self.llh.model.aux_obs, merged_channels, self.llh.model.expressions,
-                      self.llh.model.use_linear_nps, self.llh.model.variations, self.llh.model.description, self.llh.model.verbosity)
+    new_model = Model(self.model.name, self.model.pois, self.model.nps, self.model.aux_obs, merged_channels, self.model.expressions,
+                      self.model.use_linear_nps, self.model.variations, self.model.description, self.model.verbosity)
     new_data = merge_data(merged_model)
-    return ProfileLikelihood(new_data)
+    return new_data
  
 
   def merge_data(self, merged_model : Model) -> Data :
@@ -373,15 +373,138 @@ class ChannelMerger :
     if not self.check() : return None
     merged_counts = []
     merged_added = False
-    for channel in self.llh.model.channels :
+    for channel in self.model.channels :
       if channel not in self.channels_to_merge :
-        merged_counts.extend(self.llh.model.channel_n_exp(nexp=data.counts, channel=channel))
+        merged_counts.extend(self.model.channel_n_exp(nexp=data.counts, channel=channel))
       elif not merged_added :
         for merged_channel in self.channels_to_merge : 
-          merged_counts.extend(self.llh.model.channel_n_exp(nexp=data.counts, channel=merged_channel))
+          merged_counts.extend(self.model.channel_n_exp(nexp=data.counts, channel=merged_channel))
         merged_added = True
     return Data(merged_model, merged_counts, data.aux_obs)
 
+
+
+# -------------------------------------------------------------------------
+class SampleMerger :
+  """Utility class to merge model samples
+
+  Provides functionality to merge a group of samples into a single one, within
+  one or more channels. This is useful if one wants a coarser-grained description
+  of the model, where multiple contribuutions are grouped together under a single
+  normalization.
+
+  The normalization of the merged sample must be provided manually. The nominal
+  yields are summed (after scaling to the same nominal_norm), and the impacts
+  are averaged.
+
+  Attributes:
+    model (Model) : the model on which to operate.
+    samples_to_merge (list) : list of names of samples to merge.
+    merged_name (str) : name of the merged sample.
+    channels (list) : list of channels in which to operate
+    verbosity (int) : the verbosity of the output
+  """
+
+
+  def __init__(self, model : Model, samples_to_merge : list, merged_name : str,
+               merged_norm : str, channels : list = None, nominal_norm : float = None,
+               verbosity : int = 0) :
+    """Initialize the object
+
+    Args:
+      model : the model on which to operate.
+      samples_to_merge : list of names of channels to merge.
+      merged_name : name of the merged channel.
+      merged_norm : the normalization of the merged sample, as a POI or expression name
+      channels : list of channels in which to operate (if None, all channels)
+      nominal_norm : the nominal norm of the merged sample (if None, take the one of the first sample to merge)
+      verbosity : the verbosity of the output
+    """
+    self.model = model
+    self.samples_to_merge = samples_to_merge
+    self.merged_name = merged_name
+    self.merged_norm = merged_norm
+    self.channels = channels if channels is not None else list(self.model.channels.keys())
+    self.nominal_norm = nominal_norm
+    self.verbosity = verbosity
+
+
+  def check(self) -> bool :
+    """Perform checks on the merging inputs
+
+    Checks that a valid list of samples has been provided
+
+    Returns:
+      True if the check is passed, False otherwise.
+    """
+    if len(self.samples_to_merge) == 0 :
+      print('ERROR: cannot merge an empty list of samples')
+      return False
+    if len(self.channels) == 0 :
+      print('ERROR: cannot merge an empty list of channels')
+      return False
+    for channel in self.channels :
+      nbins = None
+      if channel not in self.model.channels :
+        print(f"ERROR: unknown channel '{channel}'.")
+        return False
+      for sample in self.samples_to_merge :
+        if sample not in self.model.channels[channel].samples :
+          print(f"ERROR: unknown sample '{sample}' in channel '{channel}'.")
+          return False
+    if self.merged_norm not in self.model.pois and self.merged_norm not in self.model.expressions :
+      print(f"ERROR: provided sample normalization '{self.merged_norm}' is neither a model POI nor an expression.")
+    return True
+
+
+  def merge(self) -> Model :
+    """Perform the sample merge
+
+    Merges the samples specified in __init__ and returns
+    a new model where they are replaced by the merged version.
+    The new model is a shallow copy of the original, except
+    for the merged samples
+
+    Returns:
+      the merged Model
+    """
+    if not self.check() : return None
+    for channel in self.channels :
+      samples = self.model.channels[channel].samples
+      nominal_norm = self.nominal_norm
+      if nominal_norm is None :
+        nominal_norm = samples[self.samples_to_merge[0]].nominal_norm
+      merged_yields = np.sum(np.array([ samples[sample].nominal_yields*nominal_norm/samples[sample].nominal_norm for sample in self.samples_to_merge ]), axis=0)
+      merged_nps = set().union(*[ samples[sample].impacts.keys() for sample in self.samples_to_merge ])
+      merged_impacts = {}
+      for par in merged_nps :
+        merged_impacts[par] = np.sum(np.array([ samples[sample].impact(par)*samples[sample].nominal_yields*nominal_norm/samples[sample].nominal_norm/merged_yields for sample in self.samples_to_merge ]), axis=0)
+      if self.verbosity > 1 :
+        print(f"Merging samples in channel '{channel}': merging to '{self.merged_name}' with normalization '{self.merged_norm}', norminal norm = {nominal_norm}")
+      merged_sample = Sample(self.merged_name, ExpressionNorm(self.merged_norm), nominal_norm=nominal_norm, nominal_yields=merged_yields, impacts=merged_impacts)
+      # for sample in self.samples_to_merge :
+      #   s = self.model.channels[channel].samples[sample]
+      #   print('njpbI', s.name, s.nominal_norm, s.nominal_yields, s.impact('ATLAS_lumi_run2'))
+      # print('njpbM', merged_sample.name, merged_sample.nominal_norm, merged_sample.nominal_yields, merged_sample.impact('ATLAS_lumi_run2'))
+    merged_channels = {}
+    for channel_name, channel in self.model.channels.items() :
+      if channel_name not in self.channels :
+        merged_channels[channel_name] = channel
+      else :
+        merged_channel = channel.clone()
+        merged_samples = {}
+        for sample_name, sample in merged_channel.samples.items() :
+          if sample_name not in self.samples_to_merge :
+            merged_samples[sample_name] = sample
+          elif sample_name == self.samples_to_merge[0] :
+            merged_samples[merged_sample.name] = merged_sample
+          else :
+            continue
+        merged_channel.samples = merged_samples
+        merged_channels[channel_name] = merged_channel
+    merged_model = Model(self.model.name, self.model.pois, self.model.nps, self.model.aux_obs, merged_channels, self.model.expressions,
+                         self.model.use_linear_nps, self.model.variations, self.model.description, self.model.verbosity)
+    return merged_model
 
 
 # -------------------------------------------------------------------------
@@ -650,7 +773,7 @@ class NPPruner :
         # TODO: should also replace by its value in complex expressions.
         if isinstance(sample.norm, ExpressionNorm) and sample.norm.expr_name in removed :
           if self.verbosity > 0 :
-            print(f"Replacing {sample.norm.expr_name} = {removed[sample.norm.expr_name]} in normalization of sample '{sample.name}' of channel '{channel.name}'.")
+            print(f"Replacing {sample.norm.expr_name} = {model.nps[sample.norm.expr_name].nominal_value} in normalization of sample '{sample.name}' of channel '{channel.name}'.")
           # This is counterintuitive but correct: we are removing NPs, which have their effect implemented in the nexp computation -- including
           # those coming from the norm. To avoid double-counting, the norm itself is therefore kept at its nominal.
           sample.norm = FixedNorm(model.nps[sample.norm.expr_name].nominal_value)

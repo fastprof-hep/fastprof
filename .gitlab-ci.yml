@@ -48,6 +48,11 @@ model_merge:
     - testing/model_merge/run.sh > out.log
     - testing/model_merge/diff.sh out.log testing/model_merge/ref.log
 
+sample_merge:
+  script:
+    - testing/sample_merge/run.sh > out.log
+    - testing/sample_merge/diff.sh out.log testing/sample_merge/ref.log
+
 prune_nps:
   script:
     - testing/prune_nps/run.sh > out.log

@@ -76,6 +76,9 @@ class Sample(Serializable) :
           with format { np_name: np_impacts } with the impacts provided
           as a list (over bins) of small dicts { nsigmas : relative_variation }
           for all the known variations.
+     norm_impacts : same as impacts, but for providing the implicit impacts
+                    coming from the norm. Only for the case where the norm is an NP,
+                    or an expression involving NPs. Filled in post-init phase.
      channel : reference to the channel this sample is part of (set when the channel
                defines the sample)
   """
@@ -96,6 +99,7 @@ class Sample(Serializable) :
     self.nominal_norm = nominal_norm
     self.nominal_yields = nominal_yields
     self.impacts = impacts if impacts is not None else {}
+    self.norm_impacts = {}
     self.channel = None
 
 
@@ -108,7 +112,7 @@ class Sample(Serializable) :
       Returns:
         the new clone
     """
-    return Sample(self.name, self.norm, np.array(self.nominal_yields), copy.deepcopy(self.impacts))
+    return Sample(self.name, self.norm, self.nominal_norm, np.array(self.nominal_yields), copy.deepcopy(self.impacts))
 
 
   def set_np_data(self, nps : list, reals : dict, real_vals : dict, verbosity : int = 0) :
@@ -144,7 +148,7 @@ class Sample(Serializable) :
       if par.name in self.impacts : continue
       imp_impact = self.norm.implicit_impact(par, reals, real_vals)
       if imp_impact is None : continue
-      self.impacts[par.name] = imp_impact
+      self.norm_impacts[par.name] = imp_impact
 
 
   def impact(self, par : str) -> np.array :
@@ -155,23 +159,13 @@ class Sample(Serializable) :
       Returns:
          per-bin relative variations (shape : nbins)
     """
-    if not par in self.impacts : return np.zeros(len(self.nominal_yields)) # no registered impact: return [0...0]
-    #  raise KeyError('No impact defined in sample %s for parameters %s.' % (self.name, par))
-    impacts = None
-    # Case 1 : the impacts are provided as a list, with one entry per bin. Each list entry is the per-bin impact 
-    if isinstance(self.impacts[par], list) :
-      try:
-        impacts = np.array(self.impacts[par], dtype=float)
-      except Exception as inst:
-        print('Impact lookup failed for sample %s, parameter %s, variation %+g' % (self.name, par, variation))
-        print('Expected a list of variations (one for each bin), instead got')
-        print(self.impacts[par])
-        print('Leading to the following error:')
-        raise(inst)
-    # Case 2 : the impacts are provided as a single float, which is common for all the bins
-    if isinstance(self.impacts[par], (float, int)) :
-      impacts = np.array( [ self.impacts[par] ] * len(self.nominal_yields), dtype=float)
-    return impacts
+    if not par in self.impacts and not par in self.norm_impacts :
+      return np.zeros(len(self.nominal_yields)) # no registered impact: return [0...0]
+    impact_data = self.impacts[par] if par in self.impacts else self.norm_impacts[par]
+    if isinstance(impact_data, np.ndarray) : return impact_data
+    if isinstance(impact_data, list) : return np.array(impact_data, dtype=float)
+    if isinstance(impact_data, (float, int)) : return np.array( [ impact_data ] * len(self.nominal_yields), dtype=float)
+    raise ValueError(f"Impact data {repr(impact_data)} is not of expected type.")
 
 
   def normalization(self, real_vals : dict) -> float :
