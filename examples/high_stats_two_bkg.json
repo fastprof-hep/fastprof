@@ -1,6 +1,6 @@
 {
    "model": {
-      "name": "single_bin",
+      "name": "two_bkgs",
       "POIs": [
          {
             "name": "xs_BSM",
