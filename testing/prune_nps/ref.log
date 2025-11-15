@@ -86,7 +86,9 @@ INFO: Using observed dataset from file examples/high_stats_two_bins.json.
 @                   "name": "Signal",
 @                   "norm": "xs2",
 @                   "nominal_yields": 4.545454545454545,
-@                   "impacts": {}
+@                   "impacts": {
+@                      "np_lumi": 0.02
+@                   }
 @                },
 @                {
 @                   "name": "Background",
