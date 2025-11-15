@@ -198,7 +198,7 @@ class TMu(TestStatistic) :
 
 
 class DMu(TestStatistic) :
-  """The :math:`d_{\mu}` test statistic, one-sided for discovery cases
+  """The :math:`d_{\\mu}` test statistic, one-sided for discovery cases
 
   The form implemented here corresponds to a generalization of q_0 
   as defined in `arXiv:1007.1727 <https://arxiv.org/abs/1007.1727>`_, defined
@@ -353,7 +353,7 @@ class DMu(TestStatistic) :
 
 
 class QMu(DMu) :
-  """The :math:`q_{\mu}` test statistic
+  """The :math:`q_{\\mu}` test statistic
 
   The form implemented here corresponds to the "uncapped" version of
   the `q_mu` defined in `arXiv:1007.1727 <https://arxiv.org/abs/1007.1727>`_,
@@ -361,7 +361,7 @@ class QMu(DMu) :
   of 0. (i.e. one-sided in the opposite direction from DMu)
 
   Attributes:
-    tmu (float) : the value of the profile-likelihood ratio :math:`-2\Delta\log L`
+    tmu (float) : the value of the profile-likelihood ratio :math:`-2\\Delta\\log L`
     best_poi (float) : the best-fit value of the POI
     comp_poi (float) : the value of the POI (`mu`) used in the computation of `tmu`.
     tmu_Amu (float)    : the value of `tmu` computed on an Asimov dataset generated
@@ -376,7 +376,7 @@ class QMu(DMu) :
 
     Args:
       test_poi : the POI value that defines the tested hypothesis
-      tmu : the value of the profile likelihood ratio :math:`-2\Delta\log L`
+      tmu : the value of the profile likelihood ratio :math:`-2\\Delta\\log L`
       best_poi : the best-fit value of the POI
       comp_poi : the value of the POI used in the computation of `tmu`. If
                  `None` (default), assumed to be the same as `test_poi`.
@@ -401,7 +401,7 @@ class QMu(DMu) :
   def value(self) :
     """Value of the test statistic
 
-    Implements the computation of :math:`q_{\mu}` : return `tmu` if
+    Implements the computation of :math:`q_{\\mu}` : return `tmu` if
     the best-fit POI is below the hypothesis value, 0 otherwise.
 
     Returns:
@@ -491,10 +491,10 @@ class QMu(DMu) :
 
 
 class QMuTilda(QMu) :
-  """The :math:`\tilde{q}_{\mu}` test statistic
+  """The :math:`\\tilde{q}_{\\mu}` test statistic
 
   The class derives from :class:`QMu`, since this form of test statistic
-  is closely related to :math:`q_{\mu}`.
+  is closely related to :math:`q_{\\mu}`.
 
   The form implemented here corresponds to the "uncapped" version,
   which has values of -tmu for POI values above the hypothesis, instead
@@ -511,18 +511,18 @@ class QMuTilda(QMu) :
                tmu_Amu : float = None, tmu_A0 : float = None) :
     """Initialize the `QMuTilda` object
 
-    Requires both the likelihood ratio :math:`-2\log(L(test_poi)/L(best_poi))`
-    evaluated at the best-fit POI, and :math:`-2\log(L(test_poi)/L(poi=0))`
+    Requires both the likelihood ratio :math:`-2\\log(L(test_poi)/L(best_poi))`
+    evaluated at the best-fit POI, and :math:`-2\\log(L(test_poi)/L(poi=0))`
     evaluated at POI=0, since both are used in the definition of
-    :math:`\tilde{q}_{\mu}`. However if the POI is constrained to be positive
+    :math:`\\tilde{q}_{\\mu}`. However if the POI is constrained to be positive
     then `tmu_0` is not required, since it is then equal to `tmu` in the cases
     where it would be used.
 
     Args:
       test_poi : the POI value that defines the tested hypothesis
-      tmu : the value of the profile likelihood ratio :math:`-2\log(L(test_poi)/L(best_poi))`
+      tmu : the value of the profile likelihood ratio :math:`-2\\log(L(test_poi)/L(best_poi))`
       best_poi : the best-fit value of the POI
-      tmu_0 : the value of the profile likelihood ratio :math:`-2\log(L(test_poi)/L(poi=0))`
+      tmu_0 : the value of the profile likelihood ratio :math:`-2\\log(L(test_poi)/L(poi=0))`
               If not provided, assumed to be equal to `tmu`.
       comp_poi : the value of the POI used in the computation of `tmu`. If
                  `None` (default), assumed to be the same as `test_poi`.
@@ -538,7 +538,7 @@ class QMuTilda(QMu) :
   def value(self) :
     """Value of the test statistic
 
-    Implements the computation of :math:`\tilde{q}_{\mu}` : return `tmu` if
+    Implements the computation of :math:`\\tilde{q}_{\\mu}` : return `tmu` if
     the best-fit POI is below the hypothesis value but above 0, -tmu if
     the best-fit POI is above the hypothesis value, and tmu_0 if it is
     negative.
@@ -553,7 +553,7 @@ class QMuTilda(QMu) :
        hypothesis POI=0
 
     This parameter corresponds to
-    :math:`\Lambda = t_{\mu, A(\mu'=0)} = \mu^2/\sigma^2,
+    :math:`\\Lambda = t_{\\mu, A(\\mu'=0)} = \\mu^2/\\sigma^2,
     and is used in the computation of the asymptotic
     p-value. It may differ from the result of
     :meth:`non_centrality_parameter`, which can in principle
