@@ -62,7 +62,6 @@ def run(argv = None) :
   if options.show_timing : start_time = time.time()
 
   llh = make_llh(options)
-  set_pois(llh, options)
 
   hypos = make_hypos(llh, options)
   if hypos is None :
@@ -87,7 +86,7 @@ def run(argv = None) :
     output_data['POIs'] = {}
   covmat = opti.covmat if opti.covmat is not None else llh.covariance_matrix(min_pois)
   cormat = opti.cormat if opti.cormat is not None else llh.correlation_matrix(covmat=covmat) if covmat is not None else None
-  errors = opti.errors if opti.errors is not None else llh.parabolic_errors(covmat=covmat) if covmat is not None else None
+  errors = opti.errors if opti.errors is not None else llh.parabolic_errors(covmat=covmat, pois=min_pois) if covmat is not None else None
 
   print(f'\n== Best-fit: nll = {opti.min_nll:.5f} @ parameter values =')
   for par in opti.min_pois :
