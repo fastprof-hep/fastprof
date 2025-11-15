@@ -1,0 +1,159 @@
+{
+   "model": {
+      "name": "two_signals",
+      "POIs": [
+         {
+            "name": "xs1",
+            "min_value": 0.0,
+            "max_value": 20,
+            "initial_value": 1.0
+         },
+         {
+            "name": "xs2",
+            "min_value": 0.0,
+            "max_value": 20,
+            "initial_value": 1.0
+         }
+      ],
+      "NPs": [
+         {
+            "name": "np_lumi",
+            "nominal_value": 0.0,
+            "constraint": 1,
+            "aux_obs": "aux_lumi"
+         },
+         {
+            "name": "np_eff",
+            "nominal_value": 0.0,
+            "constraint": 1,
+            "aux_obs": "aux_eff"
+         },
+         {
+            "name": "np_bkg1",
+            "nominal_value": 50,
+            "constraint": 5,
+            "aux_obs": "aux_bkg1"
+         },
+         {
+            "name": "np_bkg2",
+            "nominal_value": 50,
+            "constraint": 5,
+            "aux_obs": "aux_bkg2"
+         }
+      ],
+      "aux_obs": [
+         {
+            "name": "aux_lumi",
+            "unit": "",
+            "min_value": -5,
+            "max_value":  5
+         },
+         {
+            "name": "aux_eff",
+            "unit": "",
+            "min_value": -5,
+            "max_value":  5
+         },
+         {
+            "name": "aux_bkg1",
+            "unit": "",
+            "min_value":   0.0,
+            "max_value": 100.0
+         },
+         {
+            "name": "aux_bkg2",
+            "unit": "",
+            "min_value":   0.0,
+            "max_value": 100.0
+         }
+      ],
+      "channels": [
+         {
+            "name": "SR1",
+            "type": "bin",
+            "samples": [
+               {
+                  "name": "Signal1",
+                  "norm": "xs1",
+                  "nominal_yields": 10,
+                  "impacts": {
+                     "np_lumi": 0.02,
+                     "np_eff" : 0.05
+                  }
+               },
+               {
+                  "name": "Signal2",
+                  "norm": "xs2",
+                  "nominal_yields": 10,
+                  "impacts": {
+                     "np_lumi": 0.02,
+                     "np_eff" : 0.15
+                  }
+               },
+               {
+                  "name": "Background",
+                  "norm": "np_bkg1",
+                  "impacts": {
+                     "np_lumi": 0,
+                     "np_eff" : 0
+                  }
+               }
+            ]
+         },
+         {
+            "name": "SR2",
+            "type": "bin",
+            "samples": [
+               {
+                  "name": "Signal2",
+                  "norm": "xs2",
+                  "nominal_yields": 5,
+                  "impacts": {
+                     "np_lumi": 0.02,
+                     "np_eff" : 0.10
+                  }
+               },
+               {
+                  "name": "Background",
+                  "norm": "np_bkg2",
+                  "impacts": {
+                     "np_lumi": 0,
+                     "np_eff" : 0
+                  }
+               }
+            ]
+        }
+      ]
+   },
+
+   "data": {
+      "channels": [
+         {
+            "name"  : "SR1",
+            "counts": 250
+         },
+         {
+            "name"  : "SR2",
+            "counts": 100
+         }
+      ],
+      "aux_obs": [
+         {
+            "name": "aux_lumi",
+            "value": 0.0
+         },
+         {
+            "name": "aux_eff",
+            "value": 0.0
+         },
+         {
+            "name": "aux_bkg1",
+            "value": 50
+         },
+         {
+            "name": "aux_bkg2",
+            "value": 50
+         }
+      ]
+   }
+}
