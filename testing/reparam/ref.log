@@ -107,9 +107,7 @@
 @                {
 @                   "name": "Background",
 @                   "norm": "np_bkg1",
-@                   "impacts": {
-@                      "np_bkg1": 0.1
-@                   }
+@                   "impacts": {}
 @                }
 @             ]
 @          },
@@ -129,9 +127,7 @@
 @                {
 @                   "name": "Background",
 @                   "norm": "np_bkg2",
-@                   "impacts": {
-@                      "np_bkg2": 0.1
-@                   }
+@                   "impacts": {}
 @                }
 @             ]
 @          }
