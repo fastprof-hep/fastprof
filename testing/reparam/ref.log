@@ -1,3 +1,5 @@
+INFO: Using model from file examples/high_stats_two_bins.json.
+INFO: Using observed dataset from file examples/high_stats_two_bins.json.
 @ {
 @    "model": {
 @       "name": "twin_bins",
@@ -130,6 +132,38 @@
 @                   "impacts": {}
 @                }
 @             ]
+@          }
+@       ]
+@    },
+@    "data": {
+@       "channels": [
+@          {
+@             "name": "SR1",
+@             "type": "bin",
+@             "counts": 250
+@          },
+@          {
+@             "name": "SR2",
+@             "type": "bin",
+@             "counts": 100
+@          }
+@       ],
+@       "aux_obs": [
+@          {
+@             "name": "aux_lumi",
+@             "value": 0.0
+@          },
+@          {
+@             "name": "aux_eff",
+@             "value": 0.0
+@          },
+@          {
+@             "name": "aux_bkg1",
+@             "value": 50.0
+@          },
+@          {
+@             "name": "aux_bkg2",
+@             "value": 50.0
 @          }
 @       ]
 @    }
