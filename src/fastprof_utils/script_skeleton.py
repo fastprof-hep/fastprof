@@ -15,7 +15,7 @@ def make_model(options) :
 
 
 def make_data(model, options) :
-  if options.data_file :
+  if hasattr(options, 'data_file') and options.data_file :
     data = Data(model).load(options.data_file)
     if data == None : raise ValueError('ERROR: No valid dataset definition found in file %s.' % options.data_file)
     print('INFO: Using observed dataset from file %s.' % options.data_file)
