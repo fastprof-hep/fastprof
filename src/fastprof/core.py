@@ -934,7 +934,7 @@ class Model (Serializable) :
     """
     rep = '%s%s' % (pre_indent, self.name)
     if show_pois :
-      rep += '\n%sParameters of interest' % pre_indent
+      rep += f'\n{pre_indent}Parameters of interest ({len(self.pois)})'
       if verbosity == 0 :
         rep += ' : ' + ', '.join([ par.string_repr(verbosity) for par in self.pois.values() ])
       else :
@@ -942,7 +942,7 @@ class Model (Serializable) :
           rep += '\n - ' + par.string_repr(verbosity, indent='  ')
       if verbosity > 0 : rep += '\n'
     if show_nps :
-      rep += '\n%sNuisance parameters' % pre_indent
+      rep += f'\n{pre_indent}Nuisance parameters ({len(self.nps)})'
       if verbosity == 0 :
         rep += '    : ' + ', '.join([ par.string_repr(verbosity) for par in self.nps.values() ])
       else :
@@ -950,7 +950,7 @@ class Model (Serializable) :
           rep += '\n - ' + par.string_repr(verbosity, indent='   ')
       if verbosity > 0 : rep += '\n'
     if show_aux :
-      rep += '\n%sAuxiliary observables' % pre_indent
+      rep += f'\n{pre_indent}Auxiliary observables ({len(self.aux_obs)})'
       if verbosity == 0 :
         rep += '  : ' + ', '.join([ par.string_repr(verbosity) for par in self.aux_obs.values() ])
       else :
@@ -958,13 +958,13 @@ class Model (Serializable) :
           rep += '\n - ' + par.string_repr(verbosity, indent='   ')
       if verbosity > 0 : rep += '\n'
     if show_channels :
-      rep += '\n%sChannels' % pre_indent
+      rep += f'\n{pre_indent}Channels ({len(self.channels)})'
       if verbosity == 0 :
         rep += ' : ' + ', '.join([ channel.string_repr(verbosity) for channel in self.channels.values() ])
       else :
         for channel in self.channels.values() :
           rep += '\n - ' + channel.string_repr(verbosity, indent='   ')
-    rep += '\n%sdescription = %s' % self.description if self.description is not None else ''
+    rep += f'\n{pre_indent}description = {self.description if self.description is not None else ''}'
     return rep
 
 
