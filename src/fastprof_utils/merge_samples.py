@@ -25,7 +25,7 @@ def make_parser() :
   parser.add_argument("-m", "--model-file"    , type=str  , required=True    , help="Name of markup file defining model")
   parser.add_argument("-d", "--data-file"     , type=str  , default=None     , help="Use the dataset stored in the specified markup file")
   parser.add_argument("-o", "--output-file"   , type=str  , required=True    , help="Name of output file")
-  parser.add_argument("-s", "--samples"       , type=str  , required=True    , help="Samples to merge, as channel1:merged1=sample1,sample2...:norm1~... ")
+  parser.add_argument("-s", "--samples"       , type=str  , required=True    , help="Samples to merge, as channel1:merged1=sample1+sample2...:norm1,... ")
   parser.add_argument("-e", "--expressions"   , type=str  , default=None     , help="New expressions to add (comma-separated list of the form name=type:data)")
   parser.add_argument("-p", "--pois"          , type=str  , default=None     , help="POI(s) to be added or modified (comma-separated list)")
   parser.add_argument("-c", "--channels"      , type=str  , default=None     , help="Channels in which to merge (comma-separated list), all channels by default")
@@ -63,15 +63,16 @@ def run(argv = None) :
 
   merges = []
   try:
-    sample_specs = options.samples.replace(' ', '').replace('\n', '').split('~')
+    sample_specs = options.samples.replace(' ', '').replace('\n', '').split(',')
     for sample_spec in sample_specs :
       splits = sample_spec.split(':')
-      channels = splits[0].split(',')
+      channels = splits[0].split('|')
+      if channels == [''] : channels = None
       merge_spec = splits[1]
       norm_name = splits[2]
       merge_splits = merge_spec.split('=')
       merged_name = merge_splits[0]
-      merged_samples = merge_splits[1].split(',')
+      merged_samples = merge_splits[1].split('+')
       merges.append({ 'name' : merged_name, 'channels' : channels, 'norm' : norm_name, 'samples' : merged_samples })
   except Exception as inst :
     print(inst)
@@ -79,8 +80,11 @@ def run(argv = None) :
 
   current_model = model
   for merge in merges :
-    if options.verbosity > -1 :
-      print(f"In channel(s) '{merge['channels']}', merging samples {merge['samples']} into new sample '{merge['name']}' with norm '{merge['norm']}'.")
+    if options.verbosity > 0 :
+      if merge['channels'] is None :
+        print(f"In all channels, merging samples {merge['samples']} into new sample '{merge['name']}' with norm '{merge['norm']}'.")
+      else :
+        print(f"In channel(s) '{merge['channels']}', merging samples {merge['samples']} into new sample '{merge['name']}' with norm '{merge['norm']}'.")
     merger = SampleMerger(current_model, samples_to_merge=merge['samples'], merged_name=merge['name'],
                           merged_norm=merge['norm'], channels=merge['channels'], verbosity=options.verbosity)
     current_model = merger.merge()
