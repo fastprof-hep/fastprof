@@ -964,7 +964,7 @@ class Model (Serializable) :
       else :
         for channel in self.channels.values() :
           rep += '\n - ' + channel.string_repr(verbosity, indent='   ')
-    rep += f'\n{pre_indent}description = {self.description if self.description is not None else ''}'
+    rep += f"\n{pre_indent}description = {self.description if self.description is not None else ''}"
     return rep
 
 

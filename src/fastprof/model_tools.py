@@ -674,7 +674,7 @@ class ModelReparam :
         if isinstance(sample.norm, ExpressionNorm) and sample.norm.expr_name == name :
           if name in values :
             sample.norm = FixedNorm()
-            sample.nominal_yields = sample.nominal_yields*values[selected_name]
+            sample.nominal_yields = sample.nominal_yields*values[name]
             if self.verbosity > 0 :
                 print("Using %s=%g replacement in the normalization of sample '%s' of channel '%s'." % (name, values[name], sample.name, channel.name))
           else :
