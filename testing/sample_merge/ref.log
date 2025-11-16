@@ -1,6 +1,5 @@
 INFO: Using model from file examples/high_stats_two_signals.json.
 INFO: Using observed dataset from file examples/high_stats_two_signals.json.
-In channel(s) '['SR1']', merging samples ['Signal1', 'Signal2'] into new sample 'Signal' with norm 'xs1'.
 @ {
 @    "model": {
 @       "name": "two_signals",
@@ -85,8 +84,8 @@ In channel(s) '['SR1']', merging samples ['Signal1', 'Signal2'] into new sample 
 @                   "norm": "xs1",
 @                   "nominal_yields": 20.0,
 @                   "impacts": {
-@                      "np_lumi": 0.02,
-@                      "np_eff": 0.1
+@                      "np_eff": 0.1,
+@                      "np_lumi": 0.02
 @                   }
 @                },
 @                {
