@@ -13,7 +13,7 @@ import numpy as np
 import json
 
 from fastprof import Model, Data, POI, Expression, ModelReparam, Norm
-from fastprof_utils import process_setval_list, process_setvals, process_pois, process_expressions
+from fastprof_utils import make_model, make_data, process_pois, process_expressions
 
 
 ####################################################################################################################################
@@ -39,9 +39,9 @@ def run(argv = None) :
   if not options :
     parser.print_help()
     sys.exit(0)
-  if options.verbosity >= 1 : print('Initializing model from file %s' % options.model_file)
-  model = Model.create(options.model_file, verbosity=options.verbosity)
-  if model is None : raise ValueError('No valid model definition found in file %s.' % options.model_file)
+
+  model = make_model(options)
+  data = make_data(model, options)
 
   reparam = ModelReparam(model, verbosity=options.verbosity)
   norms = {}
@@ -166,6 +166,9 @@ def run(argv = None) :
   if len(new_pois) > 0 : model.pois = {name : model.pois[name] for name in new_pois}
 
   if options.verbosity >= 1 : print('Saving model to file %s' % options.output_file)
-  model.save(options.output_file)
+  if data is not None :
+    data.save_with_model(options.output_file)
+  else :
+    model.save(options.output_file)
 
 if __name__ == '__main__' : run()
