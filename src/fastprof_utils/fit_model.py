@@ -96,6 +96,12 @@ def run(argv = None) :
       output_data['POIs'][par] = {}
       output_data['POIs'][par]['best_fit_value'] = min_pois[par]
       output_data['POIs'][par]['uncertainty'] = errors[par] if errors is not None else None
+  if options.verbosity > 0 :
+    print(f'\n== NP values =')
+    nps = opti.llh.np_values()
+    for par in nps :
+      max_length = max([ len(par) for par in nps ])  if len(nps) > 0 else 0
+      print(('%-' + str(max_length) + 's = %10g') % (par, nps[par]))
   if cormat is not None :
     print('\n== Correlation matrix [%s]:' % ', '.join(opti.min_pois.keys()))
     print(cormat)
