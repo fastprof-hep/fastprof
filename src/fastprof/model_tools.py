@@ -448,10 +448,6 @@ class SampleMerger :
       if channel not in self.model.channels :
         print(f"ERROR: unknown channel '{channel}'.")
         return False
-      for sample in self.samples_to_merge :
-        if sample not in self.model.channels[channel].samples :
-          print(f"ERROR: unknown sample '{sample}' in channel '{channel}'.")
-          return False
     if self.merged_norm not in self.model.pois and self.merged_norm not in self.model.expressions :
       print(f"ERROR: provided sample normalization '{self.merged_norm}' is neither a model POI nor an expression.")
     return True
@@ -469,39 +465,53 @@ class SampleMerger :
       the merged Model
     """
     if not self.check() : return None
+    samples_to_merge = {}
+    merged_samples = {}
     for channel in self.channels :
       samples = self.model.channels[channel].samples
+      # Some samples may not exist for all channels (e.g. had been pruned). If so, don't consider them here. Also skip completely if there are no samples at all.
+      samples_to_merge[channel] = [ sample for sample in self.samples_to_merge if sample in samples ]
+      if len(samples_to_merge[channel]) == 0 : continue
       nominal_norm = self.nominal_norm
       if nominal_norm is None :
-        nominal_norm = samples[self.samples_to_merge[0]].nominal_norm
-      merged_yields = np.sum(np.array([ samples[sample].nominal_yields*nominal_norm/samples[sample].nominal_norm for sample in self.samples_to_merge ]), axis=0)
-      merged_nps = set().union(*[ samples[sample].impacts.keys() for sample in self.samples_to_merge ])
+        nominal_norm = samples[samples_to_merge[channel][0]].nominal_norm
+      merged_yields = np.sum(np.array([ samples[sample].nominal_yields*nominal_norm/samples[sample].nominal_norm for sample in samples_to_merge[channel] ]), axis=0)
+      merged_nps = set().union(*[ samples[sample].impacts.keys() for sample in samples_to_merge[channel] ])
       merged_impacts = {}
       for par in merged_nps :
-        merged_impacts[par] = np.sum(np.array([ samples[sample].impact(par)*samples[sample].nominal_yields*nominal_norm/samples[sample].nominal_norm/merged_yields for sample in self.samples_to_merge ]), axis=0)
+        merged_impacts[par] = np.sum(np.array([ samples[sample].impact(par)*samples[sample].nominal_yields*nominal_norm/samples[sample].nominal_norm/merged_yields for sample in samples_to_merge[channel] ]), axis=0)
+      if self.verbosity > 0 :
+        print(f"In channel '{channel}': merging into '{self.merged_name}' with norm '{self.merged_norm}', norminal = {nominal_norm}, total yield = {np.sum(merged_yields)}")
       if self.verbosity > 1 :
-        print(f"Merging samples in channel '{channel}': merging to '{self.merged_name}' with normalization '{self.merged_norm}', norminal norm = {nominal_norm}")
-      merged_sample = Sample(self.merged_name, ExpressionNorm(self.merged_norm), nominal_norm=nominal_norm, nominal_yields=merged_yields, impacts=merged_impacts)
-      # for sample in self.samples_to_merge :
+        for sample in samples_to_merge[channel] :
+          print(f"- {sample} : norm {samples[sample].norm}, nominal = {samples[sample].nominal_norm}, total yield = {np.sum(samples[sample].nominal_yields)}")
+      merged_samples[channel] = Sample(self.merged_name, ExpressionNorm(self.merged_norm), nominal_norm=nominal_norm,
+                                      nominal_yields=merged_yields, impacts=merged_impacts)
+      # for sample in samples_to_merge[channel] :
       #   s = self.model.channels[channel].samples[sample]
       #   print('njpbI', s.name, s.nominal_norm, s.nominal_yields, s.impact('ATLAS_lumi_run2'))
       # print('njpbM', merged_sample.name, merged_sample.nominal_norm, merged_sample.nominal_yields, merged_sample.impact('ATLAS_lumi_run2'))
+    if self.verbosity > 1 :
+      print('Creating merged channels')
     merged_channels = {}
     for channel_name, channel in self.model.channels.items() :
-      if channel_name not in self.channels :
+      if not channel_name in merged_samples :
         merged_channels[channel_name] = channel
-      else :
-        merged_channel = channel.clone()
-        merged_samples = {}
-        for sample_name, sample in merged_channel.samples.items() :
-          if sample_name not in self.samples_to_merge :
-            merged_samples[sample_name] = sample
-          elif sample_name == self.samples_to_merge[0] :
-            merged_samples[merged_sample.name] = merged_sample
-          else :
-            continue
-        merged_channel.samples = merged_samples
-        merged_channels[channel_name] = merged_channel
+        continue
+      merged_channel = channel.clone()
+      merged_sample = merged_samples[channel_name]
+      samples = {}
+      for sample_name, sample in merged_channel.samples.items() :
+        if sample_name not in samples_to_merge[channel_name] :
+          samples[sample_name] = sample
+        elif sample_name == samples_to_merge[channel_name][0] :
+          samples[merged_sample.name] = merged_sample
+        else :
+          continue
+      merged_channel.samples = samples
+      merged_channels[channel_name] = merged_channel
+    if self.verbosity > 1 :
+      print('Creating merged model')
     merged_model = Model(self.model.name, self.model.pois, self.model.nps, self.model.aux_obs, merged_channels, self.model.expressions,
                          self.model.use_linear_nps, self.model.variations, self.model.description, self.model.verbosity)
     return merged_model
