@@ -135,7 +135,6 @@ class Likelihood :
   Attributes:
     name          (str)   : the name of the likelihood
     pois          (dict)  : the POIs, as a { name : POI} dict
-    nps           (list)  : a list of other parameters to keep track of
     description   (str)   : a description string for the object
  """
 
