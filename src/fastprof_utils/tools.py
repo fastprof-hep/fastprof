@@ -289,3 +289,8 @@ def process_expressions(spec : str, llh : Likelihood, check_pois = True, verbosi
     print(inst)
     raise ValueError('Invalid expression specification %s : should be of the form name1=type1:data1,...' % spec)
   return exprs
+
+
+def pretty_print_dict(dic : dict, separator : str = ' = ', prefix = '') :
+  max_length = max([ len(elem) for elem in dic ]) if len(dic) > 0 else 0
+  return '\n'.join([ prefix + ('%-' + str(max_length) + f's{separator}{dic[elem]}') % elem for elem in dic])

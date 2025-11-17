@@ -14,7 +14,7 @@ import json
 import time
 
 from fastprof import OptiMinimizer, Raster, TMuCalculator, PLRScan1D, PLRScan2D
-from fastprof_utils import make_llh, make_hypos, init_calc, try_loading_results, set_pois
+from fastprof_utils import make_llh, make_hypos, init_calc, try_loading_results, set_pois, pretty_print_dict
 
 
 ####################################################################################################################################
@@ -66,14 +66,15 @@ def run(argv = None) :
   pois = Raster.have_compatible_pois(hypos)
   if pois is None : raise ValueError("Hypotheses '%s' are not compatible (different POIs or different POI ordering)." % ', '.join([str(hypo) for hypo in hypos]))
   if options.verbosity > 1 : 
-    print('Will scan the following hypotheses : \n- %s' % '\n- '.join([str(hypo) for hypo in hypos]))
+    print('Will scan the following hypotheses : \n - ' + '\n- '.join([str(hypo) for hypo in hypos]))
   if raster is None :
     calc = TMuCalculator(OptiMinimizer(llh, niter=options.iterations, verbosity=options.verbosity))
     if options.verbosity > 1 : 
-      prof_pois = set(calc.minimizer.free_pois()) - set(pois)
+      prof_pois = set(calc.minimizer.free_pois()) -  set(pois)
       if len(prof_pois) > 0 : print('Will profile over POI(s) %s.' % ','.join(prof_pois))
     if len(pois) > 2 : raise ValueError('Currently not supporting more than 2 POIs for this operation')
-    print('Producing PLR scan with POI(s) %s, bounds %s.' % (str(pois), str(calc.minimizer.bounds)))
+    print('Producing a PLR scan over hypotheses :\n' + '\n'.join([f'{i:2d}. ' + pretty_print_dict(hypo, prefix = '    ') for i, hypo in enumerate(hypos)]))
+    print('and imposing bounds :\n' + '\n'.join(['  ' + str(bound) for bound in calc.minimizer.bounds.values()]))
   if options.show_timing : comp_start_time = time.time()
   if raster is None :
     raster = calc.compute_fast_results(hypos, free_fit=options.best_fit_mode)

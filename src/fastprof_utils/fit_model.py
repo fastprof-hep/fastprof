@@ -19,7 +19,7 @@ __author__ = "N. Berger <Nicolas.Berger@cern.ch"
 import os, sys
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
 from fastprof import Likelihood, POI, OptiMinimizer, QMuTildaCalculator, PlotPOIs, PlotNPs, PlotParams
-from fastprof_utils import make_llh, make_hypos, set_pois
+from fastprof_utils import make_llh, make_hypos, set_pois, pretty_print_dict
 import matplotlib.pyplot as plt
 import numpy as np
 import json
@@ -82,16 +82,15 @@ def run(argv = None) :
   if options.output_file is not None :
     output_data = {}
     output_data['min_nll'] = opti.min_nll
-    output_data['min_pois'] = opti.min_pois.dict()
+    output_data['min_pois'] = min_pois.dict()
     output_data['POIs'] = {}
   covmat = opti.covmat if opti.covmat is not None else llh.covariance_matrix(min_pois)
   cormat = opti.cormat if opti.cormat is not None else llh.correlation_matrix(covmat=covmat) if covmat is not None else None
   errors = opti.errors if opti.errors is not None else llh.parabolic_errors(covmat=covmat, pois=min_pois) if covmat is not None else None
 
-  print(f'\n== Best-fit: nll = {opti.min_nll:.5f} @ parameter values =')
-  for par in opti.min_pois :
-    max_length = max([ len(par) for par in min_pois ])  if len(min_pois) > 0 else 0
-    print(('%-' + str(max_length) + 's = %10g +/- %10g') % (par, min_pois[par], errors[par] if errors is not None else np.nan))
+  print(f'\n== Best-fit: nll = {opti.min_nll:.5f} @ parameter values')
+  print(pretty_print_dict({ par : '%10g +/- %10g' % (min_pois[par], errors[par] if errors is not None else np.nan) for par in min_pois }, prefix = '  '))
+  for par in min_pois :
     if options.output_file is not None :
       output_data['POIs'][par] = {}
       output_data['POIs'][par]['best_fit_value'] = min_pois[par]
@@ -99,9 +98,7 @@ def run(argv = None) :
   if options.verbosity > 0 :
     print(f'\n== NP values =')
     nps = opti.llh.np_values()
-    for par in nps :
-      max_length = max([ len(par) for par in nps ])  if len(nps) > 0 else 0
-      print(('%-' + str(max_length) + 's = %10g') % (par, nps[par]))
+    print(pretty_print_dict({ par : ('%10g' % nps[par]) for par in nps }, prefix = '  '))
   if cormat is not None :
     print('\n== Correlation matrix [%s]:' % ', '.join(opti.min_pois.keys()))
     print(cormat)
