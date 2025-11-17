@@ -476,7 +476,7 @@ class SampleMerger :
       if nominal_norm is None :
         nominal_norm = samples[samples_to_merge[channel][0]].nominal_norm
       merged_yields = np.sum(np.array([ samples[sample].nominal_yields*nominal_norm/samples[sample].nominal_norm for sample in samples_to_merge[channel] ]), axis=0)
-      merged_nps = set().union(*[ samples[sample].impacts.keys() for sample in samples_to_merge[channel] ])
+      merged_nps = sorted(set().union(*[ samples[sample].impacts.keys() for sample in samples_to_merge[channel] ]))
       merged_impacts = {}
       for par in merged_nps :
         merged_impacts[par] = np.sum(np.array([ samples[sample].impact(par)*samples[sample].nominal_yields*nominal_norm/samples[sample].nominal_norm/merged_yields for sample in samples_to_merge[channel] ]), axis=0)
