@@ -251,7 +251,7 @@ class OptiMinimizer (POIMinimizer) :
     if self.method == 'scalar' :
       bound = bounds[0]
       if self.verbosity > 0 : print("== OptiMinimizer: minimizing using scalar method 'bounded' in range %s" % str(bound))
-      self.result = scipy.optimize.minimize_scalar(objective, bounds=bounds, method='bounded', options={'xatol': 1e-5 })
+      self.result = scipy.optimize.minimize_scalar(objective, bounds=bound, method='bounded', options={'xatol': 1e-5 })
     elif self.method == 'SLSQP':
       if self.verbosity > 0 :
         print("== Optimizer: minimizing the following parameters using method 'SLSQP' :")
