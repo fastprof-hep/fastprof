@@ -35,7 +35,7 @@ from abc import abstractmethod
 from .likelihood import POI, Likelihood
 from .params import Parameters
 from .core import Model, Data
-from .model_tools import ParBound
+from .model_tools import ParBound, pretty_print_dict
 
 
 # -------------------------------------------------------------------------

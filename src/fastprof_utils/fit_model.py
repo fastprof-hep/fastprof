@@ -18,8 +18,8 @@ __author__ = "N. Berger <Nicolas.Berger@cern.ch"
 
 import os, sys
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
-from fastprof import Likelihood, POI, OptiMinimizer, QMuTildaCalculator, PlotPOIs, PlotNPs, PlotParams
-from fastprof_utils import make_llh, make_hypos, set_pois, pretty_print_dict
+from fastprof import Likelihood, POI, OptiMinimizer, QMuTildaCalculator, PlotPOIs, PlotNPs, PlotParams, pretty_print_dict
+from fastprof_utils import make_llh, make_hypos, set_pois
 import matplotlib.pyplot as plt
 import numpy as np
 import json
