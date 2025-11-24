@@ -545,7 +545,7 @@ class Model (Serializable) :
   def plot(self, pars : Parameters, data : 'Data' = None, canvas : tuple = (None, None), figsize=(8,6), dpi : int = 200,
            logy : bool = False, bin_width : float = None, index_bins : bool = False,
            channel_names : str = None, only : list = None, exclude : list = None, variations : list = None,
-           residuals : bool = False, stack : bool = False, title : bool = True, labels : bool = True,  legend : bool = True) :
+           residuals : bool = False, stack : bool = False, title : bool = True, labels : bool = True,  legend : str = 'outside lower right') :
     """Plot the expected event yields, and optionally the data as well
 
       The plot is performed for the channel(s) specified by `channel_names`, or all channels
@@ -580,7 +580,7 @@ class Model (Serializable) :
          stack      : if `True`, plot the samples stacked on top of each other.
          title      : if `True`, give the plot a title
          labels     : if `True` (default), add labels to the legend
-         legend     : if `True` (default), add a legend to the plot
+         legend     : if None skip legend. Otherwise, provides placement options, defaults to 'outside lower right'.
     """
     if not isinstance(only, list)    and only    is not None : only = [ only ]
     if not isinstance(exclude, list) and exclude is not None : exclude = [ exclude ]
@@ -593,15 +593,20 @@ class Model (Serializable) :
         fig, axs = plt.subplots(nrows, ncols, figsize=figsize, dpi=dpi, constrained_layout=True)
       else :
         fig, axs = canvas
-      if not isinstance(axs, list) : axs = np.array([ axs ])
+      if isinstance(axs, plt.Axes) :
+        axs = np.array([ axs ])
+      elif isinstance(axs, list) :
+        axs = np.array(axs)
+      elif not isinstance(axs, np.ndarray) :
+        raise TypeError('ERROR: provided axes are not of the required type.')
       for ax in axs.flatten()[nchan:] : ax.set_visible(False)
       #plt.rcParams['figure.constrained_layout.use'] = True
       for channel, ax in zip(channel_names, axs.flatten()[:nchan]) :
         self.plot(pars=pars, data=data, canvas=(fig, ax), logy=logy, bin_width=bin_width, index_bins = index_bins,
                   channel_names=channel, only=only, exclude=exclude, variations=variations, residuals=residuals,
-                  labels=labels, stack=stack, legend=False, title=title)
+                  labels=labels, stack=stack, legend=None, title=title)
         labels = False # only store one set of labels since the legend is global
-      fig.legend(loc='outside lower right')
+      fig.legend(loc=legend)
       fig.tight_layout()
       return fig, axs
     if canvas == (None, None) :

@@ -22,6 +22,7 @@ from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
 from fastprof import Model, Data, Parameters, OptiMinimizer
 from fastprof_utils import make_llh, set_vals
 import matplotlib.pyplot as plt
+from copy import copy
 import math
 import os
 
@@ -44,8 +45,8 @@ def make_parser() :
   parser.add_argument(      "--index-bins"  , action='store_true'       , help="Plot bin index on x-axis instead of bin position")
   parser.add_argument("-s", "--stack"       , action='store_true'       , help="Show all samples in a stack")
   parser.add_argument(      "--profile"     , action='store_true'       , help="Perform a conditional fit for the provided POI value before plotting")
-  parser.add_argument(      "--no-legend"   , action='store_true'       , help="If specified, omit legend")
-  parser.add_argument(      "--variations"  , type=str  , default=None  , help="Plot variations for parameters par1=val1[:color],par2=val2[:color]... or a single value for all parameters")
+  parser.add_argument(      "--legend"      , type=str, default='outside lower right', help="Legend location, or None for no legend.")
+  parser.add_argument(      "--variations"  , type=str  , default=None  , help="Plot variations with parameters, as par1=val1[:color],par2=val2[:color]...")
   parser.add_argument("-r", "--residuals"   , action='store_true'       , help="Show model - data residuals in an inset plot")
   parser.add_argument("-o", "--output-file" , type=str  , default=None  , help="Output file name")
   parser.add_argument("-w", "--window"      , type=str  , default="8x8" , help="Window size (format: (width)x(height) )")
@@ -80,41 +81,22 @@ def run(argv = None) :
     fig, axs = plt.subplots(nrows, ncols, figsize=(width, height), dpi=options.dpi, constrained_layout=True)
   else :
     fig, axs = plt.subplots(nrows*2, ncols, figsize=(width, height), dpi=options.dpi, constrained_layout=True, height_ratios=([2,1]*nrows))
-
   variations = parse_variations(llh, options)
   if not options.residuals :
     make_plot(pars, llh, options, channels, canvas=(fig, axs), variations=variations)
   else :
-    make_plot(pars, llh, options, channels, canvas=(fig, axs[0::2, :]), variations=variations)
-    make_plot(pars, llh, options, channels, canvas=(fig, axs[1::2, :]), variations=variations, residuals=True)
+    main_panels  = axs[0::2, :] if ncols > 1 else axs[0::2]
+    resid_panels = axs[1::2, :] if ncols > 1 else axs[1::2]
+    options_res = copy(options)
+    options_res.y_range = None
+    options_res.legend = None
+    options_res.log_scale = False
+    make_plot(pars, llh, options    , channels, canvas=(fig, main_panels ), variations=variations)
+    make_plot(pars, llh, options_res, channels, canvas=(fig, resid_panels), variations=variations, residuals=True)
   if options.output_file is not None : plt.savefig(options.output_file)
-  #
-  # if variations is not None :
-  #   if not options.residuals :
-  #     fig, axs = llh.model.plot(pars, figsize=(width, height), dpi=options.dpi, data=llh.data, labels=True, channel_names=channels,
-  #                stack=options.stack, logy=options.log_scale, bin_width=options.bin_width, index_bins = options.index_bins, legend=not options.no_legend,
-  #                variations=variations)
-  #     if options.plot_without is not None or options.plot_alone is not None :
-  #       llh.model.plot(pars, canvas=(fig, axs), only=options.plot_alone, exclude=options.plot_without, labels=True, channel_names=channels, stack=options.stack, logy=options.log_scale, bin_width=options.bin_width, index_bins = options.index_bins, legend=not options.no_legend,
-  #       variations=variations)
-  #     if xmin is not None : plt.xlim(xmin, xmax)
-  #     if ymin is not None : plt.ylim(ymin, ymax)
-  #   else :
-  #     fig, axs = plt.subplots(nrows=2, ncols=1, figsize=(width, height), height_ratios=[2,1], dpi=options.dpi)
-  #     llh.model.plot(pars, data=llh.data, canvas=(fig, axs[0]), stack=options.stack, logy=options.log_scale, channel_names=channels,
-  #                    bin_width=options.bin_width, index_bins = options.index_bins, legend=not options.no_legend, title=True,
-  #                    variations=variations)
-  #     if xmin is not None : axs[0].set_xlim(xmin, xmax)
-  #     if ymin is not None : axs[0].set_ylim(ymin, ymax)
-  #     llh.model.plot(pars, data=llh.data, canvas=(fig, axs[1]), stack=options.stack, residuals=True, channel_names=channels,
-  #                    bin_width=options.bin_width, index_bins = options.index_bins, legend=False, title=False,
-  #                    variations=variations)
-  #   if options.output_file is not None :
-  #     split_name = os.path.splitext(options.output_file)
-  #     plt.savefig(split_name[0] + '_variations' + split_name[1])
 
 
-def make_plot(pars, llh, options, channel_names, canvas = None, figsize = None, residuals = False, variations = None, legend = True) :
+def make_plot(pars, llh, options, channel_names, canvas = None, figsize = None, residuals = False, variations = None) :
   xmin = None
   xmax = None
   ymin = None
@@ -125,23 +107,22 @@ def make_plot(pars, llh, options, channel_names, canvas = None, figsize = None, 
     except Exception as inst :
       print(inst)
       raise ValueError('Invalid X-axis range specification %s, expected x_min,x_max' % options.x_range)
-
   if options.y_range is not None :
     try:
       ymin, ymax = [ float(p) for p in options.y_range.split(',') ]
     except Exception as inst :
       print(inst)
       raise ValueError('Invalid Y-axis range specification %s, expected y_min,y_max' % options.y_range)
-
   fig, axs = llh.model.plot(pars, data=llh.data, canvas=canvas, figsize=figsize, dpi=options.dpi, labels=not residuals, channel_names=channel_names,
              stack=options.stack, logy=options.log_scale, bin_width=options.bin_width, index_bins=options.index_bins,
-             legend=not options.no_legend and not residuals, residuals=residuals, variations=variations)
+             legend=options.legend if not residuals else None, residuals=residuals, variations=variations)
 
   if options.plot_without is not None or options.plot_alone is not None :
-    llh.model.plot(pars, data=llh.data, canvas=(fig, axs), only=options.plot_alone, exclude=options.plot_without, labels=not residuals, channel_names=channel_names, stack=options.stack, logy=options.log_scale, bin_width=options.bin_width, index_bins = options.index_bins, legend=not options.no_legend and not residuals)
-
-  if xmin is not None : axs[0].xlim(xmin, xmax)
-  if ymin is not None : axs[0].ylim(ymin, ymax)
+    llh.model.plot(pars, data=llh.data, canvas=(fig, axs), only=options.plot_alone, exclude=options.plot_without, labels=not residuals, channel_names=channel_names, stack=options.stack, logy=options.log_scale, bin_width=options.bin_width, index_bins = options.index_bins, legend=options.legend if not residuals else None)
+  if xmin is not None :
+    for ax in axs : ax.set_xlim(xmin, xmax)
+  if ymin is not None :
+    for ax in axs : ax.set_ylim(ymin, ymax)
   return fig, axs
 
 
@@ -160,7 +141,7 @@ def parse_variations(llh, options) :
         val = float(val)
       except:
         raise ValueError('Invalid numerical value %s.' % val)
-      if not var in llh.model.nps :
+      if var not in llh.model.pois and var not in llh.model.nps :
         raise KeyError('Parameter %s is not defined in the model.' % var)
       colors = colors_pos if val > 0 else colors_neg
       if color is None : color = colors[len(variations) % len(colors)]
