@@ -165,7 +165,7 @@ class OptiMinimizer (POIMinimizer) :
      alt_method (str)       : alternate optimization algorithm to apply if the
                               primary one (given by the `method` attribute) fails.
   """
-  def __init__(self, llh : Likelihood, method : str = 'scalar', niter : int = 1, floor : float = 1E-7,
+  def __init__(self, llh : Likelihood, method : str = None, niter : int = 1, floor : float = 1E-7,
                alt_method : str = None, force_num_jac : bool = False, verbosity : int = 0) :
     """Initialize the POIMinimizer object
 
@@ -228,6 +228,7 @@ class OptiMinimizer (POIMinimizer) :
       self.nfev = 0
       self.min_nll = self.llh.nll(self.init_pois)
       return self.min_nll
+    if self.method is None : self.method = 'scalar' if len(x0) == 1 else 'L-BFGS-B'
     if len(x0) > 1 and self.method == 'scalar' :
       print("== OptiMinimizer: cannot use method 'scalar' for multiple POIs, switching to 'L-BFGS-B'.")
       self.method = 'L-BFGS-B'
@@ -250,16 +251,16 @@ class OptiMinimizer (POIMinimizer) :
     if self.method == 'scalar' :
       bound = bounds[0]
       if self.verbosity > 0 : print("== OptiMinimizer: minimizing using scalar method 'bounded' in range %s" % str(bound))
-      self.result = scipy.optimize.minimize_scalar(objective, bounds=bound, method='bounded', options={'xatol': 1e-5 })
-    elif self.method == 'CG':
-      if self.verbosity > 0 : print("== Optimizer: using method 'scalar' in range %s" % str(bound))
-      self.result = scipy.optimize.minimize(objective, x0=x0, bounds=bounds, method='CG', jac=jac, options={'gtol': 1e-5, 'ftol':1e-5 })
+      self.result = scipy.optimize.minimize_scalar(objective, bounds=bounds, method='bounded', options={'xatol': 1e-5 })
+    elif self.method == 'SLSQP':
+      if self.verbosity > 0 :
+        print("== Optimizer: minimizing the following parameters using method 'SLSQP' :")
+        print(pretty_print_dict({bound.par : '%10g (%s)' % (self.init_pois[bound.par], str(bound)) for bound in self.bounds.values() }, prefix='  '))
+      self.result = scipy.optimize.minimize(objective, x0=x0, bounds=bounds, method='SLSQP', jac=jac, options={'ftol':1e-5 })
     elif self.method == 'L-BFGS-B':
       if self.verbosity > 0 :
         print("== OptiMinimizer: minimizing the following parameters using method 'L-BFGS-B' :")
-        max_length = max([ len(bound.par) for bound in self.bounds.values() ]) if len(self.bounds) > 0 else 0
-        for bound in self.bounds.values() :
-          print(('%' + str(max_length) + 's = %10g (%s)') % (bound.par, self.init_pois[bound.par], str(bound)))
+        print(pretty_print_dict({bound.par : '%10g (%s)' % (self.init_pois[bound.par], str(bound)) for bound in self.bounds.values() }, prefix='  '))
       self.result = scipy.optimize.minimize(objective, x0=x0, bounds=bounds, method='L-BFGS-B', jac=jac, options={'gtol': 1e-5, 'ftol':1e-5 })
     else :
       raise ValueError('Optiminimizer: unknown method %s.' % self.method)
