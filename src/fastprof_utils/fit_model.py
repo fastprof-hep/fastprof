@@ -82,11 +82,11 @@ def run(argv = None) :
   if options.output_file is not None :
     output_data = {}
     output_data['min_nll'] = opti.min_nll
-    output_data['min_pois'] = min_pois.dict()
     output_data['POIs'] = {}
-  covmat = opti.covmat if opti.covmat is not None else llh.covariance_matrix(min_pois)
-  cormat = opti.cormat if opti.cormat is not None else llh.correlation_matrix(covmat=covmat) if covmat is not None else None
-  errors = opti.errors if opti.errors is not None else llh.parabolic_errors(covmat=covmat, pois=min_pois) if covmat is not None else None
+  # Recompute everything -- information from the fit result is unreliable (using L-BGFS-B method)
+  covmat = llh.covariance_matrix(min_pois)
+  cormat = llh.correlation_matrix(covmat=covmat) if covmat is not None else None
+  errors = llh.parabolic_errors(covmat=covmat, pois=min_pois) if covmat is not None else None
 
   print(f'\n== Best-fit: nll = {opti.min_nll:.5f} @ parameter values')
   print(pretty_print_dict({ par : '%10g +/- %10g' % (min_pois[par], errors[par] if errors is not None else np.nan) for par in min_pois }, prefix = '  '))
@@ -102,36 +102,35 @@ def run(argv = None) :
   if cormat is not None :
     print('\n== Correlation matrix [%s]:' % ', '.join(opti.min_pois.keys()))
     print(cormat)
-  else :
-    print('\n== Covariance matrix is singular')
-  if options.output_file is not None :
-    output_data['correlation_matrix'] = cormat.tolist() if cormat is not None else None
-    poi_plotter = PlotPOIs(min_pois, data)
-    poi_plotter.plot_pois(sym_errors=errors)
-    plt.savefig('%s_pois.png' % options.output_file)
-    poi_plotter.plot_covariance()
-    plt.savefig('%s_poi_covariance.png' % options.output_file)
-    poi_plotter.plot_correlation()
-    plt.savefig('%s_poi_correlation.png' % options.output_file)
-    np_plotter = PlotNPs(min_pois)
-    np_plotter.pull_plot()
-    plt.savefig('%s_pulls.png' % options.output_file)
-    if options.all :
-      par_plotter = PlotParams(min_pois, data, error_samples = options.error_samples)
-      if options.output_file is not None :
-        output_data['All pars'] = {}
-        err_hi, err_lo = par_plotter.sampler.errors(par_plotter.samples, min_pois)
-        for par in model.all_pars() :
-          output_data['All pars'][par] = {}
-          output_data['All pars'][par]['best_fit_value'] = min_pois[par]
-          output_data['All pars'][par]['+err'] = err_hi[par]
-          output_data['All pars'][par]['-err'] = err_lo[par]
-      par_plotter.plot_pars()
-      plt.savefig('%s_allpars.png' % options.output_file)
-      par_plotter.plot_covariance()
-      plt.savefig('%s_allpars_covariance.png' % options.output_file)
-      par_plotter.plot_correlation()
-      plt.savefig('%s_allpars_correlation.png' % options.output_file)
+    if options.output_file is not None :
+      output_data['correlations'] = POI.unnumpy(cormat)
+  # if options.output_file is not None :
+  #   poi_plotter = PlotPOIs(min_pois, data)
+  #   poi_plotter.plot_pois(sym_errors=errors)
+  #   plt.savefig('%s_pois.png' % options.output_file)
+  #   poi_plotter.plot_covariance()
+  #   plt.savefig('%s_poi_covariance.png' % options.output_file)
+  #   poi_plotter.plot_correlation()
+  #   plt.savefig('%s_poi_correlation.png' % options.output_file)
+  #   np_plotter = PlotNPs(min_pois)
+  #   np_plotter.pull_plot()
+  #   plt.savefig('%s_pulls.png' % options.output_file)
+  #   if options.all :
+  #     par_plotter = PlotParams(min_pois, data, error_samples = options.error_samples)
+  #     if options.output_file is not None :
+  #       output_data['All pars'] = {}
+  #       err_hi, err_lo = par_plotter.sampler.errors(par_plotter.samples, min_pois)
+  #       for par in model.all_pars() :
+  #         output_data['All pars'][par] = {}
+  #         output_data['All pars'][par]['best_fit_value'] = min_pois[par]
+  #         output_data['All pars'][par]['+err'] = err_hi[par]
+  #         output_data['All pars'][par]['-err'] = err_lo[par]
+  #     par_plotter.plot_pars()
+  #     plt.savefig('%s_allpars.png' % options.output_file)
+  #     par_plotter.plot_covariance()
+  #     plt.savefig('%s_allpars_covariance.png' % options.output_file)
+  #     par_plotter.plot_correlation()
+  #     plt.savefig('%s_allpars_correlation.png' % options.output_file)
 
   if hypo is not None :
     calc = TMuCalculator(opti)
