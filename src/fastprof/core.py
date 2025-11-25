@@ -545,7 +545,7 @@ class Model (Serializable) :
   def plot(self, pars : Parameters, data : 'Data' = None, canvas : tuple = (None, None), figsize=(8,6), dpi : int = 200,
            logy : bool = False, bin_width : float = None, index_bins : bool = False,
            channel_names : str = None, only : list = None, exclude : list = None, variations : list = None,
-           residuals : bool = False, stack : bool = False, title : bool = True, labels : bool = True,  legend : str = 'outside lower right') :
+           residuals : bool = False, plot_samples : list = None, title : bool = True, labels : bool = True,  legend : str = 'upper center') :
     """Plot the expected event yields, and optionally the data as well
 
       The plot is performed for the channel(s) specified by `channel_names`, or all channels
@@ -561,34 +561,34 @@ class Model (Serializable) :
       NP par1 is set to val1 (while other NPs remain at nominal), etc.
 
       Args:
-         pars       : parameter values for which to compute the expected yields
-         data       : observed dataset to plot alongside the expected yields
-         canvas     : a matplotlib (fig, axs) pair on which to plot (if None, a new figure is created)
-         figsize    : the size of the figure to create, as a (size_x, size_y) tuple (default: (8,6))
-         dpi        : The figure DPI
-         logy       : if `True`, use a logarithmic scale on the Y axis
-         bin_width  : bin width to normalize the yields to, in case of channels with unequal bins
-                      if not specified, plot unnormalized bin yields.
-         index_bins : for binned ranges, plot the bin index on the x-axis instead of the bin position.
-                      (useful to visualize small bins in cases with very unequal bins)
-         channel_names    : name of the channel to plot. If `None`, plot the all channels.
-         only       : list of sample names to include in the plot, excluding others
-         exclude    : list of sample names to exclude from the plot, including others
-         variations : list of NP variations to plot, as a list of (str, float) pairs
-                      providing the NP name and the value to set.
-         residuals  : if `True`, plot the data-model differences.
-         stack      : if `True`, plot the samples stacked on top of each other.
-         title      : if `True`, give the plot a title
-         labels     : if `True` (default), add labels to the legend
-         legend     : if None skip legend. Otherwise, provides placement options, defaults to 'outside lower right'.
+         pars         : parameter values for which to compute the expected yields
+         data         : observed dataset to plot alongside the expected yields
+         canvas       : a matplotlib (fig, axs) pair on which to plot (if None, a new figure is created)
+         figsize      : the size of the figure to create, as a (size_x, size_y) tuple (default: (8,6))
+         dpi          : The figure DPI
+         logy         : if `True`, use a logarithmic scale on the Y axis
+         bin_width    : bin width to normalize the yields to, in case of channels with unequal bins
+                        if not specified, plot unnormalized bin yields.
+         index_bins   : for binned ranges, plot the bin index on the x-axis instead of the bin position.
+                        (useful to visualize small bins in cases with very unequal bins)
+         channel_names: name of the channel to plot. If `None`, plot the all channels.
+         only         : list of sample names to include in the plot, excluding others
+         exclude      : list of sample names to exclude from the plot, including others
+         variations   : list of NP variations to plot, as a list of (str, float) pairs
+                        providing the NP name and the value to set.
+         residuals    : if `True`, plot the data-model differences.
+         plot_samples : if not None, separate out specified samples in a stack; if 'all', plot all samples.
+         title        : if `True`, give the plot a title
+         labels       : if `True` (default), add labels to the legend
+         legend       : if None skip legend. Otherwise, provides placement options.
     """
     if not isinstance(only, list)    and only    is not None : only = [ only ]
     if not isinstance(exclude, list) and exclude is not None : exclude = [ exclude ]
     if channel_names is None : channel_names = list(self.channels.keys())
     if isinstance(channel_names, list) :
       nchan = len(channel_names)
-      nrows = int(math.sqrt(nchan))
-      ncols = int(nchan/nrows + 0.5)
+      ncols = int(math.sqrt(nchan))
+      nrows = int(nchan/ncols + 0.5) + 1
       if canvas == (None, None) :
         fig, axs = plt.subplots(nrows, ncols, figsize=figsize, dpi=dpi, constrained_layout=True)
       else :
@@ -604,9 +604,7 @@ class Model (Serializable) :
       for channel, ax in zip(channel_names, axs.flatten()[:nchan]) :
         self.plot(pars=pars, data=data, canvas=(fig, ax), logy=logy, bin_width=bin_width, index_bins = index_bins,
                   channel_names=channel, only=only, exclude=exclude, variations=variations, residuals=residuals,
-                  labels=labels, stack=stack, legend=None, title=title)
-        labels = False # only store one set of labels since the legend is global
-      fig.legend(loc=legend)
+                  labels=labels, plot_samples=plot_samples, legend=legend, title=title)
       fig.tight_layout()
       return fig, axs
     if canvas == (None, None) :
@@ -661,12 +659,22 @@ class Model (Serializable) :
       ref_model_yvals *= bin_corrs
     model_yvals = ref_model_yvals if not residuals else np.zeros(channel.nbins())
     axs.hist(xvals, weights=model_yvals, bins=grid, histtype='step',color='b', linestyle=line_style, label=plot_label if labels else None)
-    if stack :
-      for sample in samples :
-        stack_exp = nexp[sample:,:].sum(axis=0)
+    if plot_samples is not None :
+      for plot_sample in plot_samples :
+        try :
+          channel_name, sample_name = plot_sample
+        except Exception as inst:
+          print(inst)
+          raise ValueError(f"ERROR: Incorrect plot sample specification '{plot_sample}', expected list of (channel,sample)")
+        if channel_name != channel.name and channel_name != '.*' : continue
+        sample_index = channel.sample_index(sample_name)
+        if sample_index is None :
+          if channel_name != '.*' : raise KeyError(f"ERROR: sample '{sample_name}' not found in channel '{channel_name}'.")
+          continue
+        stack_exp = nexp[sample_index:,:].sum(axis=0)
         stack_yvals = stack_exp - subtract if not residuals or data is None else stack_exp - subtract - ref_model_yvals
         if isinstance(channel, BinnedRangeChannel)  and bin_width is not None : stack_yvals *= bin_corrs
-        axs.hist(xvals, weights=stack_yvals, bins=grid, histtype='step', linestyle=line_style, fill=True, label=list(channel.samples)[sample])
+        axs.hist(xvals, weights=stack_yvals, bins=grid, histtype='step', linestyle=line_style, fill=True, label=list(channel.samples)[sample_index])
     if data is not None :
       data_yerrs = [ math.sqrt(n) if n > 0 else 0 for n in counts ]
       data_yvals = counts
@@ -691,10 +699,14 @@ class Model (Serializable) :
         if isinstance(channel, BinnedRangeChannel) and bin_width is not None : tot_exp *= bin_corrs
         var_yvals = tot_exp if not residuals else tot_exp - ref_model_yvals
         axs.hist(xvals, weights=var_yvals, bins=grid, histtype='step',color=col, linestyle=line_style, label='%s=%+g' %(v[0], v[1]) if labels else None)
-    if legend and labels : axs.legend().set_zorder(100)
+    if legend and labels :
+      ymin, ymax = axs.get_ylim()
+      axs.set_ylim(top=1.40*(ymax - ymin) + ymin) # free up some space at the top for the legend
+      axs.legend(loc=legend, ncols=2, frameon=False).set_zorder(100)
     axs.set_title(channel.name if title else '')
     if isinstance(channel, BinnedRangeChannel) :
-      axs.set_xlabel(channel.obs_name + ((' ['  + channel.obs_unit + ']') if channel.obs_unit != '' else ''))
+      unit = channel.obs_unit if not index_bins else 'bin index'
+      axs.set_xlabel(channel.obs_name + ((' ['  + unit + ']') if unit != '' else ''))
       axs.set_ylabel('Events / %g %s ' % (bin_width, channel.obs_unit) if bin_width is not None else 'Events')
     elif isinstance(channel, SingleBinChannel) :
       axs.tick_params(axis='x', which='both', bottom=False, labelbottom=False) # remove x ticks and labels
