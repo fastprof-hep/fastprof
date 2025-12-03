@@ -481,12 +481,9 @@ class Model (Serializable) :
       # N_i the nexp and n_i the observed counts.
       real_vals = self.real_vals(pars)
       nexps = self.n_exp(pars) # shape = (n_samples, n_bins)
-      # grads: shape = (n_samples, n_pois).
+      # grads: shape = (n_samples, n_bins, n_pois).
       # This is the gradient of the expected yields, modified with the NP effects
-      grads = np.stack([ np.concatenate([ self.samples[(channel_name, s)].gradient(self.pois, self.reals(), real_vals)
-                                          if s < len(channel.samples) else np.zeros((channel.nbins(), len(self.pois)))
-                                          for channel_name, channel in self.channels.items()])
-                             for s in range(0, self.max_nsamples) ])*self.cut_k_exp(pars)[:, :, None]
+      grads = self.samples_tensor(lambda sample : sample.gradient(self.pois, self.reals(), real_vals), len(self.pois))
       ntots = np.sum(nexps, axis=0)  # shape = (n_bins)
       gtots = np.sum(grads, axis=0)  # shape = (n_bins, n_pois)
       gdivs = np.divide(gtots, ntots[:, None], out=np.zeros_like(gtots), where=ntots[:, None]!=0)
