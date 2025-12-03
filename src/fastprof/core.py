@@ -542,7 +542,7 @@ class Model (Serializable) :
       return None
 
 
-  def samples_tensor(self, quantity : function, shape : tuple) -> np.ndarray
+  def samples_tensor(self, quantity : 'function', shape : tuple) -> np.ndarray :
     """Returns the sum over samples of the specified quantity
 
       The input quantity is a function taking a sample object as an input, typically a lambda function.
