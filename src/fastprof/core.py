@@ -474,7 +474,7 @@ class Model (Serializable) :
          Values of the derivatives of the negative log-likelihood wrt the POIs.
     """
     try :
-      # The NLL is a sum of Poisson terms, each one with an nexp given by a sum over samples
+      # The NLL is a sum of Poisson and Gaussian terms, each one with an nexp given by a sum over samples
       # This means we can get the gradient using the formula
       # dNLL/dmu_a = sum_i (G^(a)_i - n_i G^(a)_i)
       # where i runs over bins, s over samples, G^(a)_i is the `tot_grads` object,
@@ -509,7 +509,7 @@ class Model (Serializable) :
          Hessian matrix of the negative log-likelihood wrt the POIs.
     """
     try :
-      # The NLL is a sum of Poisson terms, each one with an nexp given by a sum over samples
+      # The NLL is a sum of Poisson and Gaussian terms, each one with an nexp given by a sum over samples
       # This means we can get the Hessian using the formula
       # dNLL/(dmu_a dmu_b) = sum_i ( H^(a,b)_i - n_i*( H^(a,b)_i - G^(a)_i*G^(a)_i ))
       # where i runs over bins, s over samples, G^(a)_i is the `tot_rel_grads` object,
@@ -517,7 +517,7 @@ class Model (Serializable) :
       reals = self.reals()
       real_vals = self.real_vals(pars)
       nexps = self.n_exp(pars) # shape = (n_samples, n_bins)
-      # grads: shape = (n_samples, n_pois).
+      # grads: shape = (n_samples, n_bins, n_pois).
       # This is the gradient of the expected yields, modified with the NP effects
       grads = np.stack([ np.concatenate([ self.samples[(channel_name, s)].gradient(self.pois, reals, real_vals)
                                           if s < len(channel.samples) else np.zeros((channel.nbins(), len(self.pois)))
@@ -540,6 +540,31 @@ class Model (Serializable) :
       import traceback
       print(traceback.format_exc())
       return None
+
+
+  def samples_tensor(self, quantity : function, shape : tuple) -> np.ndarray
+    """Returns the sum over samples of the specified quantity
+
+      The input quantity is a function taking a sample object as an input, typically a lambda function.
+      The output is a np array with shape (n_samples, n_bins, *), where * stands for the shape of the quantity
+
+      Args:
+         quantity: the quantity to compute
+         shape   : the shape of the quantity (needed for padding, see below)
+      Returns:
+         array for quantity results for each sample.
+    """
+    # The idea is as follows: we want an array where
+    # 1. the first index runs over all the samples of each channel, of which there is a maximum of max_nsamples
+    # 2. the second index runs over all bins, across all channel
+    # 3. the following indices are those of the quantity under consideration (for instance for a gradient, we have one addition n_pois dimension)
+    # We want a rectangular array, so if some channels have less samples than max_nsamples, we pad with zeros up to max_nsamples. This padding
+    # Must go in all the remaining directions, so we need to pass them by argument
+
+    return np.stack([ np.concatenate([ quantity(self.samples[(channel_name, s)]) if s < len(channel.samples) else np.zeros((channel.nbins(), *shape))
+                                       for channel_name, channel in self.channels.items() ])
+                      for s in range(0, self.max_nsamples) ])
+
 
 
   def plot(self, pars : Parameters, data : 'Data' = None, canvas : tuple = (None, None), figsize=(8,6), dpi : int = 200,
