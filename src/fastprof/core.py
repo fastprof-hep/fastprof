@@ -477,13 +477,14 @@ class Model (Serializable) :
       # The NLL is a sum of Poisson and Gaussian terms, each one with an nexp given by a sum over samples
       # This means we can get the gradient using the formula
       # dNLL/dmu_a = sum_i (G^(a)_i - n_i G^(a)_i)
-      # where i runs over bins, s over samples, G^(a)_i is the `tot_grads` object,
+      # where i runs over bins, s over samples, G^(a)_i is the `gtots` object,
       # N_i the nexp and n_i the observed counts.
+      reals = self.reals()
       real_vals = self.real_vals(pars)
       nexps = self.n_exp(pars) # shape = (n_samples, n_bins)
       # grads: shape = (n_samples, n_bins, n_pois).
       # This is the gradient of the expected yields, modified with the NP effects
-      grads = self.samples_tensor(lambda sample : sample.gradient(self.pois, self.reals(), real_vals), len(self.pois))
+      grads = self.samples_tensor(lambda sample : sample.gradient(self.pois, reals, real_vals), len(self.pois))*self.cut_k_exp(pars)[:, :, None]
       ntots = np.sum(nexps, axis=0)  # shape = (n_bins)
       gtots = np.sum(grads, axis=0)  # shape = (n_bins, n_pois)
       gdivs = np.divide(gtots, ntots[:, None], out=np.zeros_like(gtots), where=ntots[:, None]!=0)
@@ -516,16 +517,10 @@ class Model (Serializable) :
       nexps = self.n_exp(pars) # shape = (n_samples, n_bins)
       # grads: shape = (n_samples, n_bins, n_pois).
       # This is the gradient of the expected yields, modified with the NP effects
-      grads = np.stack([ np.concatenate([ self.samples[(channel_name, s)].gradient(self.pois, reals, real_vals)
-                                          if s < len(channel.samples) else np.zeros((channel.nbins(), len(self.pois)))
-                                          for channel_name, channel in self.channels.items()])
-                             for s in range(0, self.max_nsamples) ])*self.cut_k_exp(pars)[:, :, None]
+      grads = self.samples_tensor(lambda sample : sample.gradient(self.pois, reals, real_vals), len(self.pois))*self.cut_k_exp(pars)[:, :, None]
       # hesse: shape = (n_samples, n_pois, n_pois)
       # This is the Hessian of the expected yields, modified with the NP effects
-      hesse = np.stack([ np.concatenate([ self.samples[(channel_name, s)].hessian(self.pois, reals, real_vals)
-                                          if s < len(channel.samples) else np.zeros((channel.nbins(), len(self.pois), len(self.pois)))
-                                          for channel_name, channel in self.channels.items()])
-                         for s in range(0, self.max_nsamples) ])*self.cut_k_exp(pars)[:, :, None, None]
+      hesse = self.samples_tensor(lambda sample : sample.hessian(self.pois, reals, real_vals), (len(self.pois), len(self.pois)))*self.cut_k_exp(pars)[:, :, None]
       ntots = np.sum(nexps, axis=0)  # shape = (n_bins)
       gtots = np.sum(grads, axis=0)  # shape = (n_bins, n_pois)
       htots = np.sum(hesse, axis=0)  # shape = (n_bins, n_pois, n_pois)
