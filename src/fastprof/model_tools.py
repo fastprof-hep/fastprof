@@ -946,10 +946,10 @@ class ParBound :
     Returns:
       a description string
     """
-    if self.is_fixed() : return 'fixed at %g' % self.min_value
-    if self.max_value is not None and self.min_value is None : return '%s <= %g' % (self.par, self.max_value)
-    if self.min_value is not None and self.max_value is None: return '%s >= %g' % (self.par, self.min_value)
-    return '%g <= %s <= %g' % (self.min_value, self.par, self.max_value)
+    if self.is_fixed() : return f'{self.par} fixed at {self.min_value:g}'
+    if self.max_value is not None and self.min_value is None : return f'{self.par} <= {self.max_value:g}'
+    if self.min_value is not None and self.max_value is None: return f'{self.par} >= {self.min_value:g}'
+    return f'{self.min_value:g} <= {self.par} <= {self.max_value:g}'
 
   def __repr__(self) -> str:
     """Provides a description string for the object
