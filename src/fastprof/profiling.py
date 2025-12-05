@@ -114,7 +114,7 @@ class Profiler :
     """
     # i : bin index
     # k,l : sample indices
-    # a,b,c : NP indices
+    # a,b : NP indices
     t_nom = n_nom.sum(axis=0)
     delta_obs = t_nom - obs
     ratio_nom = n_nom / t_nom

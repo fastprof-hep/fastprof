@@ -142,6 +142,7 @@ class Model (Serializable) :
     self.verbosity = verbosity
     self.set_internal_vars()
 
+
   def clone(self, name : str = None, set_internal_vars : bool = True) :
     """Return a clone of the model
 
@@ -161,6 +162,7 @@ class Model (Serializable) :
                   description=self.description, verbosity=self.verbosity)
     if set_internal_vars : clone.set_internal_vars()
     return clone
+
 
   def set_internal_vars(self) :
     """Initialize internal storage
@@ -191,11 +193,11 @@ class Model (Serializable) :
     self.max_nsamples = 0
     self.channel_offsets = {}
     if len(self.channels) == 0 : return
-    poisson_channels  = { channel.name : channel for channel in self.channels.values() if channel.pdf_type() == 'poisson' }
-    gaussian_channels = { channel.name : channel for channel in self.channels.values() if channel.pdf_type() == 'gaussian' }
-    channels = { **poisson_channels,  **gaussian_channels }
-    self.nbins_poisson  = sum([ channel.nbins() for channel in  poisson_channels.values() ])
-    self.nbins_gaussian = sum([ channel.nbins() for channel in gaussian_channels.values() ])
+    self.poisson_channels  = { channel.name : channel for channel in self.channels.values() if channel.pdf_type() == 'poisson' }
+    self.gaussian_channels = { channel.name : channel for channel in self.channels.values() if channel.pdf_type() == 'gaussian' }
+    channels = { **self.poisson_channels,  **self.gaussian_channels }
+    self.nbins_poisson  = sum([ channel.nbins() for channel in self.poisson_channels.values() ])
+    self.nbins_gaussian = sum([ channel.nbins() for channel in self.gaussian_channels.values() ])
     self.poi_hessian = np.zeros((self.nbins_gaussian, self.nbins_gaussian))
     if list(channels.keys()) != list(self.channels.keys()) :
       if self.verbosity > 0 : print('Warning: reordering channels to put Gaussians at the end')
@@ -212,7 +214,7 @@ class Model (Serializable) :
         sample.set_np_data(self.nps.values(), reals, self.real_vals(self.ref_pars), verbosity=self.verbosity)
         self.samples[(channel.name, s)] = sample
     if self.verbosity > 1 : print('Initializing nominal event yields')
-    self.nominal_yields = np.stack([ np.concatenate([ self.samples[(channel.name, s)].nominal_yields if s < len(channel.samples) else np.zeros(channel.nbins()) for channel in self.channels.values()]) for s in range(0, self.max_nsamples) ])      
+    self.nominal_yields = self.samples_tensor(lambda sample : sample.nominal_yields)
     self.impacts = np.zeros((self.max_nsamples, self.nbins, len(self.nps)))
     for p, par in enumerate(self.nps) :
       if self.verbosity > 1 :
@@ -232,6 +234,7 @@ class Model (Serializable) :
     if self.verbosity > 0 : sys.stderr.write('\n')
     self.ref_yields = self.n_exp(self.ref_pars)
 
+
   def poi(self, index : int) -> POI :
     """Return a POI object by index
 
@@ -243,6 +246,7 @@ class Model (Serializable) :
     pois = list(self.pois.values())
     return pois[index] if index < len(pois) else None
 
+
   def channel(self, name : str) -> Channel :
     """Returns a channel object by name
 
@@ -253,6 +257,7 @@ class Model (Serializable) :
     """
     return self.channels[name] if name in self.channels else None
 
+
   def expression(self, name : str) -> Expression :
     """Return an expression object by name
 
@@ -262,6 +267,7 @@ class Model (Serializable) :
          The expression object of that name, or `None` if not found
     """
     return self.expressions[name] if name in self.expressions else None
+
 
   def all_pars(self) -> dict :
     """Return all model parameters
@@ -274,7 +280,8 @@ class Model (Serializable) :
     for par in self.pois.values() : pars[par.name] = par
     for par in self.nps.values()  : pars[par.name] = par
     return pars
-  
+
+
   def reals(self) -> dict :
     """Return all model reals
 
@@ -286,6 +293,7 @@ class Model (Serializable) :
          A dictionary of parameter name : object pairs containing all POIs, NPs and expressions
     """
     return { **{ poi : SingleParameter(poi) for poi in self.pois}, **{ par : SingleParameter(par) for par in self.nps}, **self.expressions }
+
 
   def real_vals(self, pars : Parameters) -> dict :
     """Return a full dictionary of parameter values, including expressions
@@ -304,6 +312,32 @@ class Model (Serializable) :
     vals = pars.dict(nominal_nps=True)
     for real in self.expressions.values() : vals[real.name] = real.value(vals)
     return vals
+
+
+  def samples_tensor(self, quantity : 'function', shape : tuple = (), channel_type : str = 'a') -> np.ndarray :
+    """Returns the sum over samples of the specified quantity
+
+      The input quantity is a function taking a sample object as an input, typically a lambda function.
+      The output is a np array with shape (n_samples, n_bins, *), where * stands for the shape of the quantity
+
+      Args:
+         quantity: the quantity to compute
+         shape   : the shape of the quantity (needed for padding, see below)
+         channel_type : 'p' for Poisson channels only, 'g' for Gaussian channels only, 'a' for both
+      Returns:
+         array for quantity results for each sample.
+    """
+    # The idea is as follows: we want an array where
+    # 1. the first index runs over all the samples of each channel, of which there is a maximum of max_nsamples
+    # 2. the second index runs over all bins, across all channel
+    # 3. the following indices are those of the quantity under consideration (for instance for a gradient, we have one addition n_pois dimension)
+    # We want a rectangular array, so if some channels have less samples than max_nsamples, we pad with zeros up to max_nsamples. This padding
+    # Must go in all the remaining directions, so we need to pass them by argument
+    channels = self.poisson_channels if channel_type == 'p' else  self.gaussian_channels if channel_type == 'g' else self.channels
+    return np.stack([ np.concatenate([ quantity(self.samples[(channel.name, s)]) if s < len(channel.samples) else np.zeros((channel.nbins(), *shape))
+                                       for channel in channels.values() ])
+                      for s in range(0, self.max_nsamples) ])
+
 
   def k_exp(self, pars : Parameters) -> np.array :
     """Return the modifier to event yields due to NPs
@@ -331,9 +365,11 @@ class Model (Serializable) :
     else :
       return np.exp(np.log(1 + self.impacts).dot(pars.np_values))
 
+
   def cut_k_exp(self, pars) :
     k = self.k_exp(pars)
     return k if self.cutoff == 0 else (1 + self.cutoff*np.tanh((k-1)/self.cutoff))
+
 
   def n_exp(self, pars : Parameters) -> np.array :
     """Return the expected event yields for a given parameter value
@@ -350,10 +386,10 @@ class Model (Serializable) :
          expected event yields per sample per bin
     """
     real_vals = self.real_vals(pars)
-    nnom = np.stack([ np.concatenate([ self.samples[(channel_name, s)].yields(real_vals) if s < len(channel.samples) else np.zeros(channel.nbins()) \
-                      for channel_name, channel in self.channels.items()]) for s in range(0, self.max_nsamples) ])
+    nnom = self.samples_tensor(lambda sample : sample.yields(real_vals))
     if self.verbosity > 4 : print(nnom)
     return nnom*self.cut_k_exp(pars)
+
 
   def channel_n_exp(self, pars : Parameters = None, nexp : np.array = None, channel : str = None, sample : str = None) -> np.array :
     """Return the expected event yields for a given channel
@@ -518,7 +554,7 @@ class Model (Serializable) :
       # grads: shape = (n_samples, n_bins, n_pois).
       # This is the gradient of the expected yields, modified with the NP effects
       grads = self.samples_tensor(lambda sample : sample.gradient(self.pois, reals, real_vals), len(self.pois))*self.cut_k_exp(pars)[:, :, None]
-      # hesse: shape = (n_samples, n_pois, n_pois)
+      # hesse: shape = (n_samples, n_bins, n_pois, n_pois)
       # This is the Hessian of the expected yields, modified with the NP effects
       hesse = self.samples_tensor(lambda sample : sample.hessian(self.pois, reals, real_vals), (len(self.pois), len(self.pois)))*self.cut_k_exp(pars)[:, :, None]
       ntots = np.sum(nexps, axis=0)  # shape = (n_bins)
@@ -532,31 +568,6 @@ class Model (Serializable) :
       import traceback
       print(traceback.format_exc())
       return None
-
-
-  def samples_tensor(self, quantity : 'function', shape : tuple) -> np.ndarray :
-    """Returns the sum over samples of the specified quantity
-
-      The input quantity is a function taking a sample object as an input, typically a lambda function.
-      The output is a np array with shape (n_samples, n_bins, *), where * stands for the shape of the quantity
-
-      Args:
-         quantity: the quantity to compute
-         shape   : the shape of the quantity (needed for padding, see below)
-      Returns:
-         array for quantity results for each sample.
-    """
-    # The idea is as follows: we want an array where
-    # 1. the first index runs over all the samples of each channel, of which there is a maximum of max_nsamples
-    # 2. the second index runs over all bins, across all channel
-    # 3. the following indices are those of the quantity under consideration (for instance for a gradient, we have one addition n_pois dimension)
-    # We want a rectangular array, so if some channels have less samples than max_nsamples, we pad with zeros up to max_nsamples. This padding
-    # Must go in all the remaining directions, so we need to pass them by argument
-
-    return np.stack([ np.concatenate([ quantity(self.samples[(channel_name, s)]) if s < len(channel.samples) else np.zeros((channel.nbins(), *shape))
-                                       for channel_name, channel in self.channels.items() ])
-                      for s in range(0, self.max_nsamples) ])
-
 
 
   def plot(self, pars : Parameters, data : 'Data' = None, canvas : tuple = (None, None), figsize=(8,6), dpi : int = 200,
