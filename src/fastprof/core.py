@@ -334,6 +334,7 @@ class Model (Serializable) :
     # We want a rectangular array, so if some channels have less samples than max_nsamples, we pad with zeros up to max_nsamples. This padding
     # Must go in all the remaining directions, so we need to pass them by argument
     channels = self.poisson_channels if channel_type == 'p' else  self.gaussian_channels if channel_type == 'g' else self.channels
+    if len(channels) == 0 : return None
     return np.stack([ np.concatenate([ quantity(self.samples[(channel.name, s)]) if s < len(channel.samples) else np.zeros((channel.nbins(), *shape))
                                        for channel in channels.values() ])
                       for s in range(0, self.max_nsamples) ])
@@ -497,77 +498,6 @@ class Model (Serializable) :
       print('Fast NLL computation failed with the following exception in %s at line %g, returning +Inf' % (exc_tb.tb_frame.f_code.co_filename, exc_tb.tb_lineno))
       print(inst)
       return np.inf
-
-  def gradient(self, pars : Parameters, data : 'Data') -> np.ndarray :
-    """Return the derivatives of the negative log-likelihood wrt the POIs
-
-      Output format: 1D np.ndarray of size `npois`.
-
-      Args:
-         pars : parameter values at which to compute the likelihood
-         data : observed dataset for which to compute the likelihood
-      Returns:
-         Values of the derivatives of the negative log-likelihood wrt the POIs.
-    """
-    try :
-      # The NLL is a sum of Poisson and Gaussian terms, each one with an nexp given by a sum over samples
-      # This means we can get the gradient using the formula
-      # dNLL/dmu_a = sum_i (G^(a)_i - n_i G^(a)_i)
-      # where i runs over bins, s over samples, G^(a)_i is the `gtots` object,
-      # N_i the nexp and n_i the observed counts.
-      reals = self.reals()
-      real_vals = self.real_vals(pars)
-      nexps = self.n_exp(pars) # shape = (n_samples, n_bins)
-      # grads: shape = (n_samples, n_bins, n_pois).
-      # This is the gradient of the expected yields, modified with the NP effects
-      grads = self.samples_tensor(lambda sample : sample.gradient(self.pois, reals, real_vals), len(self.pois))*self.cut_k_exp(pars)[:, :, None]
-      ntots = np.sum(nexps, axis=0)  # shape = (n_bins)
-      gtots = np.sum(grads, axis=0)  # shape = (n_bins, n_pois)
-      gdivs = np.divide(gtots, ntots[:, None], out=np.zeros_like(gtots), where=ntots[:, None]!=0)
-      return np.sum(gtots - gdivs*data.counts[:, None], axis=0)
-    except Exception as inst:
-      print('Exception in gradient computation: ', Exception, inst)
-      import traceback
-      print(traceback.format_exc())
-      return None
-
-  def hessian(self, pars : Parameters, data : 'Data') -> np.ndarray :
-    """Return the Hessian matrix of the negative log-likelihood wrt the POIs
-
-      Output format: 2D np.ndarray of size `npois` x `npois`.
-
-      Args:
-         pars : parameter values at which to compute the likelihood
-         data : observed dataset for which to compute the likelihood
-      Returns:
-         Hessian matrix of the negative log-likelihood wrt the POIs.
-    """
-    try :
-      # The NLL is a sum of Poisson and Gaussian terms, each one with an nexp given by a sum over samples
-      # This means we can get the Hessian using the formula
-      # dNLL/(dmu_a dmu_b) = sum_i ( H^(a,b)_i - n_i*( H^(a,b)_i - G^(a)_i*G^(a)_i ))
-      # where i runs over bins, s over samples, G^(a)_i is the `tot_rel_grads` object,
-      # H^(a,b)_i is the `tot_rel_hesse` object,  and n_i the observed counts.
-      reals = self.reals()
-      real_vals = self.real_vals(pars)
-      nexps = self.n_exp(pars) # shape = (n_samples, n_bins)
-      # grads: shape = (n_samples, n_bins, n_pois).
-      # This is the gradient of the expected yields, modified with the NP effects
-      grads = self.samples_tensor(lambda sample : sample.gradient(self.pois, reals, real_vals), len(self.pois))*self.cut_k_exp(pars)[:, :, None]
-      # hesse: shape = (n_samples, n_bins, n_pois, n_pois)
-      # This is the Hessian of the expected yields, modified with the NP effects
-      hesse = self.samples_tensor(lambda sample : sample.hessian(self.pois, reals, real_vals), (len(self.pois), len(self.pois)))*self.cut_k_exp(pars)[:, :, None]
-      ntots = np.sum(nexps, axis=0)  # shape = (n_bins)
-      gtots = np.sum(grads, axis=0)  # shape = (n_bins, n_pois)
-      htots = np.sum(hesse, axis=0)  # shape = (n_bins, n_pois, n_pois)
-      gdivs = np.divide(gtots, ntots[:, None]      , out=np.zeros_like(gtots), where=ntots[:, None]!=0)
-      hdivs = np.divide(htots, ntots[:, None, None], out=np.zeros_like(htots), where=ntots[:, None, None]!=0)
-      return np.sum(htots - (hdivs - gdivs[:, :, None]*gdivs[:, None, :])*data.counts[:, None, None], axis=0)
-    except Exception as inst:
-      print('Exception in Hessian computation: ', Exception, inst)
-      import traceback
-      print(traceback.format_exc())
-      return None
 
 
   def plot(self, pars : Parameters, data : 'Data' = None, canvas : tuple = (None, None), figsize=(8,6), dpi : int = 200,

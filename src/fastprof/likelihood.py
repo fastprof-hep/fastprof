@@ -314,6 +314,8 @@ class Likelihood :
       raise KeyError(f"ERROR: some of the provided parameters are not POIs of this likelihood:\n{chr(10).join([ poi for poi in pois if poi not in all_pois ])} ")
     return (array[indices].T)[indices].T # slice along i in rows, transpose, slide again in columns (which are now rows), and flip back the right way.
 
+
+
 # -------------------------------------------------------------------------
 class ReparamLikelihood (Likelihood) :
   """Class representing a reparameterized likelihood function

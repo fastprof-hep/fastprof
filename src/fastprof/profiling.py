@@ -18,6 +18,7 @@ from .params import Parameters
 from .likelihood import Likelihood, POI
 from .core import Model, Data
 
+
 # -------------------------------------------------------------------------
 class Profiler :
   """Minimizer algorithm for NPs
@@ -222,6 +223,130 @@ class Profiler :
     return self.data.model.nll(self.min_pars, self.data, floor=floor)
 
 
+  def gradient(self, pars : Parameters) -> np.ndarray :
+    """Return the derivatives of the negative log-likelihood wrt the POIs
+
+      Output format: 1D np.ndarray of size `npois`.
+
+      Args:
+         pars : parameter values at which to compute the likelihood
+         data : observed dataset for which to compute the likelihood
+      Returns:
+         Values of the derivatives of the negative log-likelihood wrt the POIs.
+    """
+
+    # The NLL is a sum of Poisson and Gaussian terms
+    # For Poisson , dNLL/dmu_a = sum_i (G^(a)_i - n_i G^(a)_i)
+    # For Gaussian, dNLL/dmu_a = sum_i (G^(a)_ij H_ij (N_i - n_i)
+    # where i,j run over bins of the appropriate type
+    # N_i the nexp and n_i the observed counts and G^(a)_i is the derivative of N_i wrt POI a.
+    model = self.data.model
+    reals = model.reals()
+    real_vals = model.real_vals(pars)
+    n_exps = model.n_exp(pars) # shape = (n_samples, n_bins)
+    n_tots = n_exps.sum(axis=0)  # shape = (n_bins)
+    # This is the gradient of the expected yields, modified with the NP effects, shape = (n_samples, n_bins, n_pois).
+    samp_grads_p = self.absgrad_samples_n_exp(pars, reals, real_vals, 'p')  # shape = (n_samples, n_bins, npois)
+    samp_grads_g = self.absgrad_samples_n_exp(pars, reals, real_vals, 'g')  # shape = (n_samples, n_bins, npois)
+    grad_p = None
+    grad_g = None
+    if samp_grads_p is not None :
+      rel_grads_p = self.relgrad_n_exp(samp_grads_p, n_exps, 'p') # shape = (n_bins, npois)
+      abs_grads_p = samp_grads_p.sum(axis=0)   # shape = (n_bins, n_pois) after summing over n_samples
+      grad_p = np.sum(abs_grads_p - rel_grads_p*self.data.counts[:model.nbins_poisson, None], axis=0)
+    if samp_grads_g is not None :
+      abs_grads_g = samp_grads_g.sum(axis=0).T # shape = (n_pois, n_bins) after summing over n_samples and inverting the remaining indices
+      grad_g = np.linalg.multi_dot((abs_grads_g, model.poi_hessian, (n_tots - self.data.counts)[:model.nbins_poisson]))
+      if grad_p is None : return grad_g
+    if grad_g is None : return grad_p
+    return grad_p + grad_g
+
+  def hessian(self, pars : Parameters) -> np.ndarray :
+    """Return the Hessian matrix of the negative log-likelihood wrt the POIs
+
+      Output format: 2D np.ndarray of size `npois` x `npois`.
+
+      Args:
+         pars : parameter values at which to compute the likelihood
+         data : observed dataset for which to compute the likelihood
+      Returns:
+         Hessian matrix of the negative log-likelihood wrt the POIs.
+    """
+    try :
+      # The NLL is a sum of Poisson and Gaussian terms, each one with an nexp given by a sum over samples
+      # This means we can get the Hessian using the formula
+      # dNLL/(dmu_a dmu_b) = sum_i ( H^(a,b)_i - n_i*( H^(a,b)_i - G^(a)_i*G^(a)_i ))
+      # where i runs over bins, s over samples, G^(a)_i is the `tot_rel_grads` object,
+      # H^(a,b)_i is the `tot_rel_hesse` object,  and n_i the observed counts.
+      model = self.data.model
+      reals = model.reals()
+      real_vals = model.real_vals(pars)
+      nexps = model.n_exp(pars) # shape = (n_samples, n_bins)
+      # grads: shape = (n_samples, n_bins, n_pois).
+      # This is the gradient of the expected yields, modified with the NP effects
+      grads = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), len(model.pois))*model.cut_k_exp(pars)[:, :, None]
+      # hesse: shape = (n_samples, n_bins, n_pois, n_pois)
+      # This is the Hessian of the expected yields, modified with the NP effects
+      hesse = model.samples_tensor(lambda sample : sample.hessian(model.pois, reals, real_vals), (len(model.pois), len(model.pois)))*model.cut_k_exp(pars)[:, :, None]
+      ntots = np.sum(nexps, axis=0)  # shape = (n_bins)
+      gtots = np.sum(grads, axis=0)  # shape = (n_bins, n_pois)
+      htots = np.sum(hesse, axis=0)  # shape = (n_bins, n_pois, n_pois)
+      gdivs = np.divide(gtots, ntots[:, None]      , out=np.zeros_like(gtots), where=ntots[:, None]!=0)
+      hdivs = np.divide(htots, ntots[:, None, None], out=np.zeros_like(htots), where=ntots[:, None, None]!=0)
+      return np.sum(htots - (hdivs - gdivs[:, :, None]*gdivs[:, None, :])*self.data.counts[:, None, None], axis=0)
+    except Exception as inst:
+      print('Exception in Hessian computation: ', Exception, inst)
+      import traceback
+      print(traceback.format_exc())
+      return None
+
+
+  def absgrad_samples_n_exp(self, pars : Parameters, reals : dict, real_vals : dict, channel_type = 'a') -> np.ndarray :
+    """Return the derivatives of per-sample event yields wrt POIs
+
+      Output format: 3D np.ndarray of shape `n_samples x n_bins x n_pois` where `n_bins` is the
+      number of Poisson or Gaussian bins (across all Poisson channels) and `n_pois` is the
+      number of POIs.
+
+      Args:
+         pars : parameter values at which to compute the likelihood
+         reals : all real quantities in the model (POIs and Expressions) as {name : obj} dict
+         real_values: all real values in the model (POIs and Expressions) as {name : value} dict
+         channel_type : 'g' for Gaussian channels, 'p' (or anything else) for Poisson channels.
+      Returns:
+         Values of the derivatives of per-sample event yields wrt POIs
+    """
+    # samples_tensor makes a tensor with dimensions (n_samples, n_bins, npayload), and here npayload is npois
+    # cut_k_exp applies the NP modifications, by element-wise multiplication. To match the tensor dimensions, we
+    # truncate it to Poisson bins and add one more dimension ('None')
+    model = self.data.model
+    absgrad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), len(model.pois), channel_type)
+    if absgrad_nom is None : return None # case of no channels of this type
+    k_exp = model.cut_k_exp(pars)[:,model.nbins_poisson:, None] if channel_type == 'g' else model.cut_k_exp(pars)[:,:model.nbins_poisson, None]
+    return absgrad_nom * k_exp
+
+
+  def relgrad_n_exp(self, grads : np.ndarray, n_exps : np.ndarray, channel_type = 'a') -> np.ndarray :
+    """Return the derivatives of event yields wrt POIs divided by the total yield
+
+      Output format: 2D np.ndarray of shape `n_bins x n_pois` where `n_bins` is the
+      number of Poisson or Gaussian bins (across all Poisson channels) and `n_pois` is the
+      number of POIs.
+
+      Args:
+         grads : the absolute gradient returned by absgrad_n_exp
+         nexps : expected bin yields (np.ndarray with shape n_samples * n_bins, over all bins)
+         channel_type : 'g' for Gaussian channels, 'p' (or anything else) for Poisson channels.
+      Returns:
+         Values of the derivatives of event yields wrt POIs divided by the total yield
+    """
+    model = self.data.model
+    n = n_exps[:,model.nbins_poisson:] if channel_type == 'g' else n_exps[:,:model.nbins_poisson]
+    n_tots = np.sum(n_exps, axis=0)  # shape = (n_bins), after summing over samples
+    g_tots = np.sum(grads , axis=0)  # shape = (n_bins, n_pois), after summing over samples
+    return np.divide(g_tots, n_tots[:, None], out=np.zeros_like(g_tots), where=n_tots[:, None]!=0)
+
+
 
 # -------------------------------------------------------------------------
 class ProfileLikelihood (Likelihood) :
@@ -230,8 +355,8 @@ class ProfileLikelihood (Likelihood) :
   Returns the profile likelihood after profiling away the NPs.
 
   Attributes:
-    data          (Data)  : the dataset of the PL
-    model         (Model) : the statistical model of the PL
+    data  (Data)  : the dataset of the PL
+    model (Model) : the statistical model of the PL
  """
 
 
@@ -279,7 +404,7 @@ class ProfileLikelihood (Likelihood) :
 
   def jacobian(self, poi_values) :
     self.profile_nps(poi_values)
-    jacobian = self.model.gradient(self.prof.min_pars, self.data)
+    jacobian = self.prof.gradient(self.prof.min_pars)
     if self.verbosity > 2 :
       print('== ProfileLikelihood: jacobian = ')
       print(POI.dict_str(self.poi_dict(jacobian)))
