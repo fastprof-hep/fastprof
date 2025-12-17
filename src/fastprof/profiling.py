@@ -214,8 +214,8 @@ class Profiler :
          The truncated version of the array
     """
     if channel_type == 'g' :
-      return qty.take(indices = range(self.data.model.nbins_poisson, self.data.model.nbins), axis=axis)
-    return qty.take(indices = range(0, self.data.model.nbins_poisson), axis=axis)
+      return qty.take(indices=range(self.data.model.nbins_poisson, self.data.model.nbins), axis=axis)
+    return qty.take(indices=range(0, self.data.model.nbins_poisson), axis=axis)
 
 
   def rel_qty(self, abs_qty : np.ndarray, n_tots : np.ndarray, channel_type = 'a') -> np.ndarray :
@@ -255,9 +255,9 @@ class Profiler :
     (p, q) = (None, None)
     # print('njpb', model.nbins_poisson, model.nbins_gaussian, model.nbins)
     if model.nbins_poisson > 0 :
-      (p, q) = self.pq_einsum_poisson(self.slice_bins(n_noms, 'p'), self.slice_bins(self.data.counts, 'p'), self.slice_bins(impacts, 'p', 1))
+      (p, q) = self.pq_einsum_poisson(self.slice_bins(n_noms, 'p', 1), self.slice_bins(self.data.counts, 'p'), self.slice_bins(impacts, 'p', 1))
     if model.nbins_gaussian > 0 :
-      (p_g, q_g) = self.pq_einsum_gaussian(self.slice_bins(n_noms, 'g'), self.slice_bins(self.data.counts, 'g'), self.slice_bins(impacts, 'g', 1))
+      (p_g, q_g) = self.pq_einsum_gaussian(self.slice_bins(n_noms, 'g', 1), self.slice_bins(self.data.counts, 'g'), self.slice_bins(impacts, 'g', 1))
       if p is None :
         (p, q) = (p_g, q_g)
       else :
