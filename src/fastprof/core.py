@@ -51,7 +51,7 @@ class Model (Serializable) :
   structures provided by the :class:`fastprof.channels.Channel` and :class:`fastprof.samples.Sample` classes are
   flattened into a number of np.array objects. These use a simplified description
   of measurement bins, in which the bins for all the channels are concatenated into
-  a single large collection of size `nbins`. The `channel_offsets` attribute provides
+  a single large collection of size `n_bins`. The `channel_offsets` attribute provides
   the indices of the first bin of each channel within this larger bin array.
   Other arrays store the expected event yields for each sample, and their variations
   as a function of the NPs.
@@ -77,16 +77,16 @@ class Model (Serializable) :
      channels (dict): the model channels (as a dict mapping channel name to :class:`fastprof.channels.Channel` object)
      samples (dict): the the model samples, compiled over all channels (as a dict mapping (sample name, sample index in channel)
         to :class:`fastprof.sample.Sample` object)
-     max_nsamples (int) : largest number of samples among the channels. This defines the `nsamples` dimension
+     max_nsamples (int) : largest number of samples among the channels. This defines the `n_samples` dimension
        of the objects below, e.g. NP impact matrices.
      expressions (dict) : the POI expressions (as a dict mapping expression name to :class:`fastprof.expressions.Expression` object)
      nbins (int): total number of measurement bins, summing over all channels
      channel_offsets (dict): maps channel name to the index of the first bin of this channel in the overall bin list.
-       (of size `nbins`).
+       (of size `n_bins`).
      nominal_yields (np.array): expected event yields for each sample, as a 2D array of size
-       `nsamples` x `nbins`.
+       `n_samples` x `n_bins`.
      impacts (np.array): array of per-sample event yield variations as a function of NPs, as
-        a 3D array of size `nsamples` x `nbins` x `nnps`.
+        a 3D array of size `n_samples` x `n_bins` x `n_nps`.
      constraint_hessian (np.array): inverse of the covariance matrix of the NP constraint Gaussian
      np_nominal_values (np.array): nominal values of the unscaled NPs (see the description of :class:`fastprof.elements.ModelNP` for details)
      ref_pars (Parameters) : reference values of the parameters : initial value of the POIs and nominal value of the NPs
@@ -346,7 +346,7 @@ class Model (Serializable) :
       The expected event yield is modified by the NPs in a way
       that depends on the modeling options (see the documentation of
       :class:`Model` for details). This function returns a 2D
-      np.array with dimensions `nbins` x `nsamples`,
+      np.array with dimensions `n_bins` x `n_samples`,
       where each value is the event yield modifier for each sample
       in each bin.
 
@@ -379,7 +379,7 @@ class Model (Serializable) :
     corrected for the overall normalization terms (function of the POIs)
     and the NP impacts (function of the NPs, see :meth:`Model.k_exp`)
     They are provided for each sample in each measurement bin, as a 2D
-    np.array with dimensions`nbins` x `nsamples`.
+    np.array with dimensions`n_bins` x `n_samples`.
 
       Args:
          pars: a set of parameter values
@@ -400,7 +400,7 @@ class Model (Serializable) :
       values but only for the bins in the channel specified by `channel` (whereas
       meth:`Model.n_exp` returns the expected yields for all bins.
       
-      If `nexp` is provided, ignores `pars` and instead truncates these expected yields
+      If `n_exp` is provided, ignores `pars` and instead truncates these expected yields
       to only the bins in `channel`.
       
       If `sample` is provided, additionally truncates the output to only the expected
@@ -408,7 +408,7 @@ class Model (Serializable) :
       
       Args:
          pars: a set of parameter values
-         nexp: an array of event yields, with dimensions`nbins` x `nsamples`
+         nexp: an array of event yields, with dimensions`n_bins` x `n_samples`
          channel: the name of a model channel
          sample: the name of a sample in `channel`
       Returns:
@@ -428,7 +428,7 @@ class Model (Serializable) :
     """Return the total expected event yields for given parameter values
 
       Same as :meth:`Model.n_exp`, except that the yields are summed over
-      all samples. They are provided as a 1D np.array of size `nbins`.
+      all samples. They are provided as a 1D np.array of size `n_bins`.
 
       Args:
          pars: a set of parameter values
