@@ -231,8 +231,8 @@ class Profiler :
       Returns:
          The relative quantity abs_qty/n_tots
     """
-    extra_dim = len(abs_qty.shape) - 1
-    return np.divide(abs_qty, n_tots[:, *([None]*extra_dim)], out=np.zeros_like(abs_qty), where=n_tots[:, *([None]*extra_dim)]!=0)
+    extra_dim = abs_qty.ndim - 1
+    return np.divide(abs_qty, n_tots[(...,) + (None,)*extra_dim], out=np.zeros_like(abs_qty), where=n_tots[(...,) + (None,)*extra_dim]!=0)
 
 
   def pq_einsum(self, hypo : Parameters) -> (np.ndarray, np.ndarray) :
