@@ -56,110 +56,6 @@ class Profiler :
     self.min_deltas = None
 
 
-  def pq_einsum(self, hypo : Parameters) -> (np.ndarray, np.ndarray) :
-    """Non-public helper function to compute minimization inputs
-
-      Computes the matrix P and the vector Q that enter into the
-      lienar equation providing the best-fit NP balues
-
-      Args:
-         hypo : the POI hypothesis at which to perform the minimization
-      Returns:
-         the pair (P, Q)
-    """
-    model = self.data.model
-    n_nom = model.n_exp(hypo)
-    # i : bin index
-    # k,l : sample indices
-    # a,b,c : NP indices
-    impacts = model.impacts
-    # print('njpb', model.nbins_poisson, model.nbins_gaussian, model.nbins)
-    if model.nbins_poisson > 0 :
-      (p_pois, q_pois) = self.pq_einsum_poisson (n_nom[:,:model.nbins_poisson], self.data.counts[:model.nbins_poisson], impacts[:,:model.nbins_poisson,:])
-    else :
-      (p_pois, q_pois) = (np.zeros((model.nnps, model.nnps)), np.zeros(model.nnps))
-    if model.nbins_gaussian > 0 :
-      (p_gaus, q_gaus) = self.pq_einsum_gaussian(n_nom[:,model.nbins_poisson:], self.data.counts[model.nbins_poisson:], impacts[:,model.nbins_poisson:,:])
-    else :
-      (p_gaus, q_gaus) = (np.zeros((model.nnps, model.nnps)), np.zeros(model.nnps))
-    # print('njpb', p_pois, q_pois, p_gaus, q_gaus, model.constraint_hessian, model.constraint_hessian.dot(hypo.nps - self.data.aux_obs))
-    p = p_pois + p_gaus + model.constraint_hessian
-    q = q_pois + q_gaus + model.constraint_hessian.dot(hypo.np_values - self.data.aux_obs)
-    if self.verbosity > 4 :
-      print('== Profiler: using profile matrices')
-      print('P_pois = \n', p_pois)
-      print('P_gaus = \n', p_gaus)
-      print('C      = \n', model.constraint_hessian)
-      print('Q_pois = \n', q_pois)
-      print('Q_gaus = \n', q_gaus)
-      print('C.daux = \n', model.constraint_hessian.dot(hypo.np_values - self.data.aux_obs))
-    return (p,q)
-
-
-  def pq_einsum_poisson(self, n_nom : np.ndarray, obs : np.ndarray,impacts : np.ndarray) -> (np.ndarray, np.ndarray) :
-    """Non-public helper function to compute minimization inputs for Poisson channels
-
-      The P and Q matrices (see previous method) take separate contributions from
-      channels with Poisson and Gaussian distributions. This function
-      computes the Poisson contributions.
-
-      The `obs` and `impacts` arguments are passed so that they can be computed
-      only once and then used twice for the Poisson and Gaussian contributions
-
-      Args:
-         hypo : the POI hypothesis at which to perform the minimization
-         obs : the observed event yields
-         impacts : the NP impact values
-      Returns:
-         the pair (P, Q) for Poisson channels
-    """
-    # i : bin index
-    # k,l : sample indices
-    # a,b : NP indices
-    t_nom = n_nom.sum(axis=0)
-    delta_obs = t_nom - obs
-    ratio_nom = n_nom / t_nom
-    ratio_impacts = np.einsum('ki,kia->ia', ratio_nom, impacts, optimize=self.optimize_einsum)
-    if self.verbosity > 5 :
-      print('== Profiler: using Poisson profile matrices')
-      print('t_nom = \n', t_nom)
-      print('delta_obs = \n', delta_obs)
-      print('ratio_nom = \n', ratio_nom)
-      print('ratio_impacts = \n', ratio_impacts)
-    q = np.einsum('i,ia->a', delta_obs, ratio_impacts, optimize=self.optimize_einsum)
-    p = np.einsum('i,ia,ib->ab', obs, ratio_impacts, ratio_impacts, optimize=self.optimize_einsum)
-    return (p,q)
-
-
-  def pq_einsum_gaussian(self, n_nom : np.ndarray, obs : np.ndarray, impacts : np.ndarray) -> (np.ndarray, np.ndarray) :
-    """Non-public helper function to compute minimization inputs for Gaussian channels
-
-      The P and Q matrices (see previous method) take separate contributions from
-      channels with Poisson and Gaussian distributions. This function
-      computes the Gaussian contributions.
-
-      The `obs` and `impacts` arguments are passed so that they can be computed
-      only once and then used twice for the Poisson and Gaussian contributions
-
-      Args:
-         hypo : the POI hypothesis at which to perform the minimization
-         obs : the observed event yields
-         impacts : the NP impact values
-      Returns:
-         the pair (P, Q) for Gaussian channels
-    """
-    # i,j : bin indices
-    # k,l : sample indices
-    # a,b,c : NP indices
-    t_nom = n_nom.sum(axis=0)
-    delta_obs = t_nom - obs
-    hessian = self.data.model.poi_hessian
-    n_nom_impacts = np.einsum('ki,kia->ia', n_nom, impacts, optimize=self.optimize_einsum)
-    q = np.einsum('ia,ij,j->a', n_nom_impacts, hessian, delta_obs, optimize=self.optimize_einsum)
-    p = np.einsum('ia,ij,jb->ab', n_nom_impacts, hessian, n_nom_impacts, optimize=self.optimize_einsum)
-    return (p,q)
-
-
   def profile(self, hypo : Parameters) -> Parameters :
     """Compute the best-fit NP values for a given POI hypothesis
 
@@ -223,13 +119,13 @@ class Profiler :
     return self.data.model.nll(self.min_pars, self.data, floor=floor)
 
 
-  def gradient(self, pars : Parameters) -> np.ndarray :
+  def gradient(self, hypo : Parameters) -> np.ndarray :
     """Return the derivatives of the negative log-likelihood wrt the POIs
 
       Output format: 1D np.ndarray of size `npois`.
 
       Args:
-         pars : parameter values at which to compute the likelihood
+         hypo : parameter values at which to compute the likelihood
          data : observed dataset for which to compute the likelihood
       Returns:
          Values of the derivatives of the negative log-likelihood wrt the POIs.
@@ -242,30 +138,34 @@ class Profiler :
     # N_i the nexp and n_i the observed counts and G^(a)_i is the derivative of N_i wrt POI a.
     model = self.data.model
     reals = model.reals()
-    real_vals = model.real_vals(pars)
-    n_exps = model.n_exp(pars) # shape = (n_samples, n_bins)
+    real_vals = model.real_vals(hypo)
+    n_exps = model.n_exp(hypo) # shape = (n_samples, n_bins)
     n_tots = n_exps.sum(axis=0)  # shape = (n_bins)
-    abs_grads_p = self.absgrad_n_exp(pars, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
-    abs_grads_g = self.absgrad_n_exp(pars, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
     grad_p = None
     grad_g = None
-    if abs_grads_p is not None :
-      rel_grads_p = self.relgrad_n_exp(abs_grads_p, n_exps, 'p') # shape = (n_bins, n_pois)
-      grad_p = (abs_grads_p - rel_grads_p*self.data.counts[:model.nbins_poisson, None]).sum(axis=0)
-    if abs_grads_g is not None :
-      grad_g = np.linalg.multi_dot((abs_grads_g.T, model.poi_hessian, (n_tots - self.data.counts)[:model.nbins_poisson]))
+    if model.nbins_poisson > 0 :
+      n_tots_p = self.slice_bins(n_tots, 'p')
+      counts_p = self.slice_bins(self.data.counts, 'p')
+      abs_grads_p = self.grad_n_exp(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
+      rel_grads_p = self.rel_qty(abs_grads_p, n_tots_p) # shape = (n_bins, n_pois)
+      grad_p = abs_grads_p.sum(axis=0) - np.einsum('ia,i->a', rel_grads_p, counts_p)
+    if model.nbins_gaussian > 0 :
+      n_tots_g = self.slice_bins(n_tots, 'g')
+      counts_g = self.slice_bins(self.data.counts, 'g')
+      abs_grads_g = self.grad_n_exp(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
+      grad_g = np.einsum('ia,ij,j->a', abs_grads_g, model.poi_hessian, n_tots_g - counts_g)
       if grad_p is None : return grad_g
     if grad_g is None : return grad_p
     return grad_p + grad_g
 
 
-  def hessian(self, pars : Parameters) -> np.ndarray :
+  def hessian(self, hypo : Parameters) -> np.ndarray :
     """Return the Hessian matrix of the negative log-likelihood wrt the POIs
 
       Output format: 2D np.ndarray of size `npois` x `npois`.
 
       Args:
-         pars : parameter values at which to compute the likelihood
+         hypo : parameter values at which to compute the likelihood
          data : observed dataset for which to compute the likelihood
       Returns:
          Hessian matrix of the negative log-likelihood wrt the POIs.
@@ -277,38 +177,172 @@ class Profiler :
     # G^(a)_i is the derivative of N_i wrt POI a and H^(a,b)_i its the derivative wrt POIS a and b.
     model = self.data.model
     reals = model.reals()
-    real_vals = model.real_vals(pars)
-    n_exps = model.n_exp(pars) # shape = (n_samples, n_bins)
+    real_vals = model.real_vals(hypo)
+    n_exps = model.n_exp(hypo) # shape = (n_samples, n_bins)
     n_tots = n_exps.sum(axis=0)  # shape = (n_bins)
     hess_p = None
     hess_g = None
-    abs_hess_p = self.abshess_n_exp(pars, reals, real_vals, 'p')  # shape = (n_bins, n_pois, n_pois)
-    abs_hess_g = self.abshess_n_exp(pars, reals, real_vals, 'g')  # shape = (n_bins, n_pois, n_pois)
-    hess_p = None
-    hess_g = None
-    if abs_hess_p is not None :
-      rel_hess_p  = self.relhess_n_exp(abs_hess_p, n_exps, 'p')      # shape = (n_bins, n_pois, n_pois)
-      abs_grads_p = self.absgrad_n_exp(pars, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
-      rel_grads_p = self.relgrad_n_exp(abs_grads_p, n_exps, 'p')     # shape = (n_bins, n_pois)
-      hess_p = (abs_hess_p - (rel_hess_p - rel_grads_p[:, :, None]*rel_grads_p[:, None, :])*self.data.counts[:, None, None]).sum(axis=0)
-    if abs_hess_g is not None :
-      abs_grads_p = self.absgrad_n_exp(pars, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
-      hess_g = np.einsum('iab,ij,j->ab', abs_hess_g, model.poi_hessian, (n_tots - self.data.counts)[:model.nbins_poisson]) \
+    if model.nbins_poisson > 0 :
+      n_tots_p = self.slice_bins(n_tots, 'p')
+      counts_p = self.slice_bins(self.data.counts, 'p')
+      abs_grads_p = self.grad_n_exp(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
+      rel_grads_p = self.rel_qty(abs_grads_p, n_tots_p)  # shape = (n_bins, n_pois)
+      abs_hess_p  = self.hess_n_exp(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois, n_pois)
+      rel_hess_p  = self.rel_qty(abs_hess_p , n_tots_p)  # shape = (n_bins, n_pois, n_pois)
+      hess_p = (abs_hess_p - (rel_hess_p - rel_grads_p[:, :, None]*rel_grads_p[:, None, :])*counts_p[:, None, None]).sum(axis=0)
+    if model.nbins_gaussian > 0 :
+      n_tots_g = self.slice_bins(n_tots, 'g')
+      counts_g = self.slice_bins(self.data.counts, 'g')
+      abs_grads_p = self.grad_n_exp(hypo, reals, real_vals)  # shape = (n_bins, n_pois)
+      abs_hess_g  = self.hess_n_exp(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois, n_pois)
+      hess_g = np.einsum('iab,ij,j->ab', abs_hess_g, model.poi_hessian, n_tots_g - counts_g) \
              + np.einsum('ia,ij,jb->ab', abs_grad_g, model.poi_hessian, abs_grad_g)
       if hess_p is None : return hess_g
     if hess_g is None : return hess_p
     return hess_p + hess_g
 
 
-  def absgrad_n_exp(self, pars : Parameters, reals : dict, real_vals : dict, channel_type = 'a') -> np.ndarray :
-    """Return the derivatives of event yields wrt POIs
+  def slice_bins(self, qty : np.ndarray, channel_type, axis = 0) :
+    """Non-public helper function to slice an array to only the Poisson or Gaussian bins
+
+
+      Args:
+         qty : the array to work on
+         channel_type : 'g' for Gaussian channels, 'p' (or anything else) for Poisson channels.
+         axis : the axis to work on
+      Returns:
+         The truncated version of the array
+    """
+    if channel_type == 'g' :
+      return qty.take(indices = range(self.data.model.nbins_poisson, self.data.model.nbins), axis=axis)
+    return qty.take(indices = range(0, self.data.model.nbins_poisson), axis=axis)
+
+
+  def rel_qty(self, abs_qty : np.ndarray, n_tots : np.ndarray, channel_type = 'a') -> np.ndarray :
+    """Non-public helper function to compute the relative version of a quantity (Q/N)
+
+      Output format: np.ndarray of same shape as the abs_qty, equal to abs_qty/n_tots.
+      In bins where n_tots is zero, rel_qty is set to 0 as well.
+      To make the division work, n_tots is extended by the necessary number of dimension (extra_dim).
+
+      Args:
+         abs_qty : the absolute quantity
+         n_tots : the total expected bin yields (np.ndarray with shape `n_bins`, summed over samples)
+      Returns:
+         The relative quantity abs_qty/n_tots
+    """
+    extra_dim = len(abs_qty.shape) - 1
+    return np.divide(abs_qty, n_tots[:, *[None]*extra_dim], out=np.zeros_like(abs_qty), where=n_tots[:, *[None]*extra_dim]!=0)
+
+
+  def pq_einsum(self, hypo : Parameters) -> (np.ndarray, np.ndarray) :
+    """Non-public helper function to compute inputs to the minimization
+
+      Computes the matrix P and the vector Q that enter into the
+      lienar equation providing the best-fit NP balues
+
+      Args:
+         hypo : the POI hypothesis at which to perform the minimization
+      Returns:
+         the pair (P + Γ, Q + Γ.daux)
+    """
+    model = self.data.model
+    n_noms = model.n_exp(hypo)
+    # i : bin index
+    # k,l : sample indices
+    # a,b,c : NP indices
+    impacts = model.impacts
+    (p, q) = (None, None)
+    # print('njpb', model.nbins_poisson, model.nbins_gaussian, model.nbins)
+    if model.nbins_poisson > 0 :
+      (p, q) = self.pq_einsum_poisson(self.slice_bins(n_noms, 'p'), self.slice_bins(self.data.counts, 'p'), self.slice_bins(impacts, 'p', 1))
+    if model.nbins_gaussian > 0 :
+      (p_g, q_g) = self.pq_einsum_gaussian(self.slice_bins(n_noms, 'g'), self.slice_bins(self.data.counts, 'g'), self.slice_bins(impacts, 'g', 1))
+      if p is None :
+        (p, q) = (p_g, q_g)
+      else :
+        (p, q) = (p + p_g, q + q_g)
+    p_gam = p + model.constraint_hessian
+    q_gam = q + model.constraint_hessian.dot(hypo.np_values - self.data.aux_obs)
+    if self.verbosity > 4 :
+      print('== Profiler: using profile matrices')
+      print('P   = \n', p)
+      print('G   = \n', model.constraint_hessian)
+      print('Q   = \n', q)
+      print('G.a = \n', model.constraint_hessian.dot(hypo.np_values - self.data.aux_obs))
+    return (p_gam,q_gam)
+
+
+  def pq_einsum_poisson(self, n_noms : np.ndarray, counts : np.ndarray, impacts : np.ndarray) -> (np.ndarray, np.ndarray) :
+    """Non-public helper function to compute minimization inputs for Poisson channels
+
+      The P and Q matrices (see previous method) take separate contributions from
+      channels with Poisson and Gaussian distributions. This function
+      computes the Poisson contributions.
+
+      The `counts` and `impacts` arguments are passed so that they can be computed
+      only once and then used twice for the Poisson and Gaussian contributions
+
+      Args:
+         n_noms : array of nominal event yields, with shape `n_samples x n_bins`
+         counts : array of observed event yields, with shape `n_bins`
+         impacts : array of NP impact values, with shape `n_samples x n_bins x n_nps`
+      Returns:
+         the pair (P, Q) for Poisson channels
+    """
+    # i : bin index
+    # k,l : sample indices
+    # p,q : NP indices
+    n_tots = n_noms.sum(axis=0)
+    rel_nom = self.rel_qty(n_noms, n_tots)
+    delta_noms = np.einsum('ki,kip->ip', rel_nom, impacts, optimize=self.optimize_einsum)
+    if self.verbosity > 5 :
+      print('== Profiler: using Poisson profile matrices')
+      print('n_tots = \n', n_tots)
+      print('rel_nom = \n', ratio_nom)
+      print('delta_nom = \n', delta_nom)
+    p = np.einsum('i,ia,ib->ab', counts, delta_noms, delta_noms, optimize=self.optimize_einsum)
+    q = np.einsum('i,ia->a', n_tots - counts, delta_noms, optimize=self.optimize_einsum)
+    return (p,q)
+
+
+  def pq_einsum_gaussian(self, n_noms : np.ndarray, counts : np.ndarray, impacts : np.ndarray) -> (np.ndarray, np.ndarray) :
+    """Non-public helper function to compute minimization inputs for Gaussian channels
+
+      The P and Q matrices (see previous method) take separate contributions from
+      channels with Poisson and Gaussian distributions. This function
+      computes the Gaussian contributions.
+
+      The `counts` and `impacts` arguments are passed so that they can be computed
+      only once and then used twice for the Poisson and Gaussian contributions
+
+      Args:
+         n_noms : array of nominal event yields, with shape `n_samples x n_bins`
+         counts : array of observed event yields, with shape `n_bins`
+         impacts : array of NP impact values, with shape `n_samples x n_bins x n_nps`
+      Returns:
+         the pair (P, Q) for Gaussian channels
+    """
+    # i,j : bin indices
+    # k,l : sample indices
+    # a,b,c : NP indices
+    n_tots = n_noms.sum(axis=0)
+    hessian = self.data.model.poi_hessian
+    abs_delta_nom = np.einsum('ki,kip->ip', n_noms, impacts, optimize=self.optimize_einsum)
+    p = np.einsum('ip,ij,jq->pq', abs_delta_nom, hessian, abs_delta_nom, optimize=self.optimize_einsum)
+    q = np.einsum('ip,ij,j->p'  , abs_delta_nom, hessian, n_tots - counts , optimize=self.optimize_einsum)
+    return (p,q)
+
+
+  def grad_n_exp(self, hypo : Parameters, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
+    """Non-public helper function to compute the derivatives of event yields wrt POIs
 
       Output format: 2D np.ndarray of shape `n_bins x n_pois` where `n_bins` is the
       number of Poisson or Gaussian bins (across all Poisson channels) and `n_pois` is the
       number of POIs.
 
       Args:
-         pars : parameter values at which to compute the likelihood
+         hypo : parameter values at which to compute the likelihood
          reals : all real quantities in the model (POIs and Expressions) as {name : obj} dict
          real_values: all real values in the model (POIs and Expressions) as {name : value} dict
          channel_type : 'g' for Gaussian channels, 'p' (or anything else) for Poisson channels.
@@ -319,41 +353,21 @@ class Profiler :
     # cut_k_exp applies the NP modifications, by element-wise multiplication. To match the tensor dimensions, we
     # truncate it to Poisson bins and add one more dimension ('None')
     model = self.data.model
-    absgrad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), len(model.pois), channel_type)
-    if absgrad_nom is None : return None # case of no channels of this type
-    k_exp = model.cut_k_exp(pars)[:,model.nbins_poisson:, None] if channel_type == 'g' else model.cut_k_exp(pars)[:,:model.nbins_poisson, None]
-    return (absgrad_nom * k_exp).sum(axis=0)
+    abs_grad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), len(model.pois), channel_type)
+    if abs_grad_nom is None : return None # case of no channels of this type
+    k_exp = model.cut_k_exp(hypo)[:,model.nbins_poisson:, None] if channel_type == 'g' else model.cut_k_exp(hypo)[:,:model.nbins_poisson, None]
+    return (abs_grad_nom * k_exp).sum(axis=0)
 
 
-  def relgrad_n_exp(self, grads : np.ndarray, n_exps : np.ndarray, channel_type = 'a') -> np.ndarray :
-    """Return the derivatives of event yields wrt POIs divided by the total yield
-
-      Output format: 2D np.ndarray of shape `n_bins x n_pois` where `n_bins` is the
-      number of Poisson or Gaussian bins (across all Poisson channels) and `n_pois` is the
-      number of POIs.
-
-      Args:
-         grads : the absolute gradient returned by absgrad_n_exp
-         nexps : expected bin yields (np.ndarray with shape n_samples * n_bins, over all bins)
-         channel_type : 'g' for Gaussian channels, 'p' (or anything else) for Poisson channels.
-      Returns:
-         Values of the derivatives of event yields wrt POIs divided by the total yield
-    """
-    model = self.data.model
-    n = n_exps[:,model.nbins_poisson:] if channel_type == 'g' else n_exps[:,:model.nbins_poisson]
-    n_tots = np.sum(n_exps, axis=0)  # shape = (n_bins), after summing over samples
-    return np.divide(grads, n_tots[:, None], out=np.zeros_like(grads), where=n_tots[:, None]!=0)
-
-
-  def abshess_n_exp(self, pars : Parameters, reals : dict, real_vals : dict, channel_type = 'a') -> np.ndarray :
-    """Return the second derivatives of event yields wrt POIs
+  def hess_n_exp(self, hypo : Parameters, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
+    """Non-public helper function to compute the second derivatives of event yields wrt POIs
 
       Output format: 3D np.ndarray of shape `n_bins x n_pois x n_pois` where `n_bins` is the
       number of Poisson or Gaussian bins (across all Poisson channels) and `n_pois` is the
       number of POIs.
 
       Args:
-         pars : parameter values at which to compute the likelihood
+         hypo : parameter values at which to compute the likelihood
          reals : all real quantities in the model (POIs and Expressions) as {name : obj} dict
          real_values: all real values in the model (POIs and Expressions) as {name : value} dict
          channel_type : 'g' for Gaussian channels, 'p' (or anything else) for Poisson channels.
@@ -364,30 +378,138 @@ class Profiler :
     # cut_k_exp applies the NP modifications, by element-wise multiplication. To match the tensor dimensions, we
     # truncate it to Poisson bins and add one more dimension ('None')
     model = self.data.model
-    abshess_nom = model.samples_tensor(lambda sample : sample.hessian(model.pois, reals, real_vals), (len(model.pois), len(model.pois)), channel_type)
-    if abshess_nom is None : return None # case of no channels of this type
-    k_exp = model.cut_k_exp(pars)[:,model.nbins_poisson:, None, None] if channel_type == 'g' else model.cut_k_exp(pars)[:,:model.nbins_poisson, None, None]
-    return (abshess_nom * k_exp).sum(axis=0)
+    abs_hess_nom = model.samples_tensor(lambda sample : sample.hessian(model.pois, reals, real_vals), (len(model.pois), len(model.pois)), channel_type)
+    if abs_hess_nom is None : return None # case of no channels of this type
+    k_exp = model.cut_k_exp(hypo)[:,model.nbins_poisson:, None, None] if channel_type == 'g' else model.cut_k_exp(hypo)[:,:model.nbins_poisson, None, None]
+    return (abs_hess_nom * k_exp).sum(axis=0)
 
 
-  def relhess_n_exp(self, hess : np.ndarray, n_exps : np.ndarray, channel_type = 'a') -> np.ndarray :
-    """Return the second derivatives of event yields wrt POIs divided by the total yield
+  def theta_hat_grad(self, hypo : Parameters, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
+    """"Non-public helper function to compute the derivative of the best-fit NP values wrt POIs
 
-      Output format: 3D np.ndarray of shape `n_bins x n_pois x n_pois` where `n_bins` is the
-      number of Poisson or Gaussian bins (across all Poisson channels) and `n_pois` is the
-      number of POIs.
+      Output format: 2D np.ndarray of shape `n_nps x n_pois` where `n_nps` is the
+      number of NPs and `n_pois` is the number of POIs.
 
       Args:
-         hess : the absolute Hessian returned by abshess_n_exp
-         nexps : expected bin yields (np.ndarray with shape n_samples * n_bins, over all bins)
+         hypo : parameter values at which to compute the likelihood
+         reals : all real quantities in the model (POIs and Expressions) as {name : obj} dict
+         real_values: all real values in the model (POIs and Expressions) as {name : value} dict
          channel_type : 'g' for Gaussian channels, 'p' (or anything else) for Poisson channels.
       Returns:
-         Values of the second derivatives of event yields wrt POIs divided by the total yield
+         Values of the second derivatives of event yields wrt POIs
     """
+    # samples_tensor makes a tensor with dimensions (n_samples, n_bins, npayload), and here npayload is npois
+    # cut_k_exp applies the NP modifications, by element-wise multiplication. To match the tensor dimensions, we
+    # truncate it to Poisson bins and add one more dimension ('None')
     model = self.data.model
-    n = n_exps[:,model.nbins_poisson:] if channel_type == 'g' else n_exps[:,:model.nbins_poisson]
-    n_tots = np.sum(n_exps, axis=0)  # shape = (n_bins), after summing over samples
-    return np.divide(hess, n_tots[:, None, None], out=np.zeros_like(hess), where=n_tots[:, None, None]!=0)
+    reals = model.reals()
+    real_vals = model.real_vals(hypo)
+    n_exps = model.n_exp(hypo) # shape = (n_samples, n_bins)
+    n_tots = n_exps.sum(axis=0)  # shape = (n_bins)
+    (dp, dq) = None
+    if model.nbins_poisson > 0 :
+      n_noms_p = self.slice_bins(n_noms, 'p', 1)
+      counts_p = self.slice_bins(self.data.counts, 'p')
+      impacts_p = self.slice_bins(impacts, 'p', 1)
+      abs_grads_p = self.grad_n_exp(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
+      abs_delta_grads_p = self.delta_grad(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_nps, n_pois)
+      (dp, dq) = self.grad_pq_poisson(abs_grads_p, abs_delta_grads_p, impacts_p, n_noms_p, counts_p)
+    if model.nbins_gaussian > 0 :
+      n_noms_g = self.slice_bins(n_noms, 'g', 1)
+      impacts_g = self.slice_bins(impacts, 'g', 1)
+      abs_grads_g = self.grad_n_exp(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
+      abs_delta_grads_g = self.delta_grad(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_nps, n_pois)
+      (dp_g, dq_g) = self.grad_pq_gaussian(abs_grads_g, abs_delta_grads_g, impacts_g, n_noms_g, counts_g)
+      if dp is None :
+        (dp, dq) = (dp_g, dq_g)
+      else :
+        (dp, dq) = (dp + dp_g, dq + dq_g)
+    theta_hat = self.profile(hypo)
+    dpth = np.einsum('pqa,q->pa', dp, theta_hat, optimize=self.optimize_einsum)  # shape (n_nps, n_pois)
+    dth =  np.einsum('pq,qa->pa', np.linalg.inv(self.p), dpth + dq, optimize=self.optimize_einsum) # shape (n_nps, n_pois)
+    return dth
+
+
+  def grad_pq_poisson(self, grads : np.ndarray, delta_grads : np.ndarray, impacts : np.ndarray, n_noms : np.ndarray, counts : np.ndarray) -> (np.ndarray, np.ndarray) :
+    """Non-public helper function to compute dP/dmu and dQ/dmu for Poisson channel
+
+      Args:
+         n_noms : array of nominal event yields, with shape `n_samples x n_bins`
+         counts : array of observed event yields, with shape `n_bins`
+      Returns:
+         the pair (P, Q) for Poisson channels
+    """
+    # k,l : sample indices
+    # i, j : bin indices
+    # p,q : NP indices
+    # a,b : POI indices
+    n_tots = n_noms.sum(axis=0)
+    rel_nom = self.rel_qty(n_noms, n_tots)
+    delta_noms = np.einsum('ki,kip->ip', rel_nom, impacts, optimize=self.optimize_einsum)
+    rel_grads = self.rel_qty(grads, n_tots)  # shape = (n_bins, n_pois)
+    rel_delta_grads = self.rel_qty(delta_grads_p, n_tots_p)  # shape = (n_bins, n_nps, n_pois)
+    delta_gs = rel_delta_grads - np.einsum('ip,ia->ipa', delta_noms, rel_grads) # shape = (n_bins, n_nps, n_pois). note: no actual sum!
+    dp = np.einsum('i,ipa,iq->pqa', counts, delta_gs, delta_noms, optimize=self.optimize_einsum)
+    dp += np.einsum('pqa->qpa', p)
+    dq = np.einsum('ia,ipa->pa', grads, delta_noms, optimize=self.optimize_einsum) + np.einsum('i,ipa->pa', counts - n_tots, delta_gs, optimize=self.optimize_einsum)
+    return (dp,dq)
+
+
+  def grad_pq_gaussian(self, grads : np.ndarray, delta_grads : np.ndarray, impacts : np.ndarray, n_noms : np.ndarray, counts : np.ndarray) -> (np.ndarray, np.ndarray) :
+    """Non-public helper function to compute minimization inputs for Gaussian channels
+
+      The P and Q matrices (see previous method) take separate contributions from
+      channels with Poisson and Gaussian distributions. This function
+      computes the Gaussian contributions.
+
+      The `obs` and `impacts` arguments are passed so that they can be computed
+      only once and then used twice for the Poisson and Gaussian contributions
+
+      Args:
+         n_nom : array of nominal event yields, with shape `n_samples x n_bins`
+         counts : array of observed event yields, with shape `n_bins`
+         impacts : array of NP impact values, with shape `n_samples x n_bins x n_nps`
+      Returns:
+         the pair (P, Q) for Gaussian channels
+    """
+    # k,l : sample indices
+    # i, j : bin indices
+    # p,q : NP indices
+    # a,b : POI indices
+    hessian = self.data.model.poi_hessian
+    delta_n_noms = np.einsum('ki,kip->ip', n_noms, impacts, optimize=self.optimize_einsum)
+    dp = np.einsum('ipa,ij,jq->pqa', delta_grads, hessian, delta_n_noms, optimize=self.optimize_einsum)
+    dp += np.einsum('pqa->qpa', dp)
+    dq = np.einsum('ia,ij,jp->pa', grads, hessian, delta_n_noms, optimize=self.optimize_einsum) \
+       + np.einsum('i,ij,jpa->pa', grads, hessian, delta_grads, optimize=self.optimize_einsum)
+    return (dp,dq)
+
+
+  def delta_grad_n_exp(self, hypo : Parameters, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
+    """Non-public helper function to compute the sum over samples for Delta*grad
+
+      Output format: 3D np.ndarray of shape `n_bins x n_nps x n_pois` where `n_bins` is the
+      number of Poisson or Gaussian bins (across all Poisson channels), n_nps is the number
+      of NPs and `n_pois` is the number of POIs.
+
+      Args:
+         hypo : parameter values at which to compute the likelihood
+         reals : all real quantities in the model (POIs and Expressions) as {name : obj} dict
+         real_values: all real values in the model (POIs and Expressions) as {name : value} dict
+         channel_type : 'g' for Gaussian channels, 'p' (or anything else) for Poisson channels.
+      Returns:
+         The sample sum of Delta*grad
+    """
+    # samples_tensor makes a tensor with dimensions (n_samples, n_bins, n_payload), and here n_payload is n_pois
+    # cut_k_exp applies the NP modifications, by element-wise multiplication. To match the tensor dimensions, we
+    # truncate it to Poisson bins and add one more dimension ('None')
+    model = self.data.model
+    abs_grad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), len(model.pois), channel_type)
+    if abs_grad_nom is None : return None # case of no channels of this type
+    k_exp = self.slice_bins(model.cut_k_exp(hypo), channel_type, axis=1) # shape = (n_samples, n_bins)
+    # Now we add the impacts tensor: this has dimensions `n_samples` x `n_bins` x `n_nps`
+    deltas = self.slice_bins(model.impacts, channel_type, axis=1)
+    return np.einsum('kia,ki,kip->ipa', abs_grad_nom, k_exp, deltas)
 
 
 # -------------------------------------------------------------------------
@@ -426,8 +548,8 @@ class ProfileLikelihood (Likelihood) :
       Returns:
          the profile NLL value
     """
-    pars = Parameters(self.check_pois(poi_values, array_output=True), None, pois=self.model.pois, nps=self.model.nps)
-    self.prof_nll = self.prof.profile_nll(pars)
+    hypo = Parameters(self.check_pois(poi_values, array_output=True), None, pois=self.model.pois, nps=self.model.nps)
+    self.prof_nll = self.prof.profile_nll(hypo)
     return self.prof.min_pars
 
 
@@ -495,9 +617,9 @@ class ProfileLikelihood (Likelihood) :
       Returns:
          the covariance matrix of the POIs
     """
-    pars = self.model.ref_pars.clone() # start with initial values of POIs, nominal values of NPs
-    for poi, val in pois.items() : pars.set(poi, val) # set the POIs we are given (maybe just a subset)
-    hess = self.prof.hessian(self.model.expected_pars(pars))
+    hypo = self.model.ref_pars.clone() # start with initial values of POIs, nominal values of NPs
+    for poi, val in pois.items() : hypo.set(poi, val) # set the POIs we are given (maybe just a subset)
+    hess = self.prof.hessian(self.model.expected_pars(hypo))
     hess = self.truncate_to_pois(hess, pois)
     try:
       return np.linalg.inv(hess)
@@ -508,5 +630,5 @@ class ProfileLikelihood (Likelihood) :
   def plot(self, pois : dict, channel_names : str = None, only : list = None, exclude : list = None,
            canvas : tuple = (None, None), labels : bool = True, stack : bool = False, figsize=(8,6),
            bin_width : float = None, logy : bool = False, legend : bool = True) :
-    return self.model.plot(self.model.expected_pars(pois), data=self.data, channel_names=channel_names, only=only, exclude=exclude,
+    return self.model.plot(self.model.expected_hypo(pois), data=self.data, channel_names=channel_names, only=only, exclude=exclude,
                            canvas=canvas, labels=labels, stack=stacj, figsize=figsize, bin_width=bin_width, logy=logy, legend=legend)
