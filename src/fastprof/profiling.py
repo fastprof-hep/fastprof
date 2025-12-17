@@ -294,13 +294,13 @@ class Profiler :
     # k,l : sample indices
     # p,q : NP indices
     n_tots = n_noms.sum(axis=0)
-    rel_nom = self.rel_qty(n_noms, n_tots)
-    delta_noms = np.einsum('ki,kip->ip', rel_nom, impacts, optimize=self.optimize_einsum)
+    rel_noms = np.divide(n_noms, n_tots[None,:], out=np.zeros_like(n_noms), where=n_tots[None,:]!=0)
+    delta_noms = np.einsum('ki,kip->ip', rel_noms, impacts, optimize=self.optimize_einsum)
     if self.verbosity > 5 :
       print('== Profiler: using Poisson profile matrices')
       print('n_tots = \n', n_tots)
-      print('rel_nom = \n', ratio_nom)
-      print('delta_nom = \n', delta_nom)
+      print('rel_noms = \n', rel_noms)
+      print('delta_nom = \n', delta_noms)
     p = np.einsum('i,ia,ib->ab', counts, delta_noms, delta_noms, optimize=self.optimize_einsum)
     q = np.einsum('i,ia->a', n_tots - counts, delta_noms, optimize=self.optimize_einsum)
     return (p,q)
@@ -444,8 +444,8 @@ class Profiler :
     # p,q : NP indices
     # a,b : POI indices
     n_tots = n_noms.sum(axis=0)
-    rel_nom = self.rel_qty(n_noms, n_tots)
-    delta_noms = np.einsum('ki,kip->ip', rel_nom, impacts, optimize=self.optimize_einsum)
+    rel_noms = np.divide(n_noms, n_tots[None,:], out=np.zeros_like(n_noms), where=n_tots[None,:]!=0)
+    delta_noms = np.einsum('ki,kip->ip', rel_noms, impacts, optimize=self.optimize_einsum)
     rel_grads = self.rel_qty(grads, n_tots)  # shape = (n_bins, n_pois)
     rel_delta_grads = self.rel_qty(delta_grads_p, n_tots_p)  # shape = (n_bins, n_nps, n_pois)
     delta_gs = rel_delta_grads - np.einsum('ip,ia->ipa', delta_noms, rel_grads) # shape = (n_bins, n_nps, n_pois). note: no actual sum!
