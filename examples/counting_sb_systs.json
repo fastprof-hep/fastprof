@@ -1,0 +1,62 @@
+{
+   "model": {
+      "name": "counting_sb_systs",
+      "POIs": [
+         {
+            "name": "nsig",
+            "min_value": 0,
+            "max_value": 10,
+            "initial_value": 3
+         }
+      ],
+      "NPs": [
+         {
+            "name": "np_eff",
+            "nominal_value": 0,
+            "constraint": 1,
+            "aux_obs": "aux_eff"
+         },
+         {
+            "name": "np_bkg",
+            "nominal_value": 2,
+            "constraint": 0.5,
+            "aux_obs": "aux_bkg"
+         }
+      ],
+      "channels": [
+         {
+            "name": "SR",
+            "samples": [
+               {
+                  "name": "Signal",
+                  "norm": "nsig",
+                  "impacts" : { "np_eff" : 0.2 }
+               },
+               {
+                  "name": "Background",
+                  "norm": "np_bkg"
+               }
+            ]
+         }
+      ]
+   },
+
+   "data": {
+      "channels": [
+         {
+            "name"  : "SR",
+            "counts": 5
+         }
+      ],
+      "aux_obs": [
+         {
+            "name": "aux_eff",
+            "value": 0
+         },
+         {
+            "name": "aux_bkg",
+            "value": 2
+         }
+      ]
+   }
+}
