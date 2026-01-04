@@ -139,21 +139,21 @@ class Profiler :
     model = self.data.model
     reals = model.reals()
     real_vals = model.real_vals(hypo)
-    n_exps = model.n_exp(hypo) # shape = (n_samples, n_bins)
-    n_tots = n_exps.sum(axis=0)  # shape = (n_bins)
+    n_noms = model.n_exp(hypo) # shape = (n_samples, n_bins)
+    n_tots = n_noms.sum(axis=0)  # shape = (n_bins)
     grad_p = None
     grad_g = None
     if model.nbins_poisson > 0 :
       n_tots_p = self.slice_bins(n_tots, 'p')
       counts_p = self.slice_bins(self.data.counts, 'p')
-      abs_grads_p = self.grad_n_exp(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
-      rel_grads_p = self.rel_qty(abs_grads_p, n_tots_p) # shape = (n_bins, n_pois)
-      grad_p = abs_grads_p.sum(axis=0) - np.einsum('ia,i->a', rel_grads_p, counts_p)
+      grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
+      rel_grads_p = self.rel_qty(grad_poi_p, n_tots_p) # shape = (n_bins, n_pois)
+      grad_p = grad_poi_p.sum(axis=0) - np.einsum('ia,i->a', rel_grads_p, counts_p)
     if model.nbins_gaussian > 0 :
       n_tots_g = self.slice_bins(n_tots, 'g')
       counts_g = self.slice_bins(self.data.counts, 'g')
-      abs_grads_g = self.grad_n_exp(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
-      grad_g = np.einsum('ia,ij,j->a', abs_grads_g, model.poi_hessian, n_tots_g - counts_g)
+      grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
+      grad_g = np.einsum('ia,ij,j->a', grad_poi_g, model.poi_hessian, n_tots_g - counts_g)
       if grad_p is None : return grad_g
     if grad_g is None : return grad_p
     return grad_p + grad_g
@@ -178,25 +178,44 @@ class Profiler :
     model = self.data.model
     reals = model.reals()
     real_vals = model.real_vals(hypo)
-    n_exps = model.n_exp(hypo) # shape = (n_samples, n_bins)
-    n_tots = n_exps.sum(axis=0)  # shape = (n_bins)
+    n_noms = model.n_exp(hypo) # shape = (n_samples, n_bins)
+    n_tots = n_noms.sum(axis=0)  # shape = (n_bins)
+    theta_hat = self.profile(hypo).np_values
+    impacts = model.impacts
     hess_p = None
     hess_g = None
+    grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
+    grad_poi_g = self.grad_poi(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
+    hess_poi_np_p = self.hess_poi_np(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_nps, n_pois)
+    hess_poi_np_g = self.hess_poi_np(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_nps, n_pois)
+    n_noms_p = self.slice_bins(n_noms, 'p', 1)
+    n_noms_g = self.slice_bins(n_noms, 'g', 1)
+    n_tots_p = self.slice_bins(n_tots, 'p')
+    n_tots_g = self.slice_bins(n_tots, 'g')
+    rel_noms_p = np.divide(n_noms_p, n_tots_p[None,:], out=np.zeros_like(n_noms), where=n_tots_p[None,:]!=0)
+    delta_noms_p = np.einsum('ki,kip->ip', rel_noms_p, self.slice_bins(impacts, 'p', 1), optimize=self.optimize_einsum)
+    delta_n_noms_g = np.einsum('ki,kip->ip', n_noms_g, self.slice_bins(impacts, 'g', 1), optimize=self.optimize_einsum)
+    dth = self.theta_hat_grad(theta_hat, grad_poi_p, hess_poi_np_p, grad_poi_g, hess_poi_np_g, delta_noms_p, delta_n_noms_g, impacts, n_noms_p, n_noms_g)
     if model.nbins_poisson > 0 :
-      n_tots_p = self.slice_bins(n_tots, 'p')
       counts_p = self.slice_bins(self.data.counts, 'p')
-      abs_grads_p = self.grad_n_exp(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
-      rel_grads_p = self.rel_qty(abs_grads_p, n_tots_p)  # shape = (n_bins, n_pois)
-      abs_hess_p  = self.hess_n_exp(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois, n_pois)
-      rel_hess_p  = self.rel_qty(abs_hess_p , n_tots_p)  # shape = (n_bins, n_pois, n_pois)
-      hess_p = (abs_hess_p - (rel_hess_p - rel_grads_p[:, :, None]*rel_grads_p[:, None, :])*counts_p[:, None, None]).sum(axis=0)
+      rel_grad_p = self.rel_qty(grad_poi_p, n_tots_p)  # shape = (n_bins, n_pois)
+      hess_pois_p = self.hess_pois(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois, n_pois)
+      rel_hess_pois_p  = self.rel_qty(hess_pois_p, n_tots_p)  # shape = (n_bins, n_pois, n_pois)
+      rel_hess_poi_np_p  = self.rel_qty(hess_poi_np_p, n_tots_p)  # shape = (n_bins, n_nps, n_pois)
+      hess_p  = hess_pois_p.sum(axis=0)
+      hess_p -= np.einsum('iab,i->ab', rel_hess_pois_p, counts_p, optimize=self.optimize_einsum)
+      hess_p += np.einsum('ia,ib,i->ab', rel_grad_p, rel_grad_p, counts_p, optimize=self.optimize_einsum)
+      hess_p += np.einsum('pa,ipb,i->ab', dth, rel_hess_poi_np_p, n_tots_p - counts_p, optimize=self.optimize_einsum)
+      hess_p -= np.einsum('pa,ib,ip->ab', dth, rel_grad_p, delta_noms_p, optimize=self.optimize_einsum)
     if model.nbins_gaussian > 0 :
-      n_tots_g = self.slice_bins(n_tots, 'g')
       counts_g = self.slice_bins(self.data.counts, 'g')
-      abs_grads_p = self.grad_n_exp(hypo, reals, real_vals)  # shape = (n_bins, n_pois)
-      abs_hess_g  = self.hess_n_exp(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois, n_pois)
-      hess_g = np.einsum('iab,ij,j->ab', abs_hess_g, model.poi_hessian, n_tots_g - counts_g) \
-             + np.einsum('ia,ij,jb->ab', abs_grad_g, model.poi_hessian, abs_grad_g)
+      impacts_g = self.slice_bins(impacts, 'g', 1)
+      hess_pois_g = self.hess_pois(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois, n_pois)
+      hess_g  = np.einsum('iab,ij,j->ab', hess_pois_g, model.poi_hessian, n_tots_g - counts_g, optimize=self.optimize_einsum)
+      hess_g += np.einsum('ia,ij,jb->ab', grad_poi_g, model.poi_hessian, grad_poi_g, optimize=self.optimize_einsum)
+      hess_g += np.einsum('pa,ibp,ij,j->ab', dth, hess_poi_np_g, model.poi_hessian, n_tots_p - counts_p, optimize=self.optimize_einsum)
+      hess_g += np.einsum('pa,ib,ij,jp->ab', dth, grad_poi_g, model.poi_hessian, delta_n_noms_g, optimize=self.optimize_einsum)
+      hess_g += np.einsum('ab->ba', hess_g, optimize=self.optimize_einsum)
       if hess_p is None : return hess_g
     if hess_g is None : return hess_p
     return hess_p + hess_g
@@ -328,13 +347,13 @@ class Profiler :
     # a,b,c : NP indices
     n_tots = n_noms.sum(axis=0)
     hessian = self.data.model.poi_hessian
-    abs_delta_nom = np.einsum('ki,kip->ip', n_noms, impacts, optimize=self.optimize_einsum)
-    p = np.einsum('ip,ij,jq->pq', abs_delta_nom, hessian, abs_delta_nom, optimize=self.optimize_einsum)
-    q = np.einsum('ip,ij,j->p'  , abs_delta_nom, hessian, n_tots - counts , optimize=self.optimize_einsum)
+    delta_nom = np.einsum('ki,kip->ip', n_noms, impacts, optimize=self.optimize_einsum)
+    p = np.einsum('ip,ij,jq->pq', delta_nom, hessian, delta_nom, optimize=self.optimize_einsum)
+    q = np.einsum('ip,ij,j->p'  , delta_nom, hessian, n_tots - counts , optimize=self.optimize_einsum)
     return (p,q)
 
 
-  def grad_n_exp(self, hypo : Parameters, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
+  def grad_poi(self, hypo : Parameters, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
     """Non-public helper function to compute the derivatives of event yields wrt POIs
 
       Output format: 2D np.ndarray of shape `n_bins x n_pois` where `n_bins` is the
@@ -353,13 +372,13 @@ class Profiler :
     # cut_k_exp applies the NP modifications, by element-wise multiplication. To match the tensor dimensions, we
     # truncate it to Poisson bins and add one more dimension ('None')
     model = self.data.model
-    abs_grad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), len(model.pois), channel_type)
-    if abs_grad_nom is None : return None # case of no channels of this type
+    grad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), len(model.pois), channel_type)
+    if grad_nom is None : return None # case of no channels of this type
     k_exp = model.cut_k_exp(hypo)[:,model.nbins_poisson:, None] if channel_type == 'g' else model.cut_k_exp(hypo)[:,:model.nbins_poisson, None]
-    return (abs_grad_nom * k_exp).sum(axis=0)
+    return (grad_nom * k_exp).sum(axis=0)
 
 
-  def hess_n_exp(self, hypo : Parameters, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
+  def hess_pois(self, hypo : Parameters, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
     """Non-public helper function to compute the second derivatives of event yields wrt POIs
 
       Output format: 3D np.ndarray of shape `n_bins x n_pois x n_pois` where `n_bins` is the
@@ -378,59 +397,45 @@ class Profiler :
     # cut_k_exp applies the NP modifications, by element-wise multiplication. To match the tensor dimensions, we
     # truncate it to Poisson bins and add one more dimension ('None')
     model = self.data.model
-    abs_hess_nom = model.samples_tensor(lambda sample : sample.hessian(model.pois, reals, real_vals), (len(model.pois), len(model.pois)), channel_type)
-    if abs_hess_nom is None : return None # case of no channels of this type
+    hess_nom = model.samples_tensor(lambda sample : sample.hessian(model.pois, reals, real_vals), (len(model.pois), len(model.pois)), channel_type)
+    if hess_nom is None : return None # case of no channels of this type
     k_exp = model.cut_k_exp(hypo)[:,model.nbins_poisson:, None, None] if channel_type == 'g' else model.cut_k_exp(hypo)[:,:model.nbins_poisson, None, None]
-    return (abs_hess_nom * k_exp).sum(axis=0)
+    return (hess_nom * k_exp).sum(axis=0)
 
 
-  def theta_hat_grad(self, hypo : Parameters, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
+  def theta_hat_grad(self, theta_hat : np.ndarray, grads_p : np.ndarray, hess_poi_nps_p : np.ndarray, grads_g : np.ndarray, hess_poi_nps_g : np.ndarray,
+                     delta_noms_p : np.ndarray, delta_n_noms_g : np.ndarray, impacts : np.ndarray, n_noms_p : np.ndarray, n_noms_g : np.ndarray) -> np.ndarray :
     """"Non-public helper function to compute the derivative of the best-fit NP values wrt POIs
 
       Output format: 2D np.ndarray of shape `n_nps x n_pois` where `n_nps` is the
       number of NPs and `n_pois` is the number of POIs.
 
       Args:
-         hypo : parameter values at which to compute the likelihood
-         reals : all real quantities in the model (POIs and Expressions) as {name : obj} dict
-         real_values: all real values in the model (POIs and Expressions) as {name : value} dict
-         channel_type : 'g' for Gaussian channels, 'p' (or anything else) for Poisson channels.
       Returns:
-         Values of the second derivatives of event yields wrt POIs
+         Values of dtheta/dPOI (shape `n_nps x n_pois`)
     """
     # samples_tensor makes a tensor with dimensions (n_samples, n_bins, npayload), and here npayload is npois
     # cut_k_exp applies the NP modifications, by element-wise multiplication. To match the tensor dimensions, we
     # truncate it to Poisson bins and add one more dimension ('None')
     model = self.data.model
-    reals = model.reals()
-    real_vals = model.real_vals(hypo)
-    n_exps = model.n_exp(hypo) # shape = (n_samples, n_bins)
-    n_tots = n_exps.sum(axis=0)  # shape = (n_bins)
-    (dp, dq) = None
+    (dp, dq) = (None, None)
     if model.nbins_poisson > 0 :
-      n_noms_p = self.slice_bins(n_noms, 'p', 1)
       counts_p = self.slice_bins(self.data.counts, 'p')
       impacts_p = self.slice_bins(impacts, 'p', 1)
-      abs_grads_p = self.grad_n_exp(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
-      abs_delta_grads_p = self.delta_grad(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_nps, n_pois)
-      (dp, dq) = self.grad_pq_poisson(abs_grads_p, abs_delta_grads_p, impacts_p, n_noms_p, counts_p)
+      (dp, dq) = self.grad_pq_poisson(grads_p, hess_poi_nps_p, delta_noms_p, n_noms_p, counts_p)
     if model.nbins_gaussian > 0 :
-      n_noms_g = self.slice_bins(n_noms, 'g', 1)
       impacts_g = self.slice_bins(impacts, 'g', 1)
-      abs_grads_g = self.grad_n_exp(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
-      abs_delta_grads_g = self.delta_grad(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_nps, n_pois)
-      (dp_g, dq_g) = self.grad_pq_gaussian(abs_grads_g, abs_delta_grads_g, impacts_g, n_noms_g, counts_g)
+      (dp_g, dq_g) = self.grad_pq_gaussian(grads_g, hess_poi_nps_g, impacts_g, delta_n_noms_g, counts_g)
       if dp is None :
         (dp, dq) = (dp_g, dq_g)
       else :
         (dp, dq) = (dp + dp_g, dq + dq_g)
-    theta_hat = self.profile(hypo)
     dpth = np.einsum('pqa,q->pa', dp, theta_hat, optimize=self.optimize_einsum)  # shape (n_nps, n_pois)
     dth =  np.einsum('pq,qa->pa', np.linalg.inv(self.p), dpth + dq, optimize=self.optimize_einsum) # shape (n_nps, n_pois)
     return dth
 
 
-  def grad_pq_poisson(self, grads : np.ndarray, delta_grads : np.ndarray, impacts : np.ndarray, n_noms : np.ndarray, counts : np.ndarray) -> (np.ndarray, np.ndarray) :
+  def grad_pq_poisson(self, grads : np.ndarray, hess_poi_nps : np.ndarray, delta_noms : np.ndarray, n_noms : np.ndarray, counts : np.ndarray) -> (np.ndarray, np.ndarray) :
     """Non-public helper function to compute dP/dmu and dQ/dmu for Poisson channel
 
       Args:
@@ -444,18 +449,17 @@ class Profiler :
     # p,q : NP indices
     # a,b : POI indices
     n_tots = n_noms.sum(axis=0)
-    rel_noms = np.divide(n_noms, n_tots[None,:], out=np.zeros_like(n_noms), where=n_tots[None,:]!=0)
-    delta_noms = np.einsum('ki,kip->ip', rel_noms, impacts, optimize=self.optimize_einsum)
     rel_grads = self.rel_qty(grads, n_tots)  # shape = (n_bins, n_pois)
-    rel_delta_grads = self.rel_qty(delta_grads_p, n_tots_p)  # shape = (n_bins, n_nps, n_pois)
-    delta_gs = rel_delta_grads - np.einsum('ip,ia->ipa', delta_noms, rel_grads) # shape = (n_bins, n_nps, n_pois). note: no actual sum!
+    rel_hess_poi_nps = self.rel_qty(hess_poi_nps, n_tots)  # shape = (n_bins, n_nps, n_pois)
+    delta_gs = rel_hess_poi_nps - np.einsum('ip,ia->ipa', delta_noms, rel_grads) # shape = (n_bins, n_nps, n_pois). note: no actual sum!
     dp = np.einsum('i,ipa,iq->pqa', counts, delta_gs, delta_noms, optimize=self.optimize_einsum)
-    dp += np.einsum('pqa->qpa', p)
-    dq = np.einsum('ia,ipa->pa', grads, delta_noms, optimize=self.optimize_einsum) + np.einsum('i,ipa->pa', counts - n_tots, delta_gs, optimize=self.optimize_einsum)
+    dp += np.einsum('pqa->qpa', dp)
+    dq  = np.einsum('ia,ip->pa', grads, delta_noms, optimize=self.optimize_einsum)
+    dq += np.einsum('i,ipa->pa', counts - n_tots, delta_gs, optimize=self.optimize_einsum)
     return (dp,dq)
 
 
-  def grad_pq_gaussian(self, grads : np.ndarray, delta_grads : np.ndarray, impacts : np.ndarray, n_noms : np.ndarray, counts : np.ndarray) -> (np.ndarray, np.ndarray) :
+  def grad_pq_gaussian(self, grads : np.ndarray, hess_poi_nps : np.ndarray, impacts : np.ndarray, delta_n_noms : np.ndarray, counts : np.ndarray) -> (np.ndarray, np.ndarray) :
     """Non-public helper function to compute minimization inputs for Gaussian channels
 
       The P and Q matrices (see previous method) take separate contributions from
@@ -477,15 +481,14 @@ class Profiler :
     # p,q : NP indices
     # a,b : POI indices
     hessian = self.data.model.poi_hessian
-    delta_n_noms = np.einsum('ki,kip->ip', n_noms, impacts, optimize=self.optimize_einsum)
-    dp = np.einsum('ipa,ij,jq->pqa', delta_grads, hessian, delta_n_noms, optimize=self.optimize_einsum)
+    dp = np.einsum('ipa,ij,jq->pqa', hess_poi_nps, hessian, delta_n_noms, optimize=self.optimize_einsum)
     dp += np.einsum('pqa->qpa', dp)
     dq = np.einsum('ia,ij,jp->pa', grads, hessian, delta_n_noms, optimize=self.optimize_einsum) \
-       + np.einsum('i,ij,jpa->pa', grads, hessian, delta_grads, optimize=self.optimize_einsum)
+       + np.einsum('i,ij,jpa->pa', grads, hessian, hess_poi_nps, optimize=self.optimize_einsum)
     return (dp,dq)
 
 
-  def delta_grad_n_exp(self, hypo : Parameters, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
+  def hess_poi_np(self, hypo : Parameters, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
     """Non-public helper function to compute the sum over samples for Delta*grad
 
       Output format: 3D np.ndarray of shape `n_bins x n_nps x n_pois` where `n_bins` is the
@@ -504,12 +507,12 @@ class Profiler :
     # cut_k_exp applies the NP modifications, by element-wise multiplication. To match the tensor dimensions, we
     # truncate it to Poisson bins and add one more dimension ('None')
     model = self.data.model
-    abs_grad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), len(model.pois), channel_type)
-    if abs_grad_nom is None : return None # case of no channels of this type
+    grad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), len(model.pois), channel_type)
+    if grad_nom is None : return None # case of no channels of this type
     k_exp = self.slice_bins(model.cut_k_exp(hypo), channel_type, axis=1) # shape = (n_samples, n_bins)
     # Now we add the impacts tensor: this has dimensions `n_samples` x `n_bins` x `n_nps`
     deltas = self.slice_bins(model.impacts, channel_type, axis=1)
-    return np.einsum('kia,ki,kip->ipa', abs_grad_nom, k_exp, deltas)
+    return np.einsum('kia,ki,kip->ipa', grad_nom, k_exp, deltas)
 
 
 # -------------------------------------------------------------------------
