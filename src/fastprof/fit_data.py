@@ -374,8 +374,9 @@ class Raster(Serializable) :
     Returns:
       the list of POIs, or None
     """
-    if len(hypos) <= 1 : return []
+    if len(hypos) == 0 : return []
     pois = list(hypos[0].keys())
+    if len(pois) == 1 : return pois
     if any([ list(hypo.keys()) != pois for hypo in hypos[1:] ]) : return []
     return pois
 

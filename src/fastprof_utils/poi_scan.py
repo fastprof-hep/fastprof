@@ -27,7 +27,7 @@ def make_parser() :
   parser.add_argument("-d", "--data-file"     , type=str  , default=None     , help="Use the dataset stored in the specified markup file")
   parser.add_argument("-r", "--reparam"       , type=str  , default=None     , help="Specify a reparameterization applied to the model")
   parser.add_argument("-a", "--asimov"        , type=str  , default=None     , help="Use an Asimov dataset for the specified POI values (format: 'poi1=xx,poi2=yy'")
-  parser.add_argument("-y", "--hypos"         , type=str  , required=True    , help="List of POI hypothesis values (poi1=val1,poi2=val2#...)")
+  parser.add_argument("-y", "--hypos"         , type=str  , required=True    , help="List of POI hypothesis values (poi1=val1,poi2=val2#..., val1X a number or min:max:nvals[+])")
   parser.add_argument("-c", "--cl"            , type=str  , default="1"      , help="Confidence levels at which to compute the limit, either integers (nsigmas) or floats (CL)")
   parser.add_argument("-o", "--output-file"   , type=str  , required=True    , help="Name of output file")
   parser.add_argument("-x", "--overwrite"     , action='store_true'          , help="Force a repeat of the computation, ignoring data in output file if it already exists.")
@@ -60,9 +60,9 @@ def run(argv = None) :
   llh = make_llh(options)
   set_pois(llh, options)
   hypos = make_hypos(llh, options)
-  
   raster = try_loading_results(llh, raster_file, options, hypos)
   if options.hypos is None : hypos = [ hypo for hypo in raster.lrs ]
+  print('njpb', hypos)
   pois = Raster.have_compatible_pois(hypos)
   if pois is None : raise ValueError("Hypotheses '%s' are not compatible (different POIs or different POI ordering)." % ', '.join([str(hypo) for hypo in hypos]))
   if options.verbosity > 1 : 
@@ -100,7 +100,7 @@ def run(argv = None) :
   if len(linestyles) < len(cl_values) : linestyles.extend([linestyles[-1]]*(len(cl_values) - len(linestyles)))
   if len(linestyles) > len(cl_values) : linestyles = linestyles[:len(cl_values)]
   first = True
-  
+
   if len(pois) == 1 :
     poi_name = pois[0]
     if not options.batch_mode :
@@ -108,9 +108,9 @@ def run(argv = None) :
       fig1, ax1 = plt.subplots(constrained_layout=True)
     for cl, linestyle in zip(cl_values, linestyles) :
       poi_scan = PLRScan1D(raster, 'tmu', name='PLR Scan for %s' % poi_name, ts_name='t_{\\mu}', nsigmas=int(cl) if cl.is_integer() else None, cl=cl if not cl.is_integer() else None)
-      interval = poi_scan.interval(print_result=True)
+      interval = poi_scan.interval(print_result=True) if len(hypos) > 1 else None
       # Plot results
-      if not options.batch_mode :
+      if not options.batch_mode and len(hypos) > 1 :
         #poi_scan.plot(plt, marker='b', linestyle=linestyle, label='PRL_smooth', smooth=100)
         poi_scan.plot(fig1, linestyle=linestyle, label='tmu interpolation', smooth=100)
         poi_scan.plot(fig1, marker=options.marker, linestyle='None')
