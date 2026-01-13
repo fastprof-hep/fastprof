@@ -251,6 +251,7 @@ class ExpressionNorm(Serializable) :
 
   type_str = 'expression'
 
+
   def __init__(self, expr_name : str = '') :
     """Create a new ExpressionNorm object
     
@@ -258,7 +259,8 @@ class ExpressionNorm(Serializable) :
       expr_name : name of the model expression that defines the norm value
     """
     self.expr_name = expr_name
-  
+
+
   def implicit_impact(self, par : ModelNP, reals : dict, real_vals : dict) -> list :
     """Provide the NP variations that are implicit in the norm
 
@@ -278,6 +280,7 @@ class ExpressionNorm(Serializable) :
     rel_var = par.variation*self.gradient({ par.name : par }, reals, real_vals)[0]/par.nominal_value if par.nominal_value != 0 else 0
     return rel_var
 
+
   def value(self, real_vals : dict) -> float :
     """Compute the overall normalization factor
 
@@ -291,6 +294,7 @@ class ExpressionNorm(Serializable) :
     if not self.expr_name in real_vals :
       raise KeyError("Cannot compute normalization as the value of the unknown expression '%s'. Known parameters are as follows: %s" % (self.expr_name, str(real_vals)))
     return real_vals[self.expr_name]
+
 
   def gradient(self, pars : dict, reals : dict, real_vals : dict) -> np.array :
     """Compute the gradient of the normalization wrt parameters
@@ -309,6 +313,7 @@ class ExpressionNorm(Serializable) :
     """
     return reals[self.expr_name].gradient(pars, reals, real_vals)
 
+
   def hessian(self, pars : dict, reals : dict, real_vals : dict) -> np.array :
     """Compute the Hessian of the expression wrt parameters
 
@@ -326,6 +331,7 @@ class ExpressionNorm(Serializable) :
     """
     return reals[self.expr_name].hessian(pars, reals, real_vals)
 
+
   def load_dict(self, sdict : dict) -> 'ExpressionNorm' :
     """Load object information from a dictionary of markup data
 
@@ -338,6 +344,7 @@ class ExpressionNorm(Serializable) :
     self.expr_name = self.load_field('norm', sdict, '', str)
     return self
 
+
   def fill_dict(self, sdict : dict) :
     """Save information to a dictionary of markup data
 
@@ -345,6 +352,7 @@ class ExpressionNorm(Serializable) :
          sdict: A dictionary containing markup data
     """
     sdict['norm'] = self.expr_name
+
 
   def __str__(self) -> str :
     """Provide a description string
