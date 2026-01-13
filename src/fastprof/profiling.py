@@ -90,7 +90,7 @@ class Profiler :
       deltas = scipy.linalg.solve(self.p, self.q, assume_a='sym')
       # deltas = scipy.sparse.linalg.cg(self.p, self.q)[0]
       # deltas = np.linalg.inv(self.p).dot(self.q)
-    nps = hypo.np_values - deltas
+    nps = hypo.np_values + deltas
     self.min_deltas = Parameters(hypo.poi_values, deltas, self.data.model.pois, self.data.model.nps)
     self.min_pars   = Parameters(hypo.poi_values, nps   , self.data.model.pois, self.data.model.nps)
     if self.verbosity > 2 :
@@ -148,12 +148,12 @@ class Profiler :
       counts_p = self.slice_bins(self.data.counts, 'p')
       grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
       rel_grads_p = self.rel_qty(grad_poi_p, n_tots_p) # shape = (n_bins, n_pois)
-      grad_p = grad_poi_p.sum(axis=0) - np.einsum('ia,i->a', rel_grads_p, counts_p)
+      grad_p = 2*(grad_poi_p.sum(axis=0) - np.einsum('ia,i->a', rel_grads_p, counts_p))
     if model.nbins_gaussian > 0 :
       n_tots_g = self.slice_bins(n_tots, 'g')
       counts_g = self.slice_bins(self.data.counts, 'g')
       grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
-      grad_g = np.einsum('ia,ij,j->a', grad_poi_g, model.poi_hessian, n_tots_g - counts_g)
+      grad_g = 2*(np.einsum('ia,ij,j->a', grad_poi_g, model.poi_hessian, n_tots_g - counts_g))
       if grad_p is None : return grad_g
     if grad_g is None : return grad_p
     return grad_p + grad_g
@@ -206,7 +206,7 @@ class Profiler :
       hess_p -= np.einsum('iab,i->ab', rel_hess_pois_p, counts_p, optimize=self.optimize_einsum)
       hess_p += np.einsum('ia,ib,i->ab', rel_grad_p, rel_grad_p, counts_p, optimize=self.optimize_einsum)
       hess_p += np.einsum('pa,ipb,i->ab', dth, rel_hess_poi_np_p, n_tots_p - counts_p, optimize=self.optimize_einsum)
-      hess_p -= np.einsum('pa,ib,ip->ab', dth, rel_grad_p, delta_noms_p, optimize=self.optimize_einsum)
+      hess_p -= np.einsum('pa,ib,ip,i->ab', dth, rel_grad_p, delta_noms_p, counts_p, optimize=self.optimize_einsum)
     if model.nbins_gaussian > 0 :
       counts_g = self.slice_bins(self.data.counts, 'g')
       impacts_g = self.slice_bins(impacts, 'g', 1)
@@ -282,13 +282,13 @@ class Profiler :
       else :
         (p, q) = (p + p_g, q + q_g)
     p_gam = p + model.constraint_hessian
-    q_gam = q + model.constraint_hessian.dot(hypo.np_values - self.data.aux_obs)
+    q_gam = q + model.constraint_hessian.dot(self.data.aux_obs - hypo.np_values)
     if self.verbosity > 4 :
       print('== Profiler: using profile matrices')
       print('P   = \n', p)
       print('G   = \n', model.constraint_hessian)
       print('Q   = \n', q)
-      print('G.a = \n', model.constraint_hessian.dot(hypo.np_values - self.data.aux_obs))
+      print('G.a = \n', model.constraint_hessian.dot(self.data.aux_obs - hypo.np_values))
     return (p_gam,q_gam)
 
 
@@ -321,7 +321,7 @@ class Profiler :
       print('rel_noms = \n', rel_noms)
       print('delta_nom = \n', delta_noms)
     p = np.einsum('i,ia,ib->ab', counts, delta_noms, delta_noms, optimize=self.optimize_einsum)
-    q = np.einsum('i,ia->a', n_tots - counts, delta_noms, optimize=self.optimize_einsum)
+    q = np.einsum('i,ia->a', counts - n_tots, delta_noms, optimize=self.optimize_einsum)
     return (p,q)
 
 
@@ -349,7 +349,7 @@ class Profiler :
     hessian = self.data.model.poi_hessian
     delta_nom = np.einsum('ki,kip->ip', n_noms, impacts, optimize=self.optimize_einsum)
     p = np.einsum('ip,ij,jq->pq', delta_nom, hessian, delta_nom, optimize=self.optimize_einsum)
-    q = np.einsum('ip,ij,j->p'  , delta_nom, hessian, n_tots - counts , optimize=self.optimize_einsum)
+    q = np.einsum('ip,ij,j->p'  , delta_nom, hessian, counts - n_tots, optimize=self.optimize_einsum)
     return (p,q)
 
 
@@ -372,7 +372,7 @@ class Profiler :
     # cut_k_exp applies the NP modifications, by element-wise multiplication. To match the tensor dimensions, we
     # truncate it to Poisson bins and add one more dimension ('None')
     model = self.data.model
-    grad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), len(model.pois), channel_type)
+    grad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), (len(model.pois),), channel_type)
     if grad_nom is None : return None # case of no channels of this type
     k_exp = model.cut_k_exp(hypo)[:,model.nbins_poisson:, None] if channel_type == 'g' else model.cut_k_exp(hypo)[:,:model.nbins_poisson, None]
     return (grad_nom * k_exp).sum(axis=0)
@@ -414,9 +414,6 @@ class Profiler :
       Returns:
          Values of dtheta/dPOI (shape `n_nps x n_pois`)
     """
-    # samples_tensor makes a tensor with dimensions (n_samples, n_bins, npayload), and here npayload is npois
-    # cut_k_exp applies the NP modifications, by element-wise multiplication. To match the tensor dimensions, we
-    # truncate it to Poisson bins and add one more dimension ('None')
     model = self.data.model
     (dp, dq) = (None, None)
     if model.nbins_poisson > 0 :
@@ -431,7 +428,7 @@ class Profiler :
       else :
         (dp, dq) = (dp + dp_g, dq + dq_g)
     dpth = np.einsum('pqa,q->pa', dp, theta_hat, optimize=self.optimize_einsum)  # shape (n_nps, n_pois)
-    dth =  np.einsum('pq,qa->pa', np.linalg.inv(self.p), dpth + dq, optimize=self.optimize_einsum) # shape (n_nps, n_pois)
+    dth = scipy.linalg.solve(self.p, -dpth + dq, assume_a='sym')
     return dth
 
 
@@ -452,10 +449,10 @@ class Profiler :
     rel_grads = self.rel_qty(grads, n_tots)  # shape = (n_bins, n_pois)
     rel_hess_poi_nps = self.rel_qty(hess_poi_nps, n_tots)  # shape = (n_bins, n_nps, n_pois)
     delta_gs = rel_hess_poi_nps - np.einsum('ip,ia->ipa', delta_noms, rel_grads) # shape = (n_bins, n_nps, n_pois). note: no actual sum!
-    dp = np.einsum('i,ipa,iq->pqa', counts, delta_gs, delta_noms, optimize=self.optimize_einsum)
+    dp  = np.einsum('i,ipa,iq->pqa', counts, delta_gs, delta_noms, optimize=self.optimize_einsum)
     dp += np.einsum('pqa->qpa', dp)
-    dq  = np.einsum('ia,ip->pa', grads, delta_noms, optimize=self.optimize_einsum)
-    dq += np.einsum('i,ipa->pa', counts - n_tots, delta_gs, optimize=self.optimize_einsum)
+    dq  = np.einsum('i,ipa->pa', counts - n_tots, rel_hess_poi_nps, optimize=self.optimize_einsum)
+    dq -= np.einsum('i,ia,ip->pa', counts, rel_grads, delta_noms, optimize=self.optimize_einsum)
     return (dp,dq)
 
 
@@ -507,7 +504,7 @@ class Profiler :
     # cut_k_exp applies the NP modifications, by element-wise multiplication. To match the tensor dimensions, we
     # truncate it to Poisson bins and add one more dimension ('None')
     model = self.data.model
-    grad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), len(model.pois), channel_type)
+    grad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), (len(model.pois),), channel_type)
     if grad_nom is None : return None # case of no channels of this type
     k_exp = self.slice_bins(model.cut_k_exp(hypo), channel_type, axis=1) # shape = (n_samples, n_bins)
     # Now we add the impacts tensor: this has dimensions `n_samples` x `n_bins` x `n_nps`
