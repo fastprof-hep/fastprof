@@ -1,5 +1,6 @@
 from fastprof import Model, Data, Profiler
 import numpy as np
+import scipy
 
 # Utility function to print out numerical results and theory references
 def print_results(prefix, qty, theo1 = None, theo2 = None) :
@@ -40,6 +41,7 @@ print_results('Hessian' , str(prof.hessian (model.ref_pars)))
 model = Model.create('examples/counting_sb_systs.json')
 data = Data(model).load('examples/counting_sb_systs.json')
 data.counts = np.array([ 7 ]) # Asimov is at 5, move away from it to get interesting NP pulls
+data.aux_obs = np.array([1, -1]) # Check effect of constraints away from 0 as well
 
 # Utility function to extract model parameters
 def model_inputs(model, hypo) :
@@ -50,6 +52,13 @@ def model_inputs(model, hypo) :
   eps = model.impacts[0][0][0]
   sib = model.impacts[1][0][1]*b
   return s,b,eps,sib
+
+# Utility function to extract data parameters
+def data_inputs(datao) :
+  n = data.counts[0]
+  ae = data.aux_obs[0]
+  ab = data.aux_obs[1]
+  return n,ae,ab
 
 # Theory reference for n_tot (expected bin yields)
 def theo_ns(model, hypo) :
@@ -67,26 +76,31 @@ def dNds(model, hypo) :
 # Theory reference for the profiled values of the NPs
 def theo_th(model, data, hypo) :
   s,b,eps,sib = model_inputs(model, hypo)
-  n = data.counts[0]
+  n, ae, ab = data_inputs(data)
   denom = (s+b)**2 + n*(s**2*eps**2 + sib**2)
-  th_eps = s*eps*(s+b)*(n - (s+b))/denom
-  th_b   =   sib*(s+b)*(n - (s+b))/denom
+  th_eps = (s*eps*(s+b)*(n - (s+b)) + ((s+b)**2 + n*sib**2)*ae      - n*s*eps*sib*ab)/denom
+  th_b   =   (sib*(s+b)*(n - (s+b)) + ((s+b)**2 + n*s**2*eps**2)*ab - n*s*eps*sib*ae)/denom
   return np.array([th_eps,th_b])
 
 # Theory reference for P,Q matrices
 def theo_pq(model, data, hypo) :
   s,b,eps,sib = model_inputs(model, hypo)
-  n = data.counts[0]
+  n, ae, ab = data_inputs(data)
   delta = np.array([ s*eps, sib ])/(s+b)
   p = n*np.tensordot(delta, delta, axes=0)
   q = (n - (s+b))*delta
-  return np.identity(2) + p, q
+  return np.identity(2) + p, q + data.aux_obs
 
+# Theory reference for the profiled values of the NPs
+def theo_th_alt(model, data, hypo) :
+  p,q = theo_pq(model, data, hypo)
+  return scipy.linalg.solve(p, q, assume_a = 'sym')
+  return np.array([th_eps,th_b])
 
 # Theory reference for the gradient of the NLL (dlambda/ds)
 def theo_grad(model, data, hypo) :
   s,b,eps,sib = model_inputs(model, hypo)
-  n = data.counts[0]
+  n, ae, ab = data_inputs(data)
   N = theo_n(model, hypo)
   dnds = dNds(model, hypo)
   return 2*dnds*(1 - n/N)
@@ -94,20 +108,20 @@ def theo_grad(model, data, hypo) :
 # Theory reference for the derivatives of the profiled NPs (dth_hat/ds)
 def theo_dth(model, data, hypo) :
   s,b,eps,sib = model_inputs(model, hypo)
-  n = data.counts[0]
+  n, ae, ab = data_inputs(data)
   dn = n - (s+b)
-  num_eps = s*eps*(s+b)*dn
-  num_b   = sib*(s+b)*dn
+  num_eps = s*eps*(s+b)*dn + ((s+b)**2 + n*sib**2)*ae      - n*s*eps*sib*ab
+  num_b   =   sib*(s+b)*dn + ((s+b)**2 + n*s**2*eps**2)*ab - n*s*eps*sib*ae
   denom = (s+b)**2 + n*(s**2*eps**2 + sib**2)
   ddenom = 2*(s+b + n*s*eps**2)
-  dth_eps = (eps*(2*s+b)*dn - s*eps*(s+b))/denom - num_eps*ddenom/denom**2
-  dth_b   = sib*(n - 2*(s+b))/denom - num_b*ddenom/denom**2
+  dth_eps = (eps*(2*s+b)*dn - s*eps*(s+b) + 2*(s+b)*ae   - n*eps*sib*ab)/denom - num_eps*ddenom/denom**2
+  dth_b   = (sib*(n - 2*(s+b)) + 2*(s+b + n*s*eps**2)*ab - n*eps*sib*ae)/denom - num_b*ddenom/denom**2
   return np.array([dth_eps,dth_b])
 
 # Theory reference for the derivatives of the profiled NPs (dth_hat/ds), from an intermediate SLLS formula
 def theo_dth_alt(model, data, hypo) :
   s,b,eps,sib = model_inputs(model, hypo)
-  n = data.counts[0]
+  n, ae, ab = data_inputs(data)
   dn = n - (s+b)
   th_hat = theo_th(model, data, hypo)
   p, q  = theo_pq(model, data, hypo)
@@ -117,7 +131,7 @@ def theo_dth_alt(model, data, hypo) :
 # Theory reference for the dP, dQ components of dth
 def theo_dp_dq(model, data, hypo) :
   s,b,eps,sib = model_inputs(model, hypo)
-  n = data.counts[0]
+  n, ae, ab = data_inputs(data)
   delta = np.array([ s*eps, sib ])/(s+b)
   epsV = np.array([ eps, 0 ])
   dn = n - (s+b)
@@ -128,7 +142,7 @@ def theo_dp_dq(model, data, hypo) :
 # Theory reference for the dP, dQ components of dth
 def theo_hess(model, data, hypo) :
   s,b,eps,sib = model_inputs(model, hypo)
-  n = data.counts[0]
+  n, ae, ab = data_inputs(data)
   delta = np.array([ s*eps, sib ])/(s+b)
   epsV = np.array([ eps, 0 ])
   N = theo_n(model, hypo)
@@ -139,7 +153,7 @@ def theo_hess(model, data, hypo) :
 # Theory reference for the Hessian of the NLL (d^2lambda/ds^2), approximate version
 def theo_hess_approx(model, data, hypo) :
   s,b,eps,sib = model_inputs(model, hypo)
-  n = data.counts[0]
+  n, ae, ab = data_inputs(data)
   N = theo_n(model, hypo)
   dnds = dNds(model, hypo)
   sys2 = s**2*eps**2 + sib**2
@@ -148,7 +162,7 @@ def theo_hess_approx(model, data, hypo) :
 # Theory reference for the Hessian components
 def theo_hess_12345(model, data, hypo) :
   s,b,eps,sib = model_inputs(model, hypo)
-  n = data.counts[0]
+  n, ae, ab = data_inputs(data)
   N = theo_n(model, hypo)
   dnds = dNds(model, hypo)
   deltaN = np.array([ s*eps, sib ])
@@ -174,7 +188,7 @@ p_th,q_th = theo_pq(model, data, hypo)
 print_results('P', p, p_th)
 print_results('Q', q, q_th)
 
-print_results('Profiled NPs', prof.profile(hypo).np_values, theo_th(model, data, hypo))
+print_results('Profiled NPs', prof.profile(hypo).np_values, theo_th(model, data, hypo), theo_th_alt(model, data, hypo))
 self = prof
 
 theta_hat = self.profile(hypo).np_values
