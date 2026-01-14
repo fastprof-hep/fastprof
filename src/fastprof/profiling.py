@@ -206,7 +206,7 @@ class Profiler :
       hess_p -= np.einsum('iab,i->ab', rel_hess_pois_p, counts_p, optimize=self.optimize_einsum)
       hess_p += np.einsum('ia,ib,i->ab', rel_grad_p, rel_grad_p, counts_p, optimize=self.optimize_einsum)
       hess_p += np.einsum('pa,ipb,i->ab', dth, rel_hess_poi_np_p, n_tots_p - counts_p, optimize=self.optimize_einsum)
-      hess_p -= np.einsum('pa,ib,ip,i->ab', dth, rel_grad_p, delta_noms_p, counts_p, optimize=self.optimize_einsum)
+      hess_p += np.einsum('pa,ib,ip,i->ab', dth, rel_grad_p, delta_noms_p, counts_p, optimize=self.optimize_einsum)
     if model.nbins_gaussian > 0 :
       counts_g = self.slice_bins(self.data.counts, 'g')
       impacts_g = self.slice_bins(impacts, 'g', 1)
