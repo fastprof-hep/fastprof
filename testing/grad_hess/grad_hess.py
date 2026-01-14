@@ -38,8 +38,9 @@ print_results('Hessian' , str(prof.hessian (model.ref_pars)))
 # --------------------------------------------------------------
 
 # Define the model
-model = Model.create('examples/counting_sb_systs.json')
-data = Data(model).load('examples/counting_sb_systs.json')
+model_name = 'examples/counting_sb_systs.json'
+model = Model.create(model_name)
+data = Data(model).load(model_name)
 data.counts = np.array([ 7 ]) # Asimov is at 5, move away from it to get interesting NP pulls
 data.aux_obs = np.array([1, -1]) # Check effect of constraints away from 0 as well
 
@@ -168,9 +169,9 @@ def theo_hess_12345(model, data, hypo) :
   deltaN = np.array([ s*eps, sib ])
   epsV = np.array([ eps, 0 ])
   dth = theo_dth(model, data, hypo)
-  p3 = n*(dnds/N)**2
-  p4 = np.dot(epsV, dth)*(1 - n/N)
-  p5 = np.dot(deltaN, dth)*dnds*n/N**2
+  p3 = +n*(dnds/N)**2
+  p4 = +np.dot(epsV, dth)*(1 - n/N)
+  p5 = +np.dot(deltaN, dth)*dnds*n/N**2
   return 0,0,p3,p4,p5
 
 
@@ -178,6 +179,7 @@ hypo = model.ref_pars
 reals = model.reals()
 real_vals = model.real_vals(hypo)
 prof = Profiler(data)
+self = prof
 
 n_noms = model.n_exp(hypo)
 n_tots = n_noms.sum(axis=0)
@@ -189,7 +191,6 @@ print_results('P', p, p_th)
 print_results('Q', q, q_th)
 
 print_results('Profiled NPs', prof.profile(hypo).np_values, theo_th(model, data, hypo), theo_th_alt(model, data, hypo))
-self = prof
 
 theta_hat = self.profile(hypo).np_values
 impacts = model.impacts
@@ -225,22 +226,20 @@ rel_grad_p = self.rel_qty(grad_poi_p, n_tots_p)  # shape = (n_bins, n_pois)
 hess_pois_p = self.hess_pois(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois, n_pois)
 print_results('d^2N/ds^2', hess_pois_p)
 
+# Uncomment for even more details
+rel_hess_pois_p  = self.rel_qty(hess_pois_p, n_tots_p)  # shape = (n_bins, n_pois, n_pois)
+rel_hess_poi_np_p  = self.rel_qty(hess_poi_np_p, n_tots_p)  # shape = (n_bins, n_nps, n_pois)
+hess_p1 = +hess_pois_p.sum(axis=0)
+hess_p2 = -np.einsum('iab,i->ab', rel_hess_pois_p, counts_p, optimize=self.optimize_einsum)
+hess_p3 = +np.einsum('ia,ib,i->ab', rel_grad_p, rel_grad_p, counts_p, optimize=self.optimize_einsum)
+hess_p4 = +np.einsum('pa,ipb,i->ab', dth, rel_hess_poi_np_p, n_tots_p - counts_p, optimize=self.optimize_einsum)
+hess_p5 = +np.einsum('pa,ib,ip,i->ab', dth, rel_grad_p, delta_noms_p, counts_p, optimize=self.optimize_einsum)
+theo_p1, theo_p2, theo_p3, theo_p4, theo_p5 = theo_hess_12345(model, data, hypo)
+print_results('hess_p1', hess_p1[0][0], theo_p1)
+print_results('hess_p2', hess_p2[0][0], theo_p2)
+print_results('hess_p3', hess_p3[0][0], theo_p3)
+print_results('hess_p4', hess_p4[0][0], theo_p4)
+print_results('hess_p5', hess_p5[0][0], theo_p5)
+
 print_results('Hessian (ref)', prof.hessian(model.ref_pars)[0][0], theo_hess(model, data, hypo), theo_hess_approx(model, data, hypo))
 print('A small mismatch in the second result (TAlt) is acceptable since it is known to be approximate only.')
-
-# Uncomment for even more details
-#
-# rel_hess_pois_p  = self.rel_qty(hess_pois_p, n_tots_p)  # shape = (n_bins, n_pois, n_pois)
-# rel_hess_poi_np_p  = self.rel_qty(hess_poi_np_p, n_tots_p)  # shape = (n_bins, n_nps, n_pois)
-# hess_p1 = hess_pois_p.sum(axis=0)
-# hess_p2 = np.einsum('iab,i->ab', rel_hess_pois_p, counts_p, optimize=self.optimize_einsum)
-# hess_p3 = np.einsum('ia,ib,i->ab', rel_grad_p, rel_grad_p, counts_p, optimize=self.optimize_einsum)
-# hess_p4 = np.einsum('pa,ipb,i->ab', dth, rel_hess_poi_np_p, n_tots_p - counts_p, optimize=self.optimize_einsum)
-# hess_p5 = np.einsum('pa,ib,ip,i->ab', dth, rel_grad_p, delta_noms_p, counts_p, optimize=self.optimize_einsum)
-# theo_p1, theo_p2, theo_p3, theo_p4, theo_p5 = theo_hess_12345(model, data, hypo)
-# print_results('hess_p1', hess_p1[0][0], theo_p1)
-# print_results('hess_p2', hess_p2[0][0], theo_p2)
-# print_results('hess_p3', hess_p3[0][0], theo_p3)
-# print_results('hess_p4', hess_p4[0][0], theo_p4)
-# print_results('hess_p5', hess_p5[0][0], theo_p5)
-# print_results('Hessian (ref)', prof.hessian(model.ref_pars)[0][0], theo_hess(model, data, hypo), theo_hess_approx(model, data, hypo))
