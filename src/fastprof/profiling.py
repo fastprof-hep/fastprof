@@ -215,7 +215,6 @@ class Profiler :
       hess_g += np.einsum('ia,ij,jb->ab', grad_poi_g, model.poi_hessian, grad_poi_g, optimize=self.optimize_einsum)
       hess_g += np.einsum('pa,ibp,ij,j->ab', dth, hess_poi_np_g, model.poi_hessian, n_tots_p - counts_p, optimize=self.optimize_einsum)
       hess_g += np.einsum('pa,ib,ij,jp->ab', dth, grad_poi_g, model.poi_hessian, delta_n_noms_g, optimize=self.optimize_einsum)
-      hess_g += np.einsum('ab->ba', hess_g, optimize=self.optimize_einsum)
       if hess_p is None : return hess_g
     if hess_g is None : return hess_p
     return hess_p + hess_g
