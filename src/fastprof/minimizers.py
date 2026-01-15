@@ -237,7 +237,14 @@ class OptiMinimizer (POIMinimizer) :
       current_hypo[free_idxs] = pois
     def objective(pois) :
       update_current_hypo(pois)
-      return self.llh.nll(current_hypo)
+      result = self.llh.nll(current_hypo)
+      if self.verbosity > 0 and (result is None or np.isinf(result)) :
+        print(f'ERROR: failed to evaluate the likelihood (NLL = {result}) for parameter values:')
+        print('POIs')
+        print(pretty_print_dict({free_pars[i] : '%10g' % current_hypo[i] for i in free_idxs }, prefix='  '))
+        print('NPs')
+        print(pretty_print_dict(self.llh.np_values(), prefix='  '))
+      return result
     def jacobian(pois) :
       update_current_hypo(pois)
       return self.llh.jacobian(current_hypo)[free_idxs]
