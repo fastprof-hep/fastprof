@@ -28,7 +28,6 @@ import itertools
 from .params import Parameters
 from .core  import Model, Data
 from .likelihood import POI, Likelihood
-from .profiling import ProfileLikelihood
 from .norms import ExpressionNorm, FixedNorm
 from .sample import Sample
 from .channels  import SingleBinChannel, MultiBinChannel, BinnedRangeChannel
