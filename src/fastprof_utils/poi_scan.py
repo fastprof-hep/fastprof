@@ -13,7 +13,7 @@ import numpy as np
 import json
 import time
 
-from fastprof import OptiMinimizer, Raster, TMuCalculator, PLRScan1D, PLRScan2D, pretty_print_dict
+from fastprof import OptiMinimizer, Raster, TMuCalculator, PLRScan1D, PLRScan2D, NPScan, pretty_print_dict
 from fastprof_utils import make_llh, make_hypos, init_calc, try_loading_results, set_pois
 
 
@@ -33,6 +33,7 @@ def make_parser() :
   parser.add_argument("-x", "--overwrite"     , action='store_true'          , help="Force a repeat of the computation, ignoring data in output file if it already exists.")
   parser.add_argument("-b", "--best-fit-mode" , type=str  , default='single' , help="Best-fit computation: at all points (all), at best point (single) or just the best fixed fit (best_fixed)")
   parser.add_argument("-p", "--poi"           , type=str  , default=None     , help="List of POI changes, in the form var1=[val1]:[min1:max1],var2=val2:[min2:max2],...")
+  parser.add_argument("-n", "--nps"           , type=str  , default=None     , help="List of NPs to plot alongside the NLL")
   parser.add_argument(      "--linear-nps"    , action='store_true'          , help="Use linear NP impacts")
   parser.add_argument("-i", "--iterations"    , type=int  , default=1        , help="Number of iterations to perform for NP computation")
   parser.add_argument(      "--regularize"    , type=float, default=None     , help="Set loose constraints at specified N_sigmas on free NPs to avoid flat directions")
@@ -88,13 +89,22 @@ def run(argv = None) :
   sdict = {}
 
   try :
-    cl_values = [ float(cl) for cl in options.cl.split(',') ]
+    cl_values = [ float(cl) for cl in options.cl.replace(' ', '').split(',') ]
   except Exception as inst :
     print(inst)
-    print("Could not parse CL/nsigmas specification, expected comma-separated list of float values, got '%s'." % options.cl)
+    print(f"Could not parse CL/nsigmas specification, expected comma-separated list of float values, got '{options.cl}'.")
     return
 
-  linestyles = options.linestyle.split(',')
+  nps = None
+  if options.nps is not None :
+    try :
+      nps = options.nps.replace(' ', '').split(',')
+    except Exception as inst :
+      print(inst)
+      print(f"Could not parse NP specification, expected comma-separated list of NP names, got '{options.nps}'.")
+      return
+
+  linestyles = options.linestyle.replace(' ', '').split(',')
   if len(linestyles) == 0 : linestyles = [ 'solid' ]
   if len(linestyles) < len(cl_values) : linestyles.extend([linestyles[-1]]*(len(cl_values) - len(linestyles)))
   if len(linestyles) > len(cl_values) : linestyles = linestyles[:len(cl_values)]
@@ -128,6 +138,12 @@ def run(argv = None) :
       cl_dict['uncertainty_dn'] = interval[2] if interval is not None else None
       sdict[cl] = cl_dict
       first = False
+    if nps is not None :
+      fig2, ax2 = plt.subplots(constrained_layout=True)
+      model = llh.model if hasattr(llh, 'model') else None
+      spag = NPScan(raster, nps, poi_name, model=model)
+      spag.plot(fig2)
+      plt.legend()
   else :
     poi1_name = pois[0]
     poi2_name = pois[1]

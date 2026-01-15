@@ -32,6 +32,7 @@ import scipy
 import numpy as np
 import matplotlib.pyplot as plt
 from itertools import chain
+import re
 
 from .likelihood import POI
 from .params import Parameters
@@ -41,6 +42,7 @@ from .calculators import TestStatisticCalculator
 from .plot_tools import PlotBands
 
 
+# -------------------------------------------------------------------------
 class Scan :
   """Base class for scans over a raster of points
 
@@ -69,7 +71,7 @@ class Scan :
     self.name = name
     if calculator : calculator.fill_all_pv(raster)
     if not raster.is_filled(key) :
-      raise KeyError("No p-value information with key '%s' found in raster '%s'." % (key, raster.name)) 
+      raise KeyError("No entry with key '%s' found in raster '%s'." % (key, raster.name))
     self.key = key
 
   def find_poi(self, poi_name : str, index : int = 0) -> POI :
@@ -117,6 +119,8 @@ class Scan :
       raw_value = lr.pvs[key]
     elif key in lr.test_statistics :
       raw_value = lr.test_statistics[key]
+    elif key in lr.hypo_llh.pars:
+      raw_value = lr.hypo_llh.pars[key].value
     else :
       print(lr)
       raise KeyError("No data for key '%s' in PLR data '%s', available data above." % (key, lr.name))
@@ -151,6 +155,7 @@ class Scan :
     return max([ (hypo, self.value(lr)) for hypo, lr in self.raster.lrs.items() ], key = lambda x : x[1])
 
 
+# -------------------------------------------------------------------------
 class Scan1D (Scan) :
   """Base class for 1D scans over a raster of points
 
@@ -385,7 +390,7 @@ class Scan1D (Scan) :
     return roots
 
 
-
+# -------------------------------------------------------------------------
 class UpperLimitScan (Scan1D):
   """Base class for Upper limit scans over a raster of points
 
@@ -465,7 +470,7 @@ class UpperLimitScan (Scan1D):
       value_str = '%g %+g %+g' % (limit[0], limit[+1] - limit[0], limit[-1] - limit[0])
     return self.name + ' :  %s < %s @ %g%% CL' % (self.poi.name, value_str, 100*self.cl)
 
-  def plot(self, canvas : tuple = (None, None), marker : str = 'b', label : str = None, with_errors : bool = False, bands : int = None) :
+  def plot(self, canvas : tuple = (None, None), marker : str = '', label : str = None, with_errors : bool = False, bands : int = None) :
     """Plot the CL curve and the intersection with the target CL
     
     Args:
@@ -494,9 +499,10 @@ class UpperLimitScan (Scan1D):
       #axs.fill_between(pts[0], [ up - nom for (up,nom) in zip(pts[1][+1], pts[1][0]) ], [ nom - dn for (nom, dn) in zip(pts[1][0], pts[1][-1]) ], facecolor='b', alpha=0.5)
       #axs.plot(pts[0], pts[1][0], marker, plot_label)
     else :
-      axs.plot(pts[0], pts[1][0], marker, label=plot_label)
+      axs.plot(pts[0], pts[1][0], marker=marker, label=plot_label)
 
 
+# -------------------------------------------------------------------------
 class PLRScan1D (Scan1D) :
   """Base class for 1D PLR scans over a raster of points
 
@@ -603,7 +609,7 @@ class PLRScan1D (Scan1D) :
     """
     return '%s = %g' % (self.poi.name, central_value) + ((' %+g' % err_hi) if err_hi is not None else '') + ((' %+g' % err_lo) if err_lo is not None else '') + ' @ %4.1f%% CL' % (100*self.cl())
 
-  def plot(self, canvas : tuple = (None, None), linestyle : str = '-', marker = 'b', label : str = None, smooth : int = None) :
+  def plot(self, canvas : tuple = (None, None), linestyle : str = '-', marker = '', label : str = None, smooth : int = None) :
     """Plot the CL curve and the intersection with the target CL
     
     Args:
@@ -627,12 +633,13 @@ class PLRScan1D (Scan1D) :
     axs.set_ylabel('$%s$' % self.ts_name)
     if smooth is not None :
       rsp = self.resample(smooth)
-      axs.plot(rsp[0], rsp[1], marker, linestyle=linestyle, label=label if label is not None else self.key)
+      axs.plot(rsp[0], rsp[1], marker=marker, linestyle=linestyle, label=label if label is not None else self.key)
     else :
       pts = self.points()
-      axs.plot(pts[0], pts[1][0], marker, linestyle=linestyle, label=label if label is not None else self.key)
+      axs.plot(pts[0], pts[1][0], marker=marker, linestyle=linestyle, label=label if label is not None else self.key)
 
 
+# -------------------------------------------------------------------------
 class PLRScan2D (Scan) :
   """Base class for 2D PLR scans over a raster of points
 
@@ -799,6 +806,95 @@ class PLRScan2D (Scan) :
       for x1,x2,z in zip(*pts) :
         if x1 == min1 or x1 == max1 or x2 == min2 or x2 == min1 : continue # remove edge points that overlap with axes
         axs.annotate('%.1f' % z, (x1,x2))
+
+
+# -------------------------------------------------------------------------
+class NPScan :
+  """Class for 1D NP scans
+
+  Plot NP values in POI scans.
+
+  Attributes:
+    scans : the objects for each NP plot
+  """
+
+  def __init__(self, raster : Raster, np_names : list, poi_name : str = None, model = None) :
+    """Initialize the object
+
+      Args:
+        raster : the raster containing the information
+        np_names : the names of the NPs to plot
+        poi_name : the name of the POI
+        model : if provided, used to scale the NPs and expand wildcards
+    """
+    self.poi_name = poi_name
+    self.model = model
+    # If we have a model, attempt wildcard expansion
+    if self.model is not None :
+      all_names = []
+      for np_name in np_names :
+        all_names.extend([ par for par in self.model.nps if re.match(np_name, par) ])
+      np_names = all_names
+
+    self.scans = {}
+    self.colors = {}
+    colors = iter(plt.cm.rainbow(np.linspace(0, 1, len(np_names))))
+    for np_name in np_names :
+      self.scans[np_name] = Scan1D(raster, np_name, poi_name)
+      self.colors[np_name] = next(colors)
+
+  def description(self) :
+    """Build a description string for printout
+
+    Args:
+
+    Returns:
+      the string description
+    """
+    return ''
+
+
+  def scale(self, np_name, data) :
+    """Compute the scaled version of the NP values
+
+    Args:
+
+    Returns:
+      the string description
+    """
+    if self.model is None : return data
+    if np_name not in self.model.nps : return data
+    return np.array([ self.model.nps[np_name].scaled_value(d) for d in data ])
+
+
+  def plot(self, canvas : tuple = (None, None), linestyle : str = '-', marker = '', smooth : int = None) :
+    """Plot the CL curve and the intersection with the target CL
+
+    Args:
+      canvas : a (fig, axes) pair on which to plot the result. If not specified, a new
+               figure is created.
+      linestyle : the line style to use.
+      marker : the marker type to use.
+      label : the curve label to use for the legend.
+      smooth : if not `None`, resample the specified number of points
+               to get a smoother curve
+    """
+    if canvas == (None, None) :
+      fig, axs = plt.subplots(figsize=figsize, dpi=100, constrained_layout=True)
+    elif isinstance(canvas, plt.Figure) :
+      fig = canvas
+      axs = fig.axes[0]
+    else :
+      fig, axs = canvas
+    axs.set_xlabel('%s' % self.poi_name)
+    axs.set_ylabel('NP pull')
+    for np_name, scan in self.scans.items() :
+      if smooth is not None :
+        rsp = scan.resample(np_name, smooth)
+        axs.plot(rsp[0], self.scale(rsp[1]), marker=marker, linestyle=linestyle, color=self.colors[np_name], label=np_name)
+      else :
+        pts = scan.points()
+        axs.plot(pts[0], self.scale(np_name, pts[1][0]), marker=marker, linestyle=linestyle, color=self.colors[np_name], label=np_name)
 
       
     
