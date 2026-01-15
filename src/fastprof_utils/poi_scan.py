@@ -62,7 +62,6 @@ def run(argv = None) :
   hypos = make_hypos(llh, options)
   raster = try_loading_results(llh, raster_file, options, hypos)
   if options.hypos is None : hypos = [ hypo for hypo in raster.lrs ]
-  print('njpb', hypos)
   pois = Raster.have_compatible_pois(hypos)
   if pois is None : raise ValueError("Hypotheses '%s' are not compatible (different POIs or different POI ordering)." % ', '.join([str(hypo) for hypo in hypos]))
   if options.verbosity > 1 : 
