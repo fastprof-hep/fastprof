@@ -440,6 +440,17 @@ class Model (Serializable) :
     if floor is not None : ntot[:self.nbins_poisson] = np.maximum(ntot[:self.nbins_poisson], floor)
     return ntot
 
+  def poisson_nll(self, nobs, nexp, nexp0 = None) :
+    if nexp0 is None :
+      if self.verbosity > 0 and (nexp <= 0).any() :
+        print(f'WARNING: in Poisson NLL computation, ignoring {(nexp <= 0).sum()} (of {len(nexp)}) bins with negative expected yields.')
+      result = np.where(nexp > 0, nexp - nobs*np.log(nexp), 0)
+    else :
+      if self.verbosity > 0 and (nexp*nexp0 <= 0).any() :
+        print(f'WARNING: in Poisson NLL computation, ignoring {(nexp*nexp0 <= 0).sum()} (of {len(nexp)}) bins with negative expected yields.')
+      result = np.where(nexp*nexp0 > 0, nexp - nexp0 - nobs*np.log(nexp/nexp0), 0)
+    return result
+
   def nll(self, pars : Parameters, data : 'Data', offset : bool = True, floor : bool = None, no_constraints : bool = False) -> float :
     """Return the negative log-likelihood value for a given parameter set and dataset
 
@@ -465,24 +476,14 @@ class Model (Serializable) :
       result = 0
       if not offset :
         if self.nbins_poisson > 0 :
-          with np.errstate(invalid='raise'):
-            try :
-              result += np.sum(ntot[:self.nbins_poisson] - data.counts[:self.nbins_poisson]*np.log(ntot[:self.nbins_poisson]))
-            except FloatingPointError :
-              return np.inf
+          result += np.sum(self.poisson_nll(data.counts[:self.nbins_poisson], ntot[:self.nbins_poisson]))
         if self.nbins_gaussian > 0 :
           delta_poi = ntot[self.nbins_poisson:] - data.counts[self.nbins_poisson:]
           result += 0.5*np.linalg.multi_dot((delta_poi, self.poi_hessian, delta_poi))
       else :
         if self.nbins_poisson > 0 :
           nexp0 = self.ref_yields.sum(axis=0)[:self.nbins_poisson]
-          with np.errstate(invalid='raise'):
-            try :
-              result += np.sum(ntot[:self.nbins_poisson] - nexp0 - data.counts[:self.nbins_poisson]*(np.log(ntot[:self.nbins_poisson]/nexp0)))
-            except FloatingPointError :
-              if self.verbosity > 1 :
-                print(f'WARNING: backing out of region with negative event yields for parameter values \n{pars} ')
-              return np.inf
+          result += np.sum(self.poisson_nll(data.counts[:self.nbins_poisson], ntot[:self.nbins_poisson], nexp0))
         if self.nbins_gaussian > 0 :
           nexp0 = self.ref_yields.sum(axis=0)[self.nbins_poisson:]
           delta_poi = ntot[self.nbins_poisson:] - data.counts[self.nbins_poisson:]
