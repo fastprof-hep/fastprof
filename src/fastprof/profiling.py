@@ -104,7 +104,7 @@ class Profiler :
     return self.min_pars
 
 
-  def profile_nll(self, hypo : Parameters, floor : float = None) -> float :
+  def profile_nll(self, hypo : Parameters) -> float :
     """Compute the best-fit NLL for a given POI hypothesis
 
       Same as :meth:`Profiler.profile` above, but returns the
@@ -113,13 +113,11 @@ class Profiler :
       `min_pars` attribute
       Args:
          hypo  : the POI hypothesis at which to perform the minimization
-         floor : minimal event yield to use in the NLL computation (see
-         :meth:`.Model.nll` for details).
       Returns:
          The best-fit NLL value
     """
     self.profile(hypo)
-    return self.data.model.nll(self.min_pars, self.data, floor=floor)
+    return self.data.model.nll(self.min_pars, self.data)
 
 
   def gradient(self, hypo : Parameters) -> np.ndarray :
