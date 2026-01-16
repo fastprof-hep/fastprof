@@ -440,6 +440,7 @@ class Model (Serializable) :
     if floor is not None : ntot[:self.nbins_poisson] = np.maximum(ntot[:self.nbins_poisson], floor)
     return ntot
 
+
   def poisson_nll(self, nobs, nexp, nexp0 = None) :
     if nexp0 is None :
       if self.verbosity > 0 and (nexp <= 0).any() :
@@ -450,6 +451,7 @@ class Model (Serializable) :
         print(f'WARNING: in Poisson NLL computation, ignoring {(nexp*nexp0 <= 0).sum()} (of {len(nexp)}) bins with negative expected yields.')
       result = np.where(nexp*nexp0 > 0, nexp - nexp0 - nobs*np.log(nexp/nexp0), 0)
     return result
+
 
   def nll(self, pars : Parameters, data : 'Data', offset : bool = True, floor : bool = None, no_constraints : bool = False) -> float :
     """Return the negative log-likelihood value for a given parameter set and dataset
