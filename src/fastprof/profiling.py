@@ -368,15 +368,17 @@ class Profiler :
       Returns:
          Values of the derivatives of event yields wrt POIs
     """
-    # samples_tensor makes a tensor with dimensions (n_samples, n_bins, npayload), and here npayload is npois
-    # cut_k_exp applies the NP modifications, by element-wise multiplication. To match the tensor dimensions, we
-    # truncate it to Poisson bins and add one more dimension ('None')
+    # k,l : sample indices
+    # i, j : bin indices
+    # p,q : NP indices
+    # a,b : POI indices
     model = self.data.model
-    grad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), (len(model.pois),), channel_type)
+    # samples_tensor makes a tensor with dimensions (n_samples, n_bins, n_payload), and here n_payload is n_pois
+    grad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), (len(model.pois),), channel_type) # shape (n_samples, n_bins, n_pois)
     if grad_nom is None : return None # case of no channels of this type
-    k_exp = model.cut_k_exp(hypo)[:,model.nbins_poisson:, None] if channel_type == 'g' else model.cut_k_exp(hypo)[:,:model.nbins_poisson, None]
-    return (grad_nom * k_exp).sum(axis=0)
-
+    # cut_k_exp applies the NP modifications, by element-wise multiplication.
+    k_exp = self.slice_bins(model.cut_k_exp(hypo), channel_type, axis=1) # shape = (n_samples, n_bins)
+    return np.einsum('kia,ki->ia', grad_nom, k_exp)
 
   def hess_pois(self, hypo : Parameters, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
     """Non-public helper function to compute the second derivatives of event yields wrt POIs
@@ -393,14 +395,17 @@ class Profiler :
       Returns:
          Values of the second derivatives of event yields wrt POIs
     """
-    # samples_tensor makes a tensor with dimensions (n_samples, n_bins, npayload), and here npayload is npois
-    # cut_k_exp applies the NP modifications, by element-wise multiplication. To match the tensor dimensions, we
-    # truncate it to Poisson bins and add one more dimension ('None')
+    # k,l : sample indices
+    # i, j : bin indices
+    # p,q : NP indices
+    # a,b : POI indices
     model = self.data.model
-    hess_nom = model.samples_tensor(lambda sample : sample.hessian(model.pois, reals, real_vals), (len(model.pois), len(model.pois)), channel_type)
+    # samples_tensor makes a tensor with dimensions (n_samples, n_bins, n_payload), and here n_payload is n_pois, n_pois
+    hess_nom = model.samples_tensor(lambda sample : sample.hessian(model.pois, reals, real_vals), (len(model.pois), len(model.pois)), channel_type) # shape (n_samples, n_bins, n_pois, n_pois)
     if hess_nom is None : return None # case of no channels of this type
-    k_exp = model.cut_k_exp(hypo)[:,model.nbins_poisson:, None, None] if channel_type == 'g' else model.cut_k_exp(hypo)[:,:model.nbins_poisson, None, None]
-    return (hess_nom * k_exp).sum(axis=0)
+    # cut_k_exp applies the NP modifications, by element-wise multiplication.
+    k_exp = self.slice_bins(model.cut_k_exp(hypo), channel_type, axis=1) # shape = (n_samples, n_bins)
+    return np.einsum('kiab,ki->iab', hess_nom, k_exp)
 
 
   def theta_hat_grad(self, theta_hat : np.ndarray, grads_p : np.ndarray, hess_poi_nps_p : np.ndarray, grads_g : np.ndarray, hess_poi_nps_g : np.ndarray,
