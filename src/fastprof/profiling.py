@@ -187,8 +187,8 @@ class Profiler :
     hess_g = None
     grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
     grad_poi_g = self.grad_poi(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
-    hess_poi_np_p = self.hess_poi_np(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_nps, n_pois)
-    hess_poi_np_g = self.hess_poi_np(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_nps, n_pois)
+    hess_poi_np_p = self.hess_poi_np(reals, real_vals, 'p')  # shape = (n_bins, n_nps, n_pois)
+    hess_poi_np_g = self.hess_poi_np(reals, real_vals, 'g')  # shape = (n_bins, n_nps, n_pois)
     n_noms_p = self.slice_bins(n_noms, 'p', 1)
     n_noms_g = self.slice_bins(n_noms, 'g', 1)
     n_tots_p = self.slice_bins(n_tots, 'p')
@@ -485,7 +485,7 @@ class Profiler :
     return (dp,dq)
 
 
-  def hess_poi_np(self, hypo : Parameters, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
+  def hess_poi_np(self, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
     """Non-public helper function to compute the sum over samples for Delta*grad
 
       Output format: 3D np.ndarray of shape `n_bins x n_nps x n_pois` where `n_bins` is the
@@ -506,10 +506,9 @@ class Profiler :
     model = self.data.model
     grad_nom = model.samples_tensor(lambda sample : sample.gradient(model.pois, reals, real_vals), (len(model.pois),), channel_type)
     if grad_nom is None : return None # case of no channels of this type
-    k_exp = self.slice_bins(model.cut_k_exp(hypo), channel_type, axis=1) # shape = (n_samples, n_bins)
     # Now we add the impacts tensor: this has dimensions `n_samples` x `n_bins` x `n_nps`
     deltas = self.slice_bins(model.impacts, channel_type, axis=1)
-    return np.einsum('kia,ki,kip->ipa', grad_nom, k_exp, deltas)
+    return np.einsum('kia,kip->ipa', grad_nom, deltas)
 
 
 # -------------------------------------------------------------------------

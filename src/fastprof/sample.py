@@ -194,18 +194,22 @@ class Sample(Serializable) :
   def gradient(self, pois : dict, reals : dict, real_vals : dict) -> np.array :
     """Compute the gradient of the sample yields. 
     
-       If `norm_only` is true, only the normalization part is
-       returned -- i.e. this is not multiplied into the 
-       expected yields. If `relative` is true, then the result
-       is divided by the normalization for the same poi values.
+       Returns the gradient of the per-bin nominal yields
+       wrt the POIs. Note that this is uses the *nominal*
+       yields, not modified for NP effects.
 
       Args:
          pars_dict : a dictionary of parameter name: value pairs
       Returns:
-         normalization factor value
+         per-bin gradient as a 2D array of size (n_bins, n_pois)
     """
     norm_grad = self.norm.gradient(pois, reals, real_vals)
     if norm_grad is None : return None
+    # norm_grad is a 1D array of size n_pois
+    # nominal_yields is also 1D, size n_bins
+    # nominal_yields[:,None] has size (n_bins, 1), and the '1' can be "broadcast" to match the n_poi dimension of norm_grad
+    # noting that broadcasting always works on the last index of the first tensor, so [:, None] is what we want.
+    # So we end up with a 2D array of size (n_bins, n_pois)
     return self.nominal_yields[:,None]*norm_grad/self.nominal_norm
 
 
