@@ -554,7 +554,7 @@ class ProfileLikelihood (Likelihood) :
 
 
   def eval_nll(self, poi_values : np.ndarray) -> float :
-    """Conpute the -2 log L value
+    """Conpute the -log L value
       Args:
         poi_values : array of POI values
     """
@@ -563,7 +563,7 @@ class ProfileLikelihood (Likelihood) :
       print(f'== ProfileLikelihood: nll = {self.prof_nll} at par values')
       print(POI.dict_str(self.poi_dict(poi_values)))
     if self.verbosity > 3 : print(self.prof.min_pars)
-    return 2*self.prof_nll
+    return self.prof_nll
 
 
   def jacobian(self, poi_values) :

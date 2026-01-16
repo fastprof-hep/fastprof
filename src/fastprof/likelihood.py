@@ -153,7 +153,7 @@ class Likelihood :
 
 
   def nll(self, poi_values : dict) -> float :
-    """Return the -2 log L value
+    """Return the -log L value
       Args:
         poi_values : np.ndarray or { name : value } dictionary of POI values
       Returns:
@@ -348,7 +348,7 @@ class ReparamLikelihood (Likelihood) :
 
 
   def eval_nll(self, poi_values : np.ndarray) -> float :
-    """Conpute the -2 log L value
+    """Conpute the -log L value
       Args:
         poi_values : array of POI values
     """
