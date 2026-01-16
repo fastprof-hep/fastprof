@@ -309,7 +309,7 @@ class ExpressionNorm(Serializable) :
         real_vals: values of all reals and pars, as { name: value} pairs
 
       Returns:
-        gradients wrt parameters
+        gradients wrt parameters, as a 1D np.array of size n_pois
     """
     return reals[self.expr_name].gradient(pars, reals, real_vals)
 
