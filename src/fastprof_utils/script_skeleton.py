@@ -95,8 +95,9 @@ def set_vals(model, data, options) :
       raise ValueError("ERROR : invalid parameter specification string '%s'." % options.setval)
   pars = model.ref_pars.clone()
   for par, val in par_dict.items() :
-    print(f'Setting {par} = {val} [was {pars[par]}]')
-    pars.set(par, val)
+    # NP values are taken to be unscaled (i.e. not pulls)
+    print(f'Setting {par} = {val} [was {pars.get(par, unscaled=True)}]')
+    pars.set(par, val, unscaled=True)
   if hasattr(options, 'profile') and options.profile :
     prof = Profiler(data)
     prof.profile(pars)

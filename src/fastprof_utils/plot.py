@@ -69,7 +69,7 @@ def run(argv = None) :
     raise ValueError('ERROR: expected window dimentions in (width)x(height) format.')
 
   llh = make_llh(options)
-  pars = set_vals(llh.model, llh.data, options)
+  pars = set_vals(llh.model, llh.data, options) # NP values are taken to be unscaled (i.e. not pulls)
 
   channels = options.channel.replace(' ', '').split(',') if options.channel is not None else list(llh.model.channels.keys())
   for channel in channels :
