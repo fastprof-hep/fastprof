@@ -13,7 +13,7 @@ import numpy as np
 import json
 import time
 
-from fastprof import OptiMinimizer, Raster, TMuCalculator, PLRScan1D, PLRScan2D, NPScan, pretty_print_dict
+from fastprof import OptiMinimizer, Raster, TMuCalculator, PLRScan1D, PLRScan2D, NPScan, pretty_dict
 from fastprof_utils import make_llh, make_hypos, init_calc, try_loading_results, set_pois
 
 
@@ -74,9 +74,9 @@ def run(argv = None) :
       if len(prof_pois) > 0 : print('Will profile over POI(s) %s.' % ','.join(prof_pois))
     if len(pois) > 2 : raise ValueError('Currently not supporting more than 2 POIs for this operation')
     if options.verbosity > 0 :
-      print('Producing a PLR scan over hypotheses :\n' + '\n'.join([f'{i:2d}. ' + pretty_print_dict(hypo, prefix = '    ') for i, hypo in enumerate(hypos)]))
+      print('Producing a PLR scan over hypotheses :\n' + '\n'.join([f'{i:2d}. ' + pretty_dict(hypo, prefix = '    ') for i, hypo in enumerate(hypos)]))
     else :
-      print(f'Producing a PLR scan with {len(hypos)} hypotheses from {pretty_print_dict(hypos[0])} to {pretty_print_dict(hypos[-1])}')
+      print(f'Producing a PLR scan with {len(hypos)} hypotheses from {pretty_dict(hypos[0])} to {pretty_dict(hypos[-1])}')
 
     print('and imposing bounds :\n' + '\n'.join(['  ' + str(bound) for bound in calc.minimizer.bounds.values()]))
   if options.show_timing : comp_start_time = time.time()

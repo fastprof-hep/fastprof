@@ -961,6 +961,7 @@ class ParBound :
     """
     return self.__str__()
 
-def pretty_print_dict(dic : dict, separator : str = ' = ', prefix = '') :
-  max_length = max([ len(elem) for elem in dic ]) if len(dic) > 0 else 0
+def pretty_dict(dic : dict, separator : str = ' = ', prefix = '') :
+  if len(dic) == 0 : return ''
+  max_length = max([ len(elem) for elem in dic ])
   return '\n'.join([ prefix + ('%-' + str(max_length) + f's{separator}{dic[elem]}') % elem for elem in dic])
