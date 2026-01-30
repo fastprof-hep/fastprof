@@ -76,7 +76,7 @@ def run(argv = None) :
     if channel not in llh.model.channels : raise KeyError("ERROR: channel '%s' not found in model. Defined channels are: %s." % (channel, ', '.join(llh.model.channels.keys())))
   nchan = len(channels)
   ncols = int(math.sqrt(nchan))
-  nrows = int(nchan/ncols + 0.5) + 1 # one more for the legend
+  nrows = int(nchan/ncols + 0.5)
 
   samples = None
   if options.samples is not None :
