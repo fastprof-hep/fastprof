@@ -445,10 +445,21 @@ class Model (Serializable) :
     if nexp0 is None :
       if self.verbosity > 0 and (nexp <= 0).any() :
         print(f'WARNING: in Poisson NLL computation, ignoring {(nexp <= 0).sum()} (of {len(nexp)}) bins with negative expected yields.')
+        if self.verbosity > 0 :
+          for index, n in enumerate(nexp) :
+            if n <=0 :
+              channel, chan_idx = self.find_bin(index)
+              print(f'  Channel {channel}, bin {chan_idx} : n = {n:6g}')
       result = np.where(nexp > 0, nexp - nobs*np.log(nexp), 0)
     else :
       if self.verbosity > 0 and (nexp*nexp0 <= 0).any() :
         print(f'WARNING: in Poisson NLL computation, ignoring {(nexp*nexp0 <= 0).sum()} (of {len(nexp)}) bins with negative expected yields.')
+        if self.verbosity > 0 :
+          for index, (n,n0) in enumerate(zip(nexp,nexp0)) :
+            if n*n0 <= 0 :
+              channel, chan_idx = self.find_bin(index)
+              print(f'  Channel {channel}, bin {chan_idx} : n = {n:6g}, n_offset = {n0:6g}' )
+      # Note that the code below will still print a numpy warning since the first option *is* computed before being discarded in favor of 0
       result = np.where(nexp*nexp0 > 0, nexp - nexp0 - nobs*np.log(nexp/nexp0), 0)
     return result
 
@@ -677,30 +688,6 @@ class Model (Serializable) :
     #plt.bar(np.linspace(0,self.sig.size - 1,self.sig.size), self.n_exp(pars), width=1, edgecolor='b', color='', linestyle='dashed')
 
 
-  def expected_pars(self, pois : dict, minimizer : 'NPMinimizer' = None) -> Parameters :
-    """Return a :class:`Parameters` object for a set of POI values
-
-      By default, returns a :class:`Parameters` object with the POI values
-      defined by the `pois` arg, and the NPs set to 0. If a minimizer is 
-      provided, set the NPs to their profiled values.
-      The `pois` arg can also be a class:`Parameters` object, from which
-      the POI values will be taken (and the NP values ignored).
-
-      Args:
-         pois : A dict of POI name : value pairs, or a class:`Parameters` object.
-         minimizer : an optional minimizer object
-      Returns:
-         Object containing the POI values and associated NP values.
-    """
-    if isinstance(pois, Parameters) :
-      pars = pois
-    else :
-      pars = Parameters(pois, pois=self.pois, nps=self.nps)
-    if minimizer is not None :
-      return minimizer.profile(pars)
-    else :
-      return pars
-
   def generate_data(self, pars : Parameters) -> 'Data' :
     """Generate a pseudo-dataset for given parameter values
 
@@ -721,6 +708,7 @@ class Model (Serializable) :
     if self.nbins_gaussian > 0 : yields[self.nbins_poisson:] = np.random.multivariate_normal(ntot[self.nbins_poisson:], self.poi_hessian)
     return Data(self, yields, [ par.generate_aux(pars[par.name]) for par in self.nps.values() ])
 
+
   def generate_asimov(self, pars : Parameters) -> 'Data' :
     """Generate an Asimov dataset for given parameter values
 
@@ -738,20 +726,6 @@ class Model (Serializable) :
     if not isinstance(pars, Parameters) : pars = Parameters(pars, model=self)
     return Data(self).set_data(self.tot_bin_exp(pars), pars.np_values)
 
-  def generate_expected(self, pois : dict, minimizer : 'NPMinimizer' = None) :
-    """Generate an Asimov dataset for expected parameter values
-
-      Same functionality as :meth:`Model.generate_asimov`, but with
-      NP values that are obtained from the provided POI values in the
-      same way as described for :meth:`Model.expected_pars`.
-
-      Args:
-         pois : a dict of POIs { name : value } pairs, or a class:`Parameters` object.
-         minimizer : an optional minimizer used to compute NP profile values
-      Returns:
-         an Asimov dataset
-    """
-    return self.generate_asimov(self.expected_pars(pois, minimizer))
 
   @staticmethod
   def create(filename : str, verbosity : int = 0, flavor : str = None,
@@ -771,6 +745,7 @@ class Model (Serializable) :
     """
     return Model(use_linear_nps=use_linear_nps, verbosity=verbosity).load(filename, flavor=flavor)
 
+
   @staticmethod
   def create_from_dict(sdict : dict, verbosity : int = 0) -> 'Model' :
     """Shortcut method to instantiate a model from a markup file
@@ -785,6 +760,7 @@ class Model (Serializable) :
          the created model
     """
     return Model(verbosity=verbosity).load_dict(sdict)
+
 
   def load_dict(self, sdict : dict) -> 'Model' :
     """Load object information from a dictionary of markup data
@@ -857,6 +833,7 @@ class Model (Serializable) :
     self.set_internal_vars()
     return self
 
+
   def fill_dict(self, sdict : dict) :
     """Save information to a dictionary of markup data
 
@@ -877,6 +854,7 @@ class Model (Serializable) :
     for aux  in self.aux_obs.values()     : sdict['model']['aux_obs']     .append(aux.dump_dict())
     for channel in self.channels.values() : sdict['model']['channels'].append(channel.dump_dict())
 
+
   def pack_impacts(self, tolerance : float = 1E-2, num_digits : int = 4, zero_tolerance = 1E-5) :
     """Reduce the size of the impacts in each sample
 
@@ -888,6 +866,22 @@ class Model (Serializable) :
       for sample in channel.samples.values() :
         sample.pack_impacts(tolerance, num_digits, zero_tolerance)
 
+
+  def find_bin(self, index : int) :
+    """Returns the channel and local index of a bin
+
+      Args:
+        index : the global bin index
+
+      Returns:
+        The channel name and local bin index within the channel
+    """
+    for channel, first_index in self.channel_offsets.items() :
+      if index >= first_index and index < first_index + self.channels[channel].nbins() :
+        return (channel, index - first_index)
+    return None
+
+
   def __str__(self) -> str :
     """Provides a description string
 
@@ -895,6 +889,7 @@ class Model (Serializable) :
         the object description
     """
     return 'Model ' + self.string_repr(verbosity = 1)
+
 
   def string_repr(self, verbosity : int = 1, pre_indent : str = '', indent : str = '   ',
                   show_pois : bool = True, show_nps : bool = True, show_aux : bool = True, show_channels : bool = True) -> str :
