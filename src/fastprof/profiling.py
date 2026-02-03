@@ -193,7 +193,7 @@ class Profiler :
     n_noms_g = self.slice_bins(n_noms, 'g', 1)
     n_tots_p = self.slice_bins(n_tots, 'p')
     n_tots_g = self.slice_bins(n_tots, 'g')
-    rel_noms_p = np.divide(n_noms_p, n_tots_p[None,:], out=np.zeros_like(n_noms), where=n_tots_p[None,:]!=0)
+    rel_noms_p = np.divide(n_noms_p, n_tots_p[None,:], out=np.zeros_like(n_noms_p), where=n_tots_p[None,:]!=0)
     delta_noms_p = np.einsum('ki,kip->ip', rel_noms_p, self.slice_bins(impacts, 'p', 1), optimize=self.optimize_einsum)
     delta_n_noms_g = np.einsum('ki,kip->ip', n_noms_g, self.slice_bins(impacts, 'g', 1), optimize=self.optimize_einsum)
     dth = self.theta_hat_grad(theta_hat, grad_poi_p, hess_poi_np_p, grad_poi_g, hess_poi_np_g, delta_noms_p, delta_n_noms_g, impacts, n_noms_p, n_noms_g)
@@ -270,13 +270,11 @@ class Profiler :
     # i : bin index
     # k,l : sample indices
     # a,b,c : NP indices
-    impacts = model.impacts
     (p, q) = (None, None)
-    # print('njpb', model.nbins_poisson, model.nbins_gaussian, model.nbins)
     if model.nbins_poisson > 0 :
-      (p, q) = self.pq_einsum_poisson(self.slice_bins(n_noms, 'p', 1), self.slice_bins(self.data.counts, 'p'), self.slice_bins(impacts, 'p', 1))
+      (p, q) = self.pq_einsum_poisson(self.slice_bins(n_noms, 'p', 1), self.slice_bins(self.data.counts, 'p'), self.slice_bins(model.impacts, 'p', 1))
     if model.nbins_gaussian > 0 :
-      (p_g, q_g) = self.pq_einsum_gaussian(self.slice_bins(n_noms, 'g', 1), self.slice_bins(self.data.counts, 'g'), self.slice_bins(impacts, 'g', 1))
+      (p_g, q_g) = self.pq_einsum_gaussian(self.slice_bins(n_noms, 'g', 1), self.slice_bins(self.data.counts, 'g'), self.slice_bins(model.impacts, 'g', 1))
       if p is None :
         (p, q) = (p_g, q_g)
       else :
@@ -379,6 +377,7 @@ class Profiler :
     # cut_k_exp applies the NP modifications, by element-wise multiplication.
     k_exp = self.slice_bins(model.cut_k_exp(hypo), channel_type, axis=1) # shape = (n_samples, n_bins)
     return np.einsum('kia,ki->ia', grad_nom, k_exp)
+
 
   def hess_pois(self, hypo : Parameters, reals : dict, real_vals : dict, channel_type) -> np.ndarray :
     """Non-public helper function to compute the second derivatives of event yields wrt POIs
