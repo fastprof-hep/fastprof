@@ -167,6 +167,7 @@ class Likelihood :
     """Check if the provided POI values correspond to the declared POIs of the likelihood function
       Args:
         poi_values : np.ndarray or { name : value } dictionary of POI values
+        array_output : if True, return a simple array; otherwise (default), a { name : val } dict
       Returns:
         POI values in np.ndarray format
     """
