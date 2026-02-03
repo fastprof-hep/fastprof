@@ -148,7 +148,7 @@ class TestStatisticCalculator :
     if self.verbosity >= 2 : print('Computing data PLR')
     lr = self.compute_fast_plr(hypo, name)
     if self.verbosity >= 2 : print('Generating Asimov')
-    asimov_llh = self.llh.asimov()
+    asimov_llh = self.llh.asimov({ self.poi(lr) : 0 })
     if self.verbosity >= 2 : print('Computing Asimov PLR')
     asimov_lr = self.clone(asimov_llh).compute_fast_plr(hypo, name = 'fast_asimov')
     lr.set_asimov(asimov_lr)
