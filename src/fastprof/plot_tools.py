@@ -99,7 +99,7 @@ class PlotNPs :
     if max_diff is not None :
       plt.ylim(-max_diff, max_diff)
       print('Off-scale parameters:')
-      print(pretty_dict({ par : f'{d['yval']:8g} +/- {d['yerr']:8g}' for par, d in data.items() if abs(d['yval']) > max_diff }))
+      print(pretty_dict({ par : f"{d['yval']:8g} +/- {d['yerr']:8g}" for par, d in data.items() if abs(d['yval']) > max_diff }))
     if highlight > 0 :
       colors = iter(plt.cm.rainbow(np.linspace(0, 1, highlight)))
       sorted_data = dict(sorted(data.items(), key=lambda item: abs(item[1]['yval']), reverse=True))
