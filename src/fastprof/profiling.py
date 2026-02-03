@@ -609,29 +609,27 @@ class ProfileLikelihood (Likelihood) :
       self.model.save(filename, flavor)
 
 
-  def covariance_matrix(self, pois : dict) -> np.ndarray :
+  def covariance_matrix(self, poi_values : dict) -> np.ndarray :
     """Return the covariance matrix of the POIs
 
       Computes the covariance matrix of the POIs at the value specified
       by `pois`.
 
       Args:
-         pois : parameter values at which to compute the covariance
+         poi_values : parameter values at which to compute the covariance
       Returns:
          the covariance matrix of the POIs
     """
-    hypo = self.model.ref_pars.clone() # start with initial values of POIs, nominal values of NPs
-    for poi, val in pois.items() : hypo.set(poi, val) # set the POIs we are given (maybe just a subset)
-    hess = self.prof.hessian(self.model.expected_pars(hypo))
-    hess = self.truncate_to_pois(hess, pois)
+    hess = self.prof.hessian(self.model.expected_pars(self.profile_nps(poi_values)))
+    hess = self.truncate_to_pois(hess, poi_values)
     try:
       return np.linalg.inv(hess)
     except np.linalg.LinAlgError :
       return None
 
 
-  def plot(self, pois : dict, channel_names : str = None, only : list = None, exclude : list = None,
+  def plot(self, poi_values : dict, channel_names : str = None, only : list = None, exclude : list = None,
            canvas : tuple = (None, None), labels : bool = True, stack : bool = False, figsize=(8,6),
            bin_width : float = None, logy : bool = False, legend : bool = True) :
-    return self.model.plot(self.model.expected_hypo(pois), data=self.data, channel_names=channel_names, only=only, exclude=exclude,
+    return self.model.plot(self.profile_nps(poi_values), data=self.data, channel_names=channel_names, only=only, exclude=exclude,
                            canvas=canvas, labels=labels, stack=stacj, figsize=figsize, bin_width=bin_width, logy=logy, legend=legend)
