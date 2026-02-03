@@ -584,13 +584,13 @@ class ProfileLikelihood (Likelihood) :
     return self.prof.min_pars.partial_dict(list(self.model.nps.keys()), unscaled_nps = True)
 
 
-  def asimov(self) :
-    asimov_data = self.model.generate_asimov(self.model.expected_pars({ name : 0 for name in self.pois }))
+  def asimov(self, poi_values : dict) :
+    asimov_data = self.model.generate_asimov(self.profile_nps(poi_values))
     return ProfileLikelihood(asimov_data, self.model.name + '_asimov')
 
 
   def generate(self, poi_values : dict) -> 'ProfileLikelihood' :
-    data = self.model.generate_data(self.model.expected_pars(self.check_pois(poi_values, )))
+    data = self.model.generate_data(self.profile_nps(poi_values))
     return ProfileLikelihood(data, self.model.name + '_toy')
 
 
