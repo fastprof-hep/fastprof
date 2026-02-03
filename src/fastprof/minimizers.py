@@ -140,7 +140,9 @@ class POIMinimizer :
       Args:
         parvals : { par_name :value } pairs providing the parameters and values.
     """
-    for par, val in parvals.items() : self.bounds[par] = ParBound(par, val, val)
+    for par, val in parvals.items() :
+      self.bounds[par] = ParBound(par, val, val)
+      self.init_pois[par] = val
 
   def free_pois(self) -> list :
     """Provide the list of free parameters
