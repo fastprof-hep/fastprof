@@ -42,21 +42,25 @@ print_results('Hessian' , str(prof.hessian (model.ref_pars)))
 model_name = 'examples/counting_sb_systs.json'
 model = Model.create(model_name)
 data = Data(model).load(model_name)
+model.use_linear_nps = True
 data.counts = np.array([ 7 ]) # Asimov is at 5, move away from it to get interesting NP pulls
 data.aux_obs = np.array([1, -1]) # Check effect of constraints away from 0 as well
+hypo = model.ref_pars
+# hypo.np_values[0] = 0.2
+# hypo.np_values[1] = 0.2
 
 # Utility function to extract model parameters
 def model_inputs(model, hypo) :
-  s_nom = model.nominal_yields[0][0] # signal, bin 0
-  b_nom = model.nominal_yields[1][0] # bkg, bin 0
-  s = s_nom*hypo['nsig']
-  b = b_nom*model.nps['np_bkg'].nominal_value
+  s_nom = model.nominal_yields[0][0]*hypo['nsig'] # signal, bin 0
+  b_nom = model.nominal_yields[1][0]*model.nps['np_bkg'].nominal_value # bkg, bin 0
+  s = s_nom * dNds(model, hypo)
+  b = b_nom * (1 + hypo['np_bkg']*model.impacts[1][0][1])
   eps = model.impacts[0][0][0]
-  sib = model.impacts[1][0][1]*b
+  sib = b*model.impacts[1][0][1]
   return s,b,eps,sib
 
 # Utility function to extract data parameters
-def data_inputs(datao) :
+def data_inputs(data) :
   n = data.counts[0]
   ae = data.aux_obs[0]
   ab = data.aux_obs[1]
@@ -65,7 +69,7 @@ def data_inputs(datao) :
 # Theory reference for n_tot (expected bin yields)
 def theo_ns(model, hypo) :
   s,b,eps,sib = model_inputs(model, hypo)
-  return np.array([ s*dNds(model, hypo), b + hypo['np_bkg']*sib])
+  return np.array([ s, b ])
 
 # Theory reference for n_tot (total expected bin yield)
 def theo_n(model, hypo) :
@@ -79,10 +83,12 @@ def dNds(model, hypo) :
 def theo_th(model, data, hypo) :
   s,b,eps,sib = model_inputs(model, hypo)
   n, ae, ab = data_inputs(data)
+  ae = ae - hypo.np_values[0]
+  ab = ab - hypo.np_values[1]
   denom = (s+b)**2 + n*(s**2*eps**2 + sib**2)
   th_eps = (s*eps*(s+b)*(n - (s+b)) + ((s+b)**2 + n*sib**2)*ae      - n*s*eps*sib*ab)/denom
   th_b   =   (sib*(s+b)*(n - (s+b)) + ((s+b)**2 + n*s**2*eps**2)*ab - n*s*eps*sib*ae)/denom
-  return np.array([th_eps,th_b])
+  return np.array([th_eps,th_b]) + hypo.np_values
 
 # Theory reference for P,Q matrices
 def theo_pq(model, data, hypo) :
@@ -91,13 +97,12 @@ def theo_pq(model, data, hypo) :
   delta = np.array([ s*eps, sib ])/(s+b)
   p = n*np.tensordot(delta, delta, axes=0)
   q = (n - (s+b))*delta
-  return np.identity(2) + p, q + data.aux_obs
+  return np.identity(2) + p, q + (data.aux_obs - hypo.np_values)
 
 # Theory reference for the profiled values of the NPs
 def theo_th_alt(model, data, hypo) :
   p,q = theo_pq(model, data, hypo)
-  return scipy.linalg.solve(p, q, assume_a = 'sym')
-  return np.array([th_eps,th_b])
+  return scipy.linalg.solve(p, q, assume_a = 'sym') + hypo.np_values
 
 # Theory reference for the gradient of the NLL (dlambda/ds)
 def theo_grad(model, data, hypo) :
@@ -112,6 +117,8 @@ def theo_dth(model, data, hypo) :
   s,b,eps,sib = model_inputs(model, hypo)
   n, ae, ab = data_inputs(data)
   dn = n - (s+b)
+  ae = ae - hypo.np_values[0]
+  ab = ab - hypo.np_values[1]
   num_eps = s*eps*(s+b)*dn + ((s+b)**2 + n*sib**2)*ae      - n*s*eps*sib*ab
   num_b   =   sib*(s+b)*dn + ((s+b)**2 + n*s**2*eps**2)*ab - n*s*eps*sib*ae
   denom = (s+b)**2 + n*(s**2*eps**2 + sib**2)
@@ -175,8 +182,6 @@ def theo_hess_12345(model, data, hypo) :
   p5 = +np.dot(deltaN, dth)*dnds*n/N**2
   return 0,0,p3,p4,p5
 
-
-hypo = model.ref_pars
 reals = model.reals()
 real_vals = model.real_vals(hypo)
 prof = Profiler(data)
