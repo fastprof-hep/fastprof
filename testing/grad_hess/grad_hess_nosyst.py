@@ -27,7 +27,7 @@ def print_results(prefix, qty, theo1 = None, theo2 = None) :
 model_name = 'examples/counting_sb.json'
 model = Model.create(model_name)
 data = Data(model).load(model_name)
-#data.counts = np.array([ 7 ]) # Asimov is at 5, move away from it to get interesting NP pulls
+data.counts = np.array([ 5 ]) # Asimov is at 5, move away from it to get interesting NP pulls
 
 
 # Utility function to extract model parameters
