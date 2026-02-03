@@ -106,7 +106,7 @@ class PlotNPs :
       keys = list(sorted_data.keys())[:highlight]
       for par, color in zip(keys, colors) :
         plt.errorbar([ sorted_data[par]['xval'] ], [ sorted_data[par]['yval'] ], yerr=[ sorted_data[par]['yerr'] ],
-                     marker='o', label=f'{par} = {sorted_data[par]['yval']:8g}', color=color, ecolor=color)
+                     marker='o', label=f"{par} = {sorted_data[par]['yval']:8g}", color=color, ecolor=color)
     plt.legend()
     plt.tight_layout()
     return sorted_data
