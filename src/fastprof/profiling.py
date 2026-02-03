@@ -620,7 +620,7 @@ class ProfileLikelihood (Likelihood) :
       Returns:
          the covariance matrix of the POIs
     """
-    hess = self.prof.hessian(self.model.expected_pars(self.profile_nps(poi_values)))
+    hess = self.prof.hessian(self.profile_nps(poi_values))
     hess = self.truncate_to_pois(hess, poi_values)
     try:
       return np.linalg.inv(hess)
