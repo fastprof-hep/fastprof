@@ -28,6 +28,7 @@ def print_results(prefix, qty, theo1 = None, theo2 = None) :
 
 model = Model.create('examples/high_stats_two_bins.json')
 data = Data(model).load('examples/high_stats_two_bins.json')
+model.use_linear_nps = True
 prof = Profiler(data)
 
 print_results('Gradient', str(prof.gradient(model.ref_pars)))
@@ -64,7 +65,7 @@ def data_inputs(datao) :
 # Theory reference for n_tot (expected bin yields)
 def theo_ns(model, hypo) :
   s,b,eps,sib = model_inputs(model, hypo)
-  return np.array([ s*dNds(model, hypo), b*(1 + hypo['np_bkg']*sib)])
+  return np.array([ s*dNds(model, hypo), b + hypo['np_bkg']*sib])
 
 # Theory reference for n_tot (total expected bin yield)
 def theo_n(model, hypo) :
@@ -149,7 +150,7 @@ def theo_hess(model, data, hypo) :
   N = theo_n(model, hypo)
   dnds = dNds(model, hypo)
   dth = theo_dth(model, data, hypo)
-  return n*(dnds/N)**2 + np.dot((1 - n/N)*epsV - n/N**2*dnds*(s+b)*delta, dth)
+  return n*(dnds/N)**2 + np.dot((1 - n/N)*epsV + n/N**2*dnds*(s+b)*delta, dth)
 
 # Theory reference for the Hessian of the NLL (d^2lambda/ds^2), approximate version
 def theo_hess_approx(model, data, hypo) :
@@ -158,7 +159,7 @@ def theo_hess_approx(model, data, hypo) :
   N = theo_n(model, hypo)
   dnds = dNds(model, hypo)
   sys2 = s**2*eps**2 + sib**2
-  return (n*(s+b)**2*dnds**2 - eps**2*N*(N - n)*s*(s+b) + n*dnds*sys2*(n*dnds + (s+b)))/(N**2*((s+b)**2 + n*sys2))
+  return (n*(s+b)**2*dnds**2 - eps**2*N*(N - n)*s*(s+b) - n*dnds*sys2*(n*dnds - (s+b)))/(N**2*((s+b)**2 + n*sys2))
 
 # Theory reference for the Hessian components
 def theo_hess_12345(model, data, hypo) :
@@ -200,8 +201,8 @@ grad_poi_g = self.grad_poi(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_po
 print_results('dN/ds', grad_poi_p[0][0], dNds(model, hypo))
 print_results('Gradient', prof.gradient(model.ref_pars)[0], theo_grad(model, data, hypo))
 
-hess_poi_np_p = self.hess_poi_np(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_nps, n_pois)
-hess_poi_np_g = self.hess_poi_np(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_nps, n_pois)
+hess_poi_np_p = self.hess_poi_np(reals, real_vals, 'p')  # shape = (n_bins, n_nps, n_pois)
+hess_poi_np_g = self.hess_poi_np(reals, real_vals, 'g')  # shape = (n_bins, n_nps, n_pois)
 print_results('d^2N/dsdth', hess_poi_np_p[0][0][0], model.impacts[0][0][0])
 
 n_noms_p = self.slice_bins(n_noms, 'p', 1)
