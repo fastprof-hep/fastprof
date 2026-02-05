@@ -81,10 +81,11 @@ def run(argv = None) :
   pars = main_pdf.getParameters(mconfig.GetObservables())
   ws.saveSnapshot('init_pars', pars)
 
-  print('\n== Free parameters')
+  print('\n== Free parameters', flush=True)
   for par in pars :
     if par.isConstant() : continue
     par.Print()
+  print('\n', flush=True)
 
 
   # 2. Get the data and refit as needed
@@ -122,21 +123,30 @@ def run(argv = None) :
   ws.saveSnapshot('best_fit_pars', pars)
   nll  = main_pdf.createNLL(data).getVal()
 
-  print(f'\n== Fit result: NLL = {nll} @ best-fit values:')
+  results = {}
+  results['nll'] = nll
+
+  print(f'\n== Fit result: NLL = {nll} @ best-fit values:', flush=True)
   for par in pars :
     if par.isConstant() : continue
     par.Print()
+    results[par.GetName()] = { 'value' : par.getVal(), 'error' : par.getError() }
+  print('\n', flush=True)
 
   if options.restore_constness :
     for par in ws.allVars() :
       par.setConstant(constness[par.GetName()])
 
-  output = ROOT.TFile.Open(options.output_file, 'RECREATE')
+  output_file = options.output_file
+  if output_file[-5:] == '.root' : output_file = output_file[:-5]
+  output = ROOT.TFile.Open(output_file + '.root', 'RECREATE')
   if not output or not output.IsOpen() :
     raise FileNotFoundError(f"Could not open output file {options.output_file}.")
   ws.Write()
   output.Close()
 
+  with open(output_file + '.json', 'w') as fd:
+    json.dump(results, fd, ensure_ascii=True, indent=3)
 
 
 if __name__ == '__main__':
