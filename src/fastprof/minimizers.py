@@ -35,7 +35,7 @@ from abc import abstractmethod
 from .likelihood import POI, Likelihood
 from .params import Parameters
 from .core import Model, Data
-from .model_tools import ParBound, pretty_print_dict
+from .model_tools import ParBound, pretty_dict
 
 
 # -------------------------------------------------------------------------
@@ -140,7 +140,9 @@ class POIMinimizer :
       Args:
         parvals : { par_name :value } pairs providing the parameters and values.
     """
-    for par, val in parvals.items() : self.bounds[par] = ParBound(par, val, val)
+    for par, val in parvals.items() :
+      self.bounds[par] = ParBound(par, val, val)
+      self.init_pois[par] = val
 
   def free_pois(self) -> list :
     """Provide the list of free parameters
@@ -224,7 +226,7 @@ class OptiMinimizer (POIMinimizer) :
     if len(x0) == 0 and self.method != '' :
       if self.verbosity > 0 : print("== OptiMinimizer: No free parameter of interest, will just evaluate the likelihood.")
       self.method = ''
-      self.min_pois = dict(self.init_pois)
+      self.min_pois = {}
       self.nfev = 0
       self.min_nll = self.llh.nll(self.init_pois)
       return self.min_nll
@@ -237,7 +239,14 @@ class OptiMinimizer (POIMinimizer) :
       current_hypo[free_idxs] = pois
     def objective(pois) :
       update_current_hypo(pois)
-      return self.llh.nll(current_hypo)
+      result = self.llh.nll(current_hypo)
+      if self.verbosity > 0 and (result is None or np.isinf(result)) :
+        print(f'ERROR: failed to evaluate the likelihood (NLL = {result}) for parameter values:')
+        print('POIs')
+        print(pretty_dict({free_pars[i] : '%10g' % current_hypo[i] for i in free_idxs }, prefix='  '))
+        print('NPs')
+        print(pretty_dict(self.llh.np_values(), prefix='  '))
+      return result
     def jacobian(pois) :
       update_current_hypo(pois)
       return self.llh.jacobian(current_hypo)[free_idxs]
@@ -255,12 +264,12 @@ class OptiMinimizer (POIMinimizer) :
     elif self.method == 'SLSQP':
       if self.verbosity > 0 :
         print("== Optimizer: minimizing the following parameters using method 'SLSQP' :")
-        print(pretty_print_dict({bound.par : '%10g (%s)' % (self.init_pois[bound.par], str(bound)) for bound in self.bounds.values() }, prefix='  '))
+        print(pretty_dict({bound.par : '%10g (%s)' % (self.init_pois[bound.par], str(bound)) for bound in self.bounds.values() }, prefix='  '))
       self.result = scipy.optimize.minimize(objective, x0=x0, bounds=bounds, method='SLSQP', jac=jac, options={'ftol':1e-5 })
     elif self.method == 'L-BFGS-B':
       if self.verbosity > 0 :
         print("== OptiMinimizer: minimizing the following parameters using method 'L-BFGS-B' :")
-        print(pretty_print_dict({bound.par : '%10g (%s)' % (self.init_pois[bound.par], str(bound)) for bound in self.bounds.values() }, prefix='  '))
+        print(pretty_dict({bound.par : '%10g (%s)' % (self.init_pois[bound.par], str(bound)) for bound in self.bounds.values() }, prefix='  '))
       self.result = scipy.optimize.minimize(objective, x0=x0, bounds=bounds, method='L-BFGS-B', jac=jac, options={'gtol': 1e-5, 'ftol':1e-5 })
     else :
       raise ValueError('Optiminimizer: unknown method %s.' % self.method)

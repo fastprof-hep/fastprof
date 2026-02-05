@@ -652,6 +652,7 @@ def fill_channel(channel, pois, aux_obs, mconfig, normpars, options, bins) :
     channel.default_sample = default_sample
   return channel
 
+
 def integral(channel) :
   if isinstance(channel.pdf, ROOT.RooPoisson) :
     return channel.expected_yield.getVal()

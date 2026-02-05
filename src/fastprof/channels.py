@@ -79,6 +79,19 @@ class Channel(Serializable) :
     return self.samples[name] if name in self.samples else None
 
 
+  def sample_index(self, name : str) :
+    """Access sample index
+
+    Args:
+      name : the sample name
+
+    Returns:
+      the index of the sample in the channel, or None if not found
+    """
+    if not name in self.samples : return None
+    return list(self.samples).index(name)
+
+
   def pdf_type(self) -> str :
     """Return the type of PDF implemented by the channel.
        

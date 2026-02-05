@@ -20,7 +20,7 @@ import matplotlib.pyplot as plt
 
 from .core  import Model, Data, Parameters
 from .minimizers import POIMinimizer, OptiMinimizer
-from .model_tools import NPPruner
+from .model_tools import NPPruner, pretty_dict
 from .samplers import ParameterSampler
 
 
@@ -71,6 +71,45 @@ class PlotNPs :
       plt.margins(0.01) # to ensure the top and bottom points don't get clipped by the axes
       if left_adjust is not None : plt.subplots_adjust(left=left_adjust) # give more space for axis labels
       plt.tight_layout()
+
+
+  def compare_ref(self, ref : dict, max_diff : float = None, fig : tuple = (10,5), label : str = None, highlight : int = 10) :
+    """Plot comparison of NP pulls with a reference
+
+    The reference values are expected in the form of a dict :
+    { par_name : { "value": xxx, "error" : yyy } ... }
+
+    which can be provided by fit_ws.py.
+
+    Args:
+      ref : dict of ref values
+      max_pull : maximum pull value to define the x-axis range
+      fig : figure object or size to use, as a (size_x, size_y) pair (default: (5,10))
+    """
+    if isinstance(fig, tuple) :
+      plt.figure(figsize=fig)
+    data = { par.name : { 'parval' : self.pars.get(par.name, unscaled=True), 'refval' : ref[par.name]['value'],
+                          'xval' : (ref[par.name]['value'] - par.nominal_value)/par.variation, \
+                          'yval' : (self.pars.get(par.name, unscaled=True) - ref[par.name]['value'])/par.variation, \
+                          'yerr' : ref[par.name]['error']/par.variation }  \
+             for par in self.pars.nps.values() }
+    plt.errorbar([ d['xval'] for d in data.values() ], [ d['yval'] for d in data.values() ], yerr=[ d['yerr'] for d in data.values() ], fmt='o', label=label)
+    plt.xlabel('Reference pull')
+    plt.ylabel('Relative difference')
+    if max_diff is not None :
+      plt.ylim(-max_diff, max_diff)
+      print('Off-scale parameters:')
+      print(pretty_dict({ par : f"{d['yval']:8g} +/- {d['yerr']:8g}" for par, d in data.items() if abs(d['yval']) > max_diff }))
+    if highlight > 0 :
+      colors = iter(plt.cm.rainbow(np.linspace(0, 1, highlight)))
+      sorted_data = dict(sorted(data.items(), key=lambda item: abs(item[1]['yval']), reverse=True))
+      keys = list(sorted_data.keys())[:highlight]
+      for par, color in zip(keys, colors) :
+        plt.errorbar([ sorted_data[par]['xval'] ], [ sorted_data[par]['yval'] ], yerr=[ sorted_data[par]['yerr'] ],
+                     marker='o', label=f"{par} = {sorted_data[par]['yval']:8g}", color=color, ecolor=color)
+    plt.legend()
+    plt.tight_layout()
+    return sorted_data
 
 
 class PlotPOIs :

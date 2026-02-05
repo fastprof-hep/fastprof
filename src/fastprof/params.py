@@ -568,6 +568,7 @@ class Parameters :
     dic = { par_name : self.get(par_name, unscaled = unscaled_nps) for par_name in par_names}
     return dic
 
+
   def set_from_dict(self, dic : dict, unscaled_nps : bool = False) -> 'Parameters' :
     """Set parameter values form a dictionary of parameter name : value pairs
 
@@ -580,7 +581,9 @@ class Parameters :
         self
     """
     if self.pois is None or self.nps is None : raise ValueError('ERROR: cannot perform operation without a model.')
-    for par in self.pois : self.set(par, dic[par])
-    for par in self.nps  : self.set(par, dic[par], unscaled = unscaled_nps)
+    for par in self.pois :
+      if par in dic : self.set(par, dic[par])
+    for par in self.nps :
+      if par in dic : self.set(par, dic[par], unscaled = unscaled_nps)
     return self
 

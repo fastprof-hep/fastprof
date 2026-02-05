@@ -72,7 +72,7 @@ def process_values_spec(spec : str) :
 
   The input string is expected in the form
 
-  min1:max1[:step1][:log1]+~min2:max2[:step2][:log2]+~...
+  min1:max1[:vals1][:log1]+~min2:max2[:nvals2][:log2]+~...
 
   The return value is then the dict
 
@@ -132,7 +132,7 @@ def process_setval_list(spec : str, model : Model) -> dict :
   model, or if the `valX` are not parsable.
   
   The 'valX` specs can be either a float value, or a range in the form
-  min1:max1[:step1][:log1]+~min2:max2[:step2][:log2]+~...
+  min1:max1[:nvals1][:log1]+~min2:max2[:nvals2][:log2]+~...
   where each ~-separated block specifies the range [min,max] with the specified
   `step` in linear or log scale. the `+` suffix specifies that the `max`
   endpoint should be included.

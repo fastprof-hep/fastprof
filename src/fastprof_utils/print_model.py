@@ -10,7 +10,9 @@ __author__ = "N. Berger <Nicolas.Berger@cern.ch"
 
 import os, sys
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
+import numpy as np
 from fastprof_utils import make_llh
+from fastprof import counting_significance
 
 ####################################################################################################################################
 ###
@@ -25,7 +27,7 @@ def make_parser() :
   parser.add_argument("-n", "--no-nps"           , action='store_true'         , help="Show NP information.")
   parser.add_argument("-a", "--no-aux"           , action='store_true'         , help="Show Aux obs information.")
   parser.add_argument("-c", "--no-channels"      , action='store_true'         , help="Show channel information.")
-  parser.add_argument(      "--no-data"          , action='store_true'         , help="Show data information.")
+  parser.add_argument("-t", "--no-data"          , action='store_true'         , help="Show data information.")
   parser.add_argument("-i", "--large-impacts"    , type=float, default=None    , help="Print impacts larger than the provided value")
   return parser
 
@@ -49,16 +51,19 @@ def run(argv = None) :
     current_channel = None
     current_sample = None
     for channel in llh.model.channels.values() :
+      offset = llh.model.channel_offsets[channel.name]
+      total_yields = np.sum(llh.model.ref_yields[:,offset:offset + channel.nbins()], axis=0)
       for sample in channel.samples.values() :
         for par in llh.model.nps :
           impacts = sample.impact(par)
+          yields = sample.nominal_yields
           if all(abs(impacts) < options.large_impacts) : continue
           if current_channel is None :
             current_channel = channel.name
             print('-', current_channel)
           if current_sample is None :
             current_sample = sample.name
-            print('  o', current_sample)
+            print('  o', current_sample, f'(z = {counting_significance(yields, total_yields):.3f}, max fraction = {np.max(yields/total_yields):.4f})')
           print('    -', par, impacts)
         current_sample = None
       current_channel = None

@@ -51,7 +51,7 @@ class Model (Serializable) :
   structures provided by the :class:`fastprof.channels.Channel` and :class:`fastprof.samples.Sample` classes are
   flattened into a number of np.array objects. These use a simplified description
   of measurement bins, in which the bins for all the channels are concatenated into
-  a single large collection of size `nbins`. The `channel_offsets` attribute provides
+  a single large collection of size `n_bins`. The `channel_offsets` attribute provides
   the indices of the first bin of each channel within this larger bin array.
   Other arrays store the expected event yields for each sample, and their variations
   as a function of the NPs.
@@ -77,16 +77,16 @@ class Model (Serializable) :
      channels (dict): the model channels (as a dict mapping channel name to :class:`fastprof.channels.Channel` object)
      samples (dict): the the model samples, compiled over all channels (as a dict mapping (sample name, sample index in channel)
         to :class:`fastprof.sample.Sample` object)
-     max_nsamples (int) : largest number of samples among the channels. This defines the `nsamples` dimension
+     max_nsamples (int) : largest number of samples among the channels. This defines the `n_samples` dimension
        of the objects below, e.g. NP impact matrices.
      expressions (dict) : the POI expressions (as a dict mapping expression name to :class:`fastprof.expressions.Expression` object)
      nbins (int): total number of measurement bins, summing over all channels
      channel_offsets (dict): maps channel name to the index of the first bin of this channel in the overall bin list.
-       (of size `nbins`).
+       (of size `n_bins`).
      nominal_yields (np.array): expected event yields for each sample, as a 2D array of size
-       `nsamples` x `nbins`.
+       `n_samples` x `n_bins`.
      impacts (np.array): array of per-sample event yield variations as a function of NPs, as
-        a 3D array of size `nsamples` x `nbins` x `nnps`.
+        a 3D array of size `n_samples` x `n_bins` x `n_nps`.
      constraint_hessian (np.array): inverse of the covariance matrix of the NP constraint Gaussian
      np_nominal_values (np.array): nominal values of the unscaled NPs (see the description of :class:`fastprof.elements.ModelNP` for details)
      ref_pars (Parameters) : reference values of the parameters : initial value of the POIs and nominal value of the NPs
@@ -142,6 +142,7 @@ class Model (Serializable) :
     self.verbosity = verbosity
     self.set_internal_vars()
 
+
   def clone(self, name : str = None, set_internal_vars : bool = True) :
     """Return a clone of the model
 
@@ -161,6 +162,7 @@ class Model (Serializable) :
                   description=self.description, verbosity=self.verbosity)
     if set_internal_vars : clone.set_internal_vars()
     return clone
+
 
   def set_internal_vars(self) :
     """Initialize internal storage
@@ -191,11 +193,11 @@ class Model (Serializable) :
     self.max_nsamples = 0
     self.channel_offsets = {}
     if len(self.channels) == 0 : return
-    poisson_channels  = { channel.name : channel for channel in self.channels.values() if channel.pdf_type() == 'poisson' }
-    gaussian_channels = { channel.name : channel for channel in self.channels.values() if channel.pdf_type() == 'gaussian' }
-    channels = { **poisson_channels,  **gaussian_channels }
-    self.nbins_poisson  = sum([ channel.nbins() for channel in  poisson_channels.values() ])
-    self.nbins_gaussian = sum([ channel.nbins() for channel in gaussian_channels.values() ])
+    self.poisson_channels  = { channel.name : channel for channel in self.channels.values() if channel.pdf_type() == 'poisson' }
+    self.gaussian_channels = { channel.name : channel for channel in self.channels.values() if channel.pdf_type() == 'gaussian' }
+    channels = { **self.poisson_channels,  **self.gaussian_channels }
+    self.nbins_poisson  = sum([ channel.nbins() for channel in self.poisson_channels.values() ])
+    self.nbins_gaussian = sum([ channel.nbins() for channel in self.gaussian_channels.values() ])
     self.poi_hessian = np.zeros((self.nbins_gaussian, self.nbins_gaussian))
     if list(channels.keys()) != list(self.channels.keys()) :
       if self.verbosity > 0 : print('Warning: reordering channels to put Gaussians at the end')
@@ -212,7 +214,7 @@ class Model (Serializable) :
         sample.set_np_data(self.nps.values(), reals, self.real_vals(self.ref_pars), verbosity=self.verbosity)
         self.samples[(channel.name, s)] = sample
     if self.verbosity > 1 : print('Initializing nominal event yields')
-    self.nominal_yields = np.stack([ np.concatenate([ self.samples[(channel.name, s)].nominal_yields if s < len(channel.samples) else np.zeros(channel.nbins()) for channel in self.channels.values()]) for s in range(0, self.max_nsamples) ])      
+    self.nominal_yields = self.samples_tensor(lambda sample : sample.nominal_yields)
     self.impacts = np.zeros((self.max_nsamples, self.nbins, len(self.nps)))
     for p, par in enumerate(self.nps) :
       if self.verbosity > 1 :
@@ -232,6 +234,7 @@ class Model (Serializable) :
     if self.verbosity > 0 : sys.stderr.write('\n')
     self.ref_yields = self.n_exp(self.ref_pars)
 
+
   def poi(self, index : int) -> POI :
     """Return a POI object by index
 
@@ -243,6 +246,7 @@ class Model (Serializable) :
     pois = list(self.pois.values())
     return pois[index] if index < len(pois) else None
 
+
   def channel(self, name : str) -> Channel :
     """Returns a channel object by name
 
@@ -253,6 +257,7 @@ class Model (Serializable) :
     """
     return self.channels[name] if name in self.channels else None
 
+
   def expression(self, name : str) -> Expression :
     """Return an expression object by name
 
@@ -262,6 +267,7 @@ class Model (Serializable) :
          The expression object of that name, or `None` if not found
     """
     return self.expressions[name] if name in self.expressions else None
+
 
   def all_pars(self) -> dict :
     """Return all model parameters
@@ -274,7 +280,8 @@ class Model (Serializable) :
     for par in self.pois.values() : pars[par.name] = par
     for par in self.nps.values()  : pars[par.name] = par
     return pars
-  
+
+
   def reals(self) -> dict :
     """Return all model reals
 
@@ -286,6 +293,7 @@ class Model (Serializable) :
          A dictionary of parameter name : object pairs containing all POIs, NPs and expressions
     """
     return { **{ poi : SingleParameter(poi) for poi in self.pois}, **{ par : SingleParameter(par) for par in self.nps}, **self.expressions }
+
 
   def real_vals(self, pars : Parameters) -> dict :
     """Return a full dictionary of parameter values, including expressions
@@ -305,13 +313,40 @@ class Model (Serializable) :
     for real in self.expressions.values() : vals[real.name] = real.value(vals)
     return vals
 
+
+  def samples_tensor(self, quantity : 'function', shape : tuple = (), channel_type : str = 'a') -> np.ndarray :
+    """Returns the sum over samples of the specified quantity
+
+      The input quantity is a function taking a sample object as an input, typically a lambda function.
+      The output is a np array with shape (n_samples, n_bins, *), where * stands for the shape of the quantity
+
+      Args:
+         quantity: the quantity to compute
+         shape   : the shape of the quantity (needed for padding, see below)
+         channel_type : 'p' for Poisson channels only, 'g' for Gaussian channels only, 'a' for both
+      Returns:
+         array for quantity results for each sample.
+    """
+    # The idea is as follows: we want an array where
+    # 1. the first index runs over all the samples of each channel, of which there is a maximum of max_nsamples
+    # 2. the second index runs over all bins, across all channel
+    # 3. the following indices are those of the quantity under consideration (for instance for a gradient, we have one addition n_pois dimension)
+    # We want a rectangular array, so if some channels have less samples than max_nsamples, we pad with zeros up to max_nsamples. This padding
+    # Must go in all the remaining directions, so we need to pass them by argument
+    channels = self.poisson_channels if channel_type == 'p' else  self.gaussian_channels if channel_type == 'g' else self.channels
+    if len(channels) == 0 : return None
+    return np.stack([ np.concatenate([ quantity(self.samples[(channel.name, s)]) if s < len(channel.samples) else np.zeros((channel.nbins(), *shape))
+                                       for channel in channels.values() ])
+                      for s in range(0, self.max_nsamples) ])
+
+
   def k_exp(self, pars : Parameters) -> np.array :
     """Return the modifier to event yields due to NPs
 
       The expected event yield is modified by the NPs in a way
       that depends on the modeling options (see the documentation of
       :class:`Model` for details). This function returns a 2D
-      np.array with dimensions `nbins` x `nsamples`,
+      np.array with dimensions `n_bins` x `n_samples`,
       where each value is the event yield modifier for each sample
       in each bin.
 
@@ -331,9 +366,11 @@ class Model (Serializable) :
     else :
       return np.exp(np.log(1 + self.impacts).dot(pars.np_values))
 
+
   def cut_k_exp(self, pars) :
     k = self.k_exp(pars)
     return k if self.cutoff == 0 else (1 + self.cutoff*np.tanh((k-1)/self.cutoff))
+
 
   def n_exp(self, pars : Parameters) -> np.array :
     """Return the expected event yields for a given parameter value
@@ -342,7 +379,7 @@ class Model (Serializable) :
     corrected for the overall normalization terms (function of the POIs)
     and the NP impacts (function of the NPs, see :meth:`Model.k_exp`)
     They are provided for each sample in each measurement bin, as a 2D
-    np.array with dimensions`nbins` x `nsamples`.
+    np.array with dimensions`n_bins` x `n_samples`.
 
       Args:
          pars: a set of parameter values
@@ -350,10 +387,10 @@ class Model (Serializable) :
          expected event yields per sample per bin
     """
     real_vals = self.real_vals(pars)
-    nnom = np.stack([ np.concatenate([ self.samples[(channel_name, s)].yields(real_vals) if s < len(channel.samples) else np.zeros(channel.nbins()) \
-                      for channel_name, channel in self.channels.items()]) for s in range(0, self.max_nsamples) ])
+    nnom = self.samples_tensor(lambda sample : sample.yields(real_vals))
     if self.verbosity > 4 : print(nnom)
     return nnom*self.cut_k_exp(pars)
+
 
   def channel_n_exp(self, pars : Parameters = None, nexp : np.array = None, channel : str = None, sample : str = None) -> np.array :
     """Return the expected event yields for a given channel
@@ -363,7 +400,7 @@ class Model (Serializable) :
       values but only for the bins in the channel specified by `channel` (whereas
       meth:`Model.n_exp` returns the expected yields for all bins.
       
-      If `nexp` is provided, ignores `pars` and instead truncates these expected yields
+      If `n_exp` is provided, ignores `pars` and instead truncates these expected yields
       to only the bins in `channel`.
       
       If `sample` is provided, additionally truncates the output to only the expected
@@ -371,7 +408,7 @@ class Model (Serializable) :
       
       Args:
          pars: a set of parameter values
-         nexp: an array of event yields, with dimensions`nbins` x `nsamples`
+         nexp: an array of event yields, with dimensions`n_bins` x `n_samples`
          channel: the name of a model channel
          sample: the name of a sample in `channel`
       Returns:
@@ -391,7 +428,7 @@ class Model (Serializable) :
     """Return the total expected event yields for given parameter values
 
       Same as :meth:`Model.n_exp`, except that the yields are summed over
-      all samples. They are provided as a 1D np.array of size `nbins`.
+      all samples. They are provided as a 1D np.array of size `n_bins`.
 
       Args:
          pars: a set of parameter values
@@ -402,6 +439,30 @@ class Model (Serializable) :
     ntot = self.n_exp(pars).sum(axis=0)
     if floor is not None : ntot[:self.nbins_poisson] = np.maximum(ntot[:self.nbins_poisson], floor)
     return ntot
+
+
+  def poisson_nll(self, nobs, nexp, nexp0 = None) :
+    if nexp0 is None :
+      if self.verbosity > 0 and (nexp <= 0).any() :
+        print(f'WARNING: in Poisson NLL computation, ignoring {(nexp <= 0).sum()} (of {len(nexp)}) bins with negative expected yields.')
+        if self.verbosity > 0 :
+          for index, n in enumerate(nexp) :
+            if n <=0 :
+              channel, chan_idx = self.find_bin(index)
+              print(f'  Channel {channel}, bin {chan_idx} : n = {n:6g}')
+      result = np.where(nexp > 0, nexp - nobs*np.log(nexp), 0)
+    else :
+      if self.verbosity > 0 and (nexp*nexp0 <= 0).any() :
+        print(f'WARNING: in Poisson NLL computation, ignoring {(nexp*nexp0 <= 0).sum()} (of {len(nexp)}) bins with negative expected yields.')
+        if self.verbosity > 0 :
+          for index, (n,n0) in enumerate(zip(nexp,nexp0)) :
+            if n*n0 <= 0 :
+              channel, chan_idx = self.find_bin(index)
+              print(f'  Channel {channel}, bin {chan_idx} : n = {n:6g}, n_offset = {n0:6g}' )
+      # Note that the code below will still print a numpy warning since the first option *is* computed before being discarded in favor of 0
+      result = np.where(nexp*nexp0 > 0, nexp - nexp0 - nobs*np.log(nexp/nexp0), 0)
+    return result
+
 
   def nll(self, pars : Parameters, data : 'Data', offset : bool = True, floor : bool = None, no_constraints : bool = False) -> float :
     """Return the negative log-likelihood value for a given parameter set and dataset
@@ -428,24 +489,14 @@ class Model (Serializable) :
       result = 0
       if not offset :
         if self.nbins_poisson > 0 :
-          with np.errstate(invalid='raise'):
-            try :
-              result += np.sum(ntot[:self.nbins_poisson] - data.counts[:self.nbins_poisson]*np.log(ntot[:self.nbins_poisson]))
-            except FloatingPointError :
-              return np.inf
+          result += np.sum(self.poisson_nll(data.counts[:self.nbins_poisson], ntot[:self.nbins_poisson]))
         if self.nbins_gaussian > 0 :
           delta_poi = ntot[self.nbins_poisson:] - data.counts[self.nbins_poisson:]
           result += 0.5*np.linalg.multi_dot((delta_poi, self.poi_hessian, delta_poi))
       else :
         if self.nbins_poisson > 0 :
           nexp0 = self.ref_yields.sum(axis=0)[:self.nbins_poisson]
-          with np.errstate(invalid='raise'):
-            try :
-              result += np.sum(ntot[:self.nbins_poisson] - nexp0 - data.counts[:self.nbins_poisson]*(np.log(ntot[:self.nbins_poisson]/nexp0)))
-            except FloatingPointError :
-              if self.verbosity > 1 :
-                print(f'WARNING: backing out of region with negative event yields for parameter values \n{pars} ')
-              return np.inf
+          result += np.sum(self.poisson_nll(data.counts[:self.nbins_poisson], ntot[:self.nbins_poisson], nexp0))
         if self.nbins_gaussian > 0 :
           nexp0 = self.ref_yields.sum(axis=0)[self.nbins_poisson:]
           delta_poi = ntot[self.nbins_poisson:] - data.counts[self.nbins_poisson:]
@@ -462,90 +513,11 @@ class Model (Serializable) :
       print(inst)
       return np.inf
 
-  def gradient(self, pars : Parameters, data : 'Data') -> np.ndarray :
-    """Return the derivatives of the negative log-likelihood wrt the POIs
-
-      Output format: 1D np.ndarray of size `npois`.
-
-      Args:
-         pars : parameter values at which to compute the likelihood
-         data : observed dataset for which to compute the likelihood
-      Returns:
-         Values of the derivatives of the negative log-likelihood wrt the POIs.
-    """
-    try :
-      # The NLL is a sum of Poisson terms, each one with an nexp given by a sum over samples
-      # This means we can get the gradient using the formula
-      # dNLL/dmu_a = sum_i (G^(a)_i - n_i G^(a)_i)
-      # where i runs over bins, s over samples, G^(a)_i is the `tot_grads` object,
-      # N_i the nexp and n_i the observed counts.
-      real_vals = self.real_vals(pars)
-      nexps = self.n_exp(pars) # shape = (n_samples, n_bins)
-      # grads: shape = (n_samples, n_pois).
-      # This is the gradient of the expected yields, modified with the NP effects
-      grads = np.stack([ np.concatenate([ self.samples[(channel_name, s)].gradient(self.pois, self.reals(), real_vals)
-                                          if s < len(channel.samples) else np.zeros((channel.nbins(), len(self.pois)))
-                                          for channel_name, channel in self.channels.items()])
-                             for s in range(0, self.max_nsamples) ])*self.cut_k_exp(pars)[:, :, None]
-      ntots = np.sum(nexps, axis=0)  # shape = (n_bins)
-      gtots = np.sum(grads, axis=0)  # shape = (n_bins, n_pois)
-      gdivs = np.divide(gtots, ntots[:, None], out=np.zeros_like(gtots), where=ntots[:, None]!=0)
-      return np.sum(gtots - gdivs*data.counts[:, None], axis=0)
-    except Exception as inst:
-      print('Exception in gradient computation: ', Exception, inst)
-      import traceback
-      print(traceback.format_exc())
-      return None
-
-  def hessian(self, pars : Parameters, data : 'Data') -> np.ndarray :
-    """Return the Hessian matrix of the negative log-likelihood wrt the POIs
-
-      Output format: 2D np.ndarray of size `npois` x `npois`.
-
-      Args:
-         pars : parameter values at which to compute the likelihood
-         data : observed dataset for which to compute the likelihood
-      Returns:
-         Hessian matrix of the negative log-likelihood wrt the POIs.
-    """
-    try :
-      # The NLL is a sum of Poisson terms, each one with an nexp given by a sum over samples
-      # This means we can get the Hessian using the formula
-      # dNLL/(dmu_a dmu_b) = sum_i ( H^(a,b)_i - n_i*( H^(a,b)_i - G^(a)_i*G^(a)_i ))
-      # where i runs over bins, s over samples, G^(a)_i is the `tot_rel_grads` object,
-      # H^(a,b)_i is the `tot_rel_hesse` object,  and n_i the observed counts.
-      reals = self.reals()
-      real_vals = self.real_vals(pars)
-      nexps = self.n_exp(pars) # shape = (n_samples, n_bins)
-      # grads: shape = (n_samples, n_pois).
-      # This is the gradient of the expected yields, modified with the NP effects
-      grads = np.stack([ np.concatenate([ self.samples[(channel_name, s)].gradient(self.pois, reals, real_vals)
-                                          if s < len(channel.samples) else np.zeros((channel.nbins(), len(self.pois)))
-                                          for channel_name, channel in self.channels.items()])
-                             for s in range(0, self.max_nsamples) ])*self.cut_k_exp(pars)[:, :, None]
-      # hesse: shape = (n_samples, n_pois, n_pois)
-      # This is the Hessian of the expected yields, modified with the NP effects
-      hesse = np.stack([ np.concatenate([ self.samples[(channel_name, s)].hessian(self.pois, reals, real_vals)
-                                          if s < len(channel.samples) else np.zeros((channel.nbins(), len(self.pois), len(self.pois)))
-                                          for channel_name, channel in self.channels.items()])
-                         for s in range(0, self.max_nsamples) ])*self.cut_k_exp(pars)[:, :, None, None]
-      ntots = np.sum(nexps, axis=0)  # shape = (n_bins)
-      gtots = np.sum(grads, axis=0)  # shape = (n_bins, n_pois)
-      htots = np.sum(hesse, axis=0)  # shape = (n_bins, n_pois, n_pois)
-      gdivs = np.divide(gtots, ntots[:, None]      , out=np.zeros_like(gtots), where=ntots[:, None]!=0)
-      hdivs = np.divide(htots, ntots[:, None, None], out=np.zeros_like(htots), where=ntots[:, None, None]!=0)
-      return np.sum(htots - (hdivs - gdivs[:, :, None]*gdivs[:, None, :])*data.counts[:, None, None], axis=0)
-    except Exception as inst:
-      print('Exception in Hessian computation: ', Exception, inst)
-      import traceback
-      print(traceback.format_exc())
-      return None
-
 
   def plot(self, pars : Parameters, data : 'Data' = None, canvas : tuple = (None, None), figsize=(8,6), dpi : int = 200,
            logy : bool = False, bin_width : float = None, index_bins : bool = False,
            channel_names : str = None, only : list = None, exclude : list = None, variations : list = None,
-           residuals : bool = False, stack : bool = False, title : bool = True, labels : bool = True,  legend : str = 'outside lower right') :
+           residuals : bool = False, plot_samples : list = None, title : bool = True, labels : bool = True,  legend : str = 'upper center') :
     """Plot the expected event yields, and optionally the data as well
 
       The plot is performed for the channel(s) specified by `channel_names`, or all channels
@@ -561,34 +533,34 @@ class Model (Serializable) :
       NP par1 is set to val1 (while other NPs remain at nominal), etc.
 
       Args:
-         pars       : parameter values for which to compute the expected yields
-         data       : observed dataset to plot alongside the expected yields
-         canvas     : a matplotlib (fig, axs) pair on which to plot (if None, a new figure is created)
-         figsize    : the size of the figure to create, as a (size_x, size_y) tuple (default: (8,6))
-         dpi        : The figure DPI
-         logy       : if `True`, use a logarithmic scale on the Y axis
-         bin_width  : bin width to normalize the yields to, in case of channels with unequal bins
-                      if not specified, plot unnormalized bin yields.
-         index_bins : for binned ranges, plot the bin index on the x-axis instead of the bin position.
-                      (useful to visualize small bins in cases with very unequal bins)
-         channel_names    : name of the channel to plot. If `None`, plot the all channels.
-         only       : list of sample names to include in the plot, excluding others
-         exclude    : list of sample names to exclude from the plot, including others
-         variations : list of NP variations to plot, as a list of (str, float) pairs
-                      providing the NP name and the value to set.
-         residuals  : if `True`, plot the data-model differences.
-         stack      : if `True`, plot the samples stacked on top of each other.
-         title      : if `True`, give the plot a title
-         labels     : if `True` (default), add labels to the legend
-         legend     : if None skip legend. Otherwise, provides placement options, defaults to 'outside lower right'.
+         pars         : parameter values for which to compute the expected yields
+         data         : observed dataset to plot alongside the expected yields
+         canvas       : a matplotlib (fig, axs) pair on which to plot (if None, a new figure is created)
+         figsize      : the size of the figure to create, as a (size_x, size_y) tuple (default: (8,6))
+         dpi          : The figure DPI
+         logy         : if `True`, use a logarithmic scale on the Y axis
+         bin_width    : bin width to normalize the yields to, in case of channels with unequal bins
+                        if not specified, plot unnormalized bin yields.
+         index_bins   : for binned ranges, plot the bin index on the x-axis instead of the bin position.
+                        (useful to visualize small bins in cases with very unequal bins)
+         channel_names: name of the channel to plot. If `None`, plot the all channels.
+         only         : list of sample names to include in the plot, excluding others
+         exclude      : list of sample names to exclude from the plot, including others
+         variations   : list of NP variations to plot, as a list of (str, float) pairs
+                        providing the NP name and the value to set.
+         residuals    : if `True`, plot the data-model differences.
+         plot_samples : if not None, separate out specified samples in a stack; if 'all', plot all samples.
+         title        : if `True`, give the plot a title
+         labels       : if `True` (default), add labels to the legend
+         legend       : if None skip legend. Otherwise, provides placement options.
     """
     if not isinstance(only, list)    and only    is not None : only = [ only ]
     if not isinstance(exclude, list) and exclude is not None : exclude = [ exclude ]
     if channel_names is None : channel_names = list(self.channels.keys())
     if isinstance(channel_names, list) :
       nchan = len(channel_names)
-      nrows = int(math.sqrt(nchan))
-      ncols = int(nchan/nrows + 0.5)
+      ncols = int(math.sqrt(nchan))
+      nrows = int(nchan/ncols + 0.5) + 1
       if canvas == (None, None) :
         fig, axs = plt.subplots(nrows, ncols, figsize=figsize, dpi=dpi, constrained_layout=True)
       else :
@@ -604,9 +576,7 @@ class Model (Serializable) :
       for channel, ax in zip(channel_names, axs.flatten()[:nchan]) :
         self.plot(pars=pars, data=data, canvas=(fig, ax), logy=logy, bin_width=bin_width, index_bins = index_bins,
                   channel_names=channel, only=only, exclude=exclude, variations=variations, residuals=residuals,
-                  labels=labels, stack=stack, legend=None, title=title)
-        labels = False # only store one set of labels since the legend is global
-      fig.legend(loc=legend)
+                  labels=labels, plot_samples=plot_samples, legend=legend, title=title)
       fig.tight_layout()
       return fig, axs
     if canvas == (None, None) :
@@ -661,12 +631,22 @@ class Model (Serializable) :
       ref_model_yvals *= bin_corrs
     model_yvals = ref_model_yvals if not residuals else np.zeros(channel.nbins())
     axs.hist(xvals, weights=model_yvals, bins=grid, histtype='step',color='b', linestyle=line_style, label=plot_label if labels else None)
-    if stack :
-      for sample in samples :
-        stack_exp = nexp[sample:,:].sum(axis=0)
+    if plot_samples is not None :
+      for plot_sample in plot_samples :
+        try :
+          channel_name, sample_name = plot_sample
+        except Exception as inst:
+          print(inst)
+          raise ValueError(f"ERROR: Incorrect plot sample specification '{plot_sample}', expected list of (channel,sample)")
+        if channel_name != channel.name and channel_name != '.*' : continue
+        sample_index = channel.sample_index(sample_name)
+        if sample_index is None :
+          if channel_name != '.*' : raise KeyError(f"ERROR: sample '{sample_name}' not found in channel '{channel_name}'.")
+          continue
+        stack_exp = nexp[sample_index:,:].sum(axis=0)
         stack_yvals = stack_exp - subtract if not residuals or data is None else stack_exp - subtract - ref_model_yvals
         if isinstance(channel, BinnedRangeChannel)  and bin_width is not None : stack_yvals *= bin_corrs
-        axs.hist(xvals, weights=stack_yvals, bins=grid, histtype='step', linestyle=line_style, fill=True, label=list(channel.samples)[sample])
+        axs.hist(xvals, weights=stack_yvals, bins=grid, histtype='step', linestyle=line_style, fill=True, label=list(channel.samples)[sample_index])
     if data is not None :
       data_yerrs = [ math.sqrt(n) if n > 0 else 0 for n in counts ]
       data_yvals = counts
@@ -691,10 +671,14 @@ class Model (Serializable) :
         if isinstance(channel, BinnedRangeChannel) and bin_width is not None : tot_exp *= bin_corrs
         var_yvals = tot_exp if not residuals else tot_exp - ref_model_yvals
         axs.hist(xvals, weights=var_yvals, bins=grid, histtype='step',color=col, linestyle=line_style, label='%s=%+g' %(v[0], v[1]) if labels else None)
-    if legend and labels : axs.legend().set_zorder(100)
+    if legend and labels :
+      ymin, ymax = axs.get_ylim()
+      axs.set_ylim(top=1.40*(ymax - ymin) + ymin) # free up some space at the top for the legend
+      axs.legend(loc=legend, ncols=2, frameon=False).set_zorder(100)
     axs.set_title(channel.name if title else '')
     if isinstance(channel, BinnedRangeChannel) :
-      axs.set_xlabel(channel.obs_name + ((' ['  + channel.obs_unit + ']') if channel.obs_unit != '' else ''))
+      unit = channel.obs_unit if not index_bins else 'bin index'
+      axs.set_xlabel(channel.obs_name + ((' ['  + unit + ']') if unit != '' else ''))
       axs.set_ylabel('Events / %g %s ' % (bin_width, channel.obs_unit) if bin_width is not None else 'Events')
     elif isinstance(channel, SingleBinChannel) :
       axs.tick_params(axis='x', which='both', bottom=False, labelbottom=False) # remove x ticks and labels
@@ -703,30 +687,6 @@ class Model (Serializable) :
     return fig, axs
     #plt.bar(np.linspace(0,self.sig.size - 1,self.sig.size), self.n_exp(pars), width=1, edgecolor='b', color='', linestyle='dashed')
 
-
-  def expected_pars(self, pois : dict, minimizer : 'NPMinimizer' = None) -> Parameters :
-    """Return a :class:`Parameters` object for a set of POI values
-
-      By default, returns a :class:`Parameters` object with the POI values
-      defined by the `pois` arg, and the NPs set to 0. If a minimizer is 
-      provided, set the NPs to their profiled values.
-      The `pois` arg can also be a class:`Parameters` object, from which
-      the POI values will be taken (and the NP values ignored).
-
-      Args:
-         pois : A dict of POI name : value pairs, or a class:`Parameters` object.
-         minimizer : an optional minimizer object
-      Returns:
-         Object containing the POI values and associated NP values.
-    """
-    if isinstance(pois, Parameters) :
-      pars = pois
-    else :
-      pars = Parameters(pois, pois=self.pois, nps=self.nps)
-    if minimizer is not None :
-      return minimizer.profile(pars)
-    else :
-      return pars
 
   def generate_data(self, pars : Parameters) -> 'Data' :
     """Generate a pseudo-dataset for given parameter values
@@ -748,6 +708,7 @@ class Model (Serializable) :
     if self.nbins_gaussian > 0 : yields[self.nbins_poisson:] = np.random.multivariate_normal(ntot[self.nbins_poisson:], self.poi_hessian)
     return Data(self, yields, [ par.generate_aux(pars[par.name]) for par in self.nps.values() ])
 
+
   def generate_asimov(self, pars : Parameters) -> 'Data' :
     """Generate an Asimov dataset for given parameter values
 
@@ -765,20 +726,6 @@ class Model (Serializable) :
     if not isinstance(pars, Parameters) : pars = Parameters(pars, model=self)
     return Data(self).set_data(self.tot_bin_exp(pars), pars.np_values)
 
-  def generate_expected(self, pois : dict, minimizer : 'NPMinimizer' = None) :
-    """Generate an Asimov dataset for expected parameter values
-
-      Same functionality as :meth:`Model.generate_asimov`, but with
-      NP values that are obtained from the provided POI values in the
-      same way as described for :meth:`Model.expected_pars`.
-
-      Args:
-         pois : a dict of POIs { name : value } pairs, or a class:`Parameters` object.
-         minimizer : an optional minimizer used to compute NP profile values
-      Returns:
-         an Asimov dataset
-    """
-    return self.generate_asimov(self.expected_pars(pois, minimizer))
 
   @staticmethod
   def create(filename : str, verbosity : int = 0, flavor : str = None,
@@ -798,6 +745,7 @@ class Model (Serializable) :
     """
     return Model(use_linear_nps=use_linear_nps, verbosity=verbosity).load(filename, flavor=flavor)
 
+
   @staticmethod
   def create_from_dict(sdict : dict, verbosity : int = 0) -> 'Model' :
     """Shortcut method to instantiate a model from a markup file
@@ -812,6 +760,7 @@ class Model (Serializable) :
          the created model
     """
     return Model(verbosity=verbosity).load_dict(sdict)
+
 
   def load_dict(self, sdict : dict) -> 'Model' :
     """Load object information from a dictionary of markup data
@@ -884,6 +833,7 @@ class Model (Serializable) :
     self.set_internal_vars()
     return self
 
+
   def fill_dict(self, sdict : dict) :
     """Save information to a dictionary of markup data
 
@@ -904,6 +854,7 @@ class Model (Serializable) :
     for aux  in self.aux_obs.values()     : sdict['model']['aux_obs']     .append(aux.dump_dict())
     for channel in self.channels.values() : sdict['model']['channels'].append(channel.dump_dict())
 
+
   def pack_impacts(self, tolerance : float = 1E-2, num_digits : int = 4, zero_tolerance = 1E-5) :
     """Reduce the size of the impacts in each sample
 
@@ -915,6 +866,22 @@ class Model (Serializable) :
       for sample in channel.samples.values() :
         sample.pack_impacts(tolerance, num_digits, zero_tolerance)
 
+
+  def find_bin(self, index : int) :
+    """Returns the channel and local index of a bin
+
+      Args:
+        index : the global bin index
+
+      Returns:
+        The channel name and local bin index within the channel
+    """
+    for channel, first_index in self.channel_offsets.items() :
+      if index >= first_index and index < first_index + self.channels[channel].nbins() :
+        return (channel, index - first_index)
+    return None
+
+
   def __str__(self) -> str :
     """Provides a description string
 
@@ -922,6 +889,7 @@ class Model (Serializable) :
         the object description
     """
     return 'Model ' + self.string_repr(verbosity = 1)
+
 
   def string_repr(self, verbosity : int = 1, pre_indent : str = '', indent : str = '   ',
                   show_pois : bool = True, show_nps : bool = True, show_aux : bool = True, show_channels : bool = True) -> str :

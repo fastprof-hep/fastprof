@@ -374,8 +374,9 @@ class Raster(Serializable) :
     Returns:
       the list of POIs, or None
     """
-    if len(hypos) <= 1 : return []
+    if len(hypos) == 0 : return []
     pois = list(hypos[0].keys())
+    if len(pois) == 1 : return pois
     if any([ list(hypo.keys()) != pois for hypo in hypos[1:] ]) : return []
     return pois
 
@@ -395,32 +396,38 @@ class Raster(Serializable) :
     Returns:
       the numerical value
     """
-    if not hypo in self.lrs : raise KeyError('While trying to access key %s, hypo %s was not found in raster %s.' % (key, str(hypo), self.name))
+    if not hypo in self.lrs : raise KeyError(f"While trying to access key '{key}', hypo '{str(hypo)}' was not found in raster '{self.name}'.")
     for poi in self.pois :
       if key == poi and poi in hypo : return hypo[poi]
       if key == 'best_' + poi : return self.lrs[hypo].free_llh.pars[poi].value
     if key in self.lrs[hypo].pvs :
       value = self.lrs[hypo].pvs[key]
       return value if not isinstance(value, tuple) else value[0]
+    if key in self.lrs[hypo].hypo_llh.pars : return self.lrs[hypo].hypo_llh.pars[key].value
     if key in self.lrs[hypo].test_statistics : return self.lrs[hypo].test_statistics[key]
-    raise KeyError('No data found for key %s in hypo %s in raster %s.' % (key, str(hypo), self.name))
+    raise KeyError(f"No data found for key '{key}' at hypo '{str(hypo)}' in raster '{self.name}'.")
 
 
-  def is_filled(self, key : str, only_pv : bool = False, only_ts : bool = False) :
+  def is_filled(self, key : str) :
     """Utility function to check if all the data is available for a given key 
 
     Args:
       key : string indexing a particular entry
-      as_pv : check among p-value entries
-      as_ts : check among test statistic entries
     Returns:
       True if the information for `key` is filled in all the raster hypotheses,
       False otherwise.
     """
+    location = None
     for hypo in self.lrs :
-      if (key not in self.lrs[hypo].pvs and not only_ts) and (key not in self.lrs[hypo].test_statistics and not only_pv) :
-        return False
-    return True
+      if location == 'pv' and key not in self.lrs[hypo].pvs : return False
+      if location == 'ts' and key not in self.lrs[hypo].test_statistics : return False
+      if location == 'pr' and key not in self.lrs[hypo].hypo_llh.pars : return False
+      if location is None :
+        if key in self.lrs[hypo].pvs : location = 'pv'
+        if key in self.lrs[hypo].test_statistics : location = 'ts'
+        if key in self.lrs[hypo].hypo_llh.pars : location = 'pr'
+      if location is None : return False
+    return True if location is not None else False
 
 
   def set_pois(self) :

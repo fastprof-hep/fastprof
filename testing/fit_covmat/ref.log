@@ -1,11 +1,10 @@
 INFO: Using model from file examples/high_stats_two_bins.json.
 INFO: Using observed dataset from file examples/high_stats_two_bins.json.
-== OptiMinimizer: cannot use method 'scalar' for multiple POIs, switching to 'L-BFGS-B'.
 
-== Best-fit: nll = -153.02507 @ parameter values
-xs1 =    10.0219 +/-    2.47404
-xs2 =     10.003 +/-    2.38614
+== Best-fit: nll = -153.02478 @ parameter values
+  xs1 =    10.0727 +/-    2.31437
+  xs2 =    9.95169 +/-    1.79023
 
 == Correlation matrix [xs1, xs2]:
-[[ 1.     -0.7412]
- [-0.7412  1.    ]]
+[[ 1.     -0.8414]
+ [-0.8404  1.    ]]

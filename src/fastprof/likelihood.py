@@ -153,7 +153,7 @@ class Likelihood :
 
 
   def nll(self, poi_values : dict) -> float :
-    """Return the -2 log L value
+    """Return the -log L value
       Args:
         poi_values : np.ndarray or { name : value } dictionary of POI values
       Returns:
@@ -167,6 +167,7 @@ class Likelihood :
     """Check if the provided POI values correspond to the declared POIs of the likelihood function
       Args:
         poi_values : np.ndarray or { name : value } dictionary of POI values
+        array_output : if True, return a simple array; otherwise (default), a { name : val } dict
       Returns:
         POI values in np.ndarray format
     """
@@ -314,6 +315,8 @@ class Likelihood :
       raise KeyError(f"ERROR: some of the provided parameters are not POIs of this likelihood:\n{chr(10).join([ poi for poi in pois if poi not in all_pois ])} ")
     return (array[indices].T)[indices].T # slice along i in rows, transpose, slide again in columns (which are now rows), and flip back the right way.
 
+
+
 # -------------------------------------------------------------------------
 class ReparamLikelihood (Likelihood) :
   """Class representing a reparameterized likelihood function
@@ -346,7 +349,7 @@ class ReparamLikelihood (Likelihood) :
 
 
   def eval_nll(self, poi_values : np.ndarray) -> float :
-    """Conpute the -2 log L value
+    """Conpute the -log L value
       Args:
         poi_values : array of POI values
     """

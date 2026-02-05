@@ -13,7 +13,7 @@ import numpy as np
 import json
 import time
 
-from fastprof import OptiMinimizer, Raster, TMuCalculator, PLRScan1D, PLRScan2D, pretty_print_dict
+from fastprof import OptiMinimizer, Raster, TMuCalculator, PLRScan1D, PLRScan2D, NPScan, pretty_dict
 from fastprof_utils import make_llh, make_hypos, init_calc, try_loading_results, set_pois
 
 
@@ -25,14 +25,15 @@ def make_parser() :
   parser.description = __doc__
   parser.add_argument("-m", "--model-file"    , type=str  , required=True    , help="Name of markup file defining model")
   parser.add_argument("-d", "--data-file"     , type=str  , default=None     , help="Use the dataset stored in the specified markup file")
-  parser.add_argument("-p", "--reparam"       , type=str  , default=None     , help="Specify a reparameterization applied to the model")
+  parser.add_argument("-r", "--reparam"       , type=str  , default=None     , help="Specify a reparameterization applied to the model")
   parser.add_argument("-a", "--asimov"        , type=str  , default=None     , help="Use an Asimov dataset for the specified POI values (format: 'poi1=xx,poi2=yy'")
-  parser.add_argument("-y", "--hypos"         , type=str  , default=None     , help="List of POI hypothesis values (poi1=val1,poi2=val2#...)")
+  parser.add_argument("-y", "--hypos"         , type=str  , required=True    , help="List of POI hypothesis values (poi1=val1,poi2=val2#..., val1X a number or min:max:nvals[+])")
   parser.add_argument("-c", "--cl"            , type=str  , default="1"      , help="Confidence levels at which to compute the limit, either integers (nsigmas) or floats (CL)")
   parser.add_argument("-o", "--output-file"   , type=str  , required=True    , help="Name of output file")
   parser.add_argument("-x", "--overwrite"     , action='store_true'          , help="Force a repeat of the computation, ignoring data in output file if it already exists.")
   parser.add_argument("-b", "--best-fit-mode" , type=str  , default='single' , help="Best-fit computation: at all points (all), at best point (single) or just the best fixed fit (best_fixed)")
-  parser.add_argument("-r", "--poi"           , type=str  , default=None     , help="List of POI changes, in the form var1=[val1]:[min1:max1],var2=val2:[min2:max2],...")
+  parser.add_argument("-p", "--poi"           , type=str  , default=None     , help="List of POI changes, in the form var1=[val1]:[min1:max1],var2=val2:[min2:max2],...")
+  parser.add_argument("-n", "--nps"           , type=str  , default=None     , help="List of NPs to plot alongside the NLL")
   parser.add_argument(      "--linear-nps"    , action='store_true'          , help="Use linear NP impacts")
   parser.add_argument("-i", "--iterations"    , type=int  , default=1        , help="Number of iterations to perform for NP computation")
   parser.add_argument(      "--regularize"    , type=float, default=None     , help="Set loose constraints at specified N_sigmas on free NPs to avoid flat directions")
@@ -60,7 +61,6 @@ def run(argv = None) :
   llh = make_llh(options)
   set_pois(llh, options)
   hypos = make_hypos(llh, options)
-  
   raster = try_loading_results(llh, raster_file, options, hypos)
   if options.hypos is None : hypos = [ hypo for hypo in raster.lrs ]
   pois = Raster.have_compatible_pois(hypos)
@@ -73,7 +73,11 @@ def run(argv = None) :
       prof_pois = set(calc.minimizer.free_pois()) -  set(pois)
       if len(prof_pois) > 0 : print('Will profile over POI(s) %s.' % ','.join(prof_pois))
     if len(pois) > 2 : raise ValueError('Currently not supporting more than 2 POIs for this operation')
-    print('Producing a PLR scan over hypotheses :\n' + '\n'.join([f'{i:2d}. ' + pretty_print_dict(hypo, prefix = '    ') for i, hypo in enumerate(hypos)]))
+    if options.verbosity > 0 :
+      print('Producing a PLR scan over hypotheses :\n' + '\n'.join([f'{i:2d}. ' + pretty_dict(hypo, prefix = '    ') for i, hypo in enumerate(hypos)]))
+    else :
+      print(f'Producing a PLR scan with {len(hypos)} hypotheses from {pretty_dict(hypos[0])} to {pretty_dict(hypos[-1])}')
+
     print('and imposing bounds :\n' + '\n'.join(['  ' + str(bound) for bound in calc.minimizer.bounds.values()]))
   if options.show_timing : comp_start_time = time.time()
   if raster is None :
@@ -85,18 +89,27 @@ def run(argv = None) :
   sdict = {}
 
   try :
-    cl_values = [ float(cl) for cl in options.cl.split(',') ]
+    cl_values = [ float(cl) for cl in options.cl.replace(' ', '').split(',') ]
   except Exception as inst :
     print(inst)
-    print("Could not parse CL/nsigmas specification, expected comma-separated list of float values, got '%s'." % options.cl)
+    print(f"Could not parse CL/nsigmas specification, expected comma-separated list of float values, got '{options.cl}'.")
     return
 
-  linestyles = options.linestyle.split(',')
+  nps = None
+  if options.nps is not None :
+    try :
+      nps = options.nps.replace(' ', '').split(',')
+    except Exception as inst :
+      print(inst)
+      print(f"Could not parse NP specification, expected comma-separated list of NP names, got '{options.nps}'.")
+      return
+
+  linestyles = options.linestyle.replace(' ', '').split(',')
   if len(linestyles) == 0 : linestyles = [ 'solid' ]
   if len(linestyles) < len(cl_values) : linestyles.extend([linestyles[-1]]*(len(cl_values) - len(linestyles)))
   if len(linestyles) > len(cl_values) : linestyles = linestyles[:len(cl_values)]
   first = True
-  
+
   if len(pois) == 1 :
     poi_name = pois[0]
     if not options.batch_mode :
@@ -104,9 +117,9 @@ def run(argv = None) :
       fig1, ax1 = plt.subplots(constrained_layout=True)
     for cl, linestyle in zip(cl_values, linestyles) :
       poi_scan = PLRScan1D(raster, 'tmu', name='PLR Scan for %s' % poi_name, ts_name='t_{\\mu}', nsigmas=int(cl) if cl.is_integer() else None, cl=cl if not cl.is_integer() else None)
-      interval = poi_scan.interval(print_result=True)
+      interval = poi_scan.interval(print_result=True) if len(hypos) > 1 else None
       # Plot results
-      if not options.batch_mode :
+      if not options.batch_mode and len(hypos) > 1 :
         #poi_scan.plot(plt, marker='b', linestyle=linestyle, label='PRL_smooth', smooth=100)
         poi_scan.plot(fig1, linestyle=linestyle, label='tmu interpolation', smooth=100)
         poi_scan.plot(fig1, marker=options.marker, linestyle='None')
@@ -125,6 +138,12 @@ def run(argv = None) :
       cl_dict['uncertainty_dn'] = interval[2] if interval is not None else None
       sdict[cl] = cl_dict
       first = False
+    if nps is not None :
+      fig2, ax2 = plt.subplots(constrained_layout=True)
+      model = llh.model if hasattr(llh, 'model') else None
+      spag = NPScan(raster, nps, poi_name, model=model)
+      spag.plot(fig2)
+      plt.legend()
   else :
     poi1_name = pois[0]
     poi2_name = pois[1]
