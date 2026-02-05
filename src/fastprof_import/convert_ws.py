@@ -56,6 +56,7 @@ import numpy as np
 import json,yaml
 import array
 import math
+import re
 import ROOT
 from fastprof import Serializable
 from fastprof_import.tools import process_setvals, process_setranges, process_setconsts, fit, make_asimov, make_binned
@@ -74,7 +75,7 @@ def make_parser() :
   parser.add_argument("-m", "--model-config-name", type=str  , default='mconfig', help="Name of model config within the specified workspace")
   parser.add_argument("-c", "--channels"         , type=str  , default=None     , help="Names of the model channels, in the form c1,c2,..., in the same order as the RooSimPdf components")
   parser.add_argument("-s", "--samples"          , type=str  , default=None     , help="Names of the model samples, in the form c1:s1:p1,..., with c1 a channel name, s1 the sample name, and p1 its normpar name")
-  parser.add_argument(      "--default-sample"   , type=str  , default=None     , help="Names of the model samples, in the form s1,s2,..., in the same order as the RooAddPdf components")
+  parser.add_argument(      "--default-sample"   , type=str  , default=None     , help="Names of the sample where the unassigned yields are stored (can be a regexp)")
   parser.add_argument("-b", "--binning"          , type=str  , default=None     , help="Binning used for unbinned models, in the form xmin:xmax:nbins[:log]~...")
   parser.add_argument("-e", "--epsilon"          , type=float, default=1        , help="Scale factor applied to uncertainties for impact computations")
   parser.add_argument("-p", "--setval"           , type=str  , default=''       , help="List of variable value changes, in the form var1=val1,var2=val2,...")
@@ -615,7 +616,7 @@ def fill_channel(channel, pois, aux_obs, mconfig, normpars, options, bins) :
       sample.name = user_sample
       sample.channel = channel
       sample.normpar = user_samples[user_sample]
-      if sample.name == options.default_sample : channel.default_sample = sample
+      if re.match(options.default_sample, sample.name) : channel.default_sample = sample
       if not channel.pdf.getVariables().find(sample.normpar) :
         print(f"WARNING: could not find sample '{sample.name}' with normalization '{sample.normpar.GetName()}' in channel '{channel.name}. Available POIs are'" )
         print(', '.join([par.GetName() for par in channel.pdf.getVariables().selectCommon(pois) ]))
@@ -637,7 +638,7 @@ def fill_channel(channel, pois, aux_obs, mconfig, normpars, options, bins) :
         sample.name = channel.pdf.coefList().at(i).GetName()
         sample.channel = channel
         set_sample_normpar(sample, channel.pdf.coefList().at(i), normpars, pois)
-        if sample.name == options.default_sample : channel.default_sample = sample
+        if re.match(options.default_sample, sample.name) : channel.default_sample = sample
         if options.verbosity > 1 :
           print(f"Creating sample '{sample.name}' in channel '{channel.name}' with normalization parameter '{sample.normpar.GetName()}'.")
         channel.samples.append(sample)
