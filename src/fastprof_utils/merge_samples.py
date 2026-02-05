@@ -76,7 +76,7 @@ def run(argv = None) :
       merges.append({ 'name' : merged_name, 'channels' : channels, 'norm' : norm_name, 'samples' : merged_samples })
   except Exception as inst :
     print(inst)
-    raise ValueError('Could not parse merged sample specification, expected format merged1=sample1,sample2~merged2=...')
+    raise ValueError('Could not parse merged sample specification, expected format channel:merged1=sampleA+sampleB:norm1~...')
 
   current_model = model
   for merge in merges :
