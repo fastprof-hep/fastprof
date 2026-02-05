@@ -32,6 +32,29 @@ from .norms import ExpressionNorm, FixedNorm
 from .sample import Sample
 from .channels  import SingleBinChannel, MultiBinChannel, BinnedRangeChannel
 
+
+def counting_significance(nexp_sample : np.ndarray, nexp_total : np.ndarray) -> float :
+  """Compute the significance value for a sample
+
+  The function computes the `total significance` of the sample,
+  the figure of merit used to decide whether to prune it or not.
+
+  The total significance is computed as the sum in quadrature of
+  per-bin significances (which is correct for expected significances).
+  The per-bin values are in turn computed using the "Asimov" formula
+  for significance.
+
+  Args:
+    nexp_sample : a 1D array containing the event yields for this sample
+    nexp_total  : a 1D array containing the event yields for all the samples in the channe;
+  Returns:
+    the sample significance.
+  """
+  if np.min(nexp_total - nexp_sample) <= 0 : return np.inf
+  return math.sqrt(max(np.sum(2*(nexp_total*np.log(nexp_total/(nexp_total - nexp_sample)) - nexp_sample)), 0))
+
+
+
 # -------------------------------------------------------------------------
 class ModelMerger :
   """Utility class to combine multiple models
@@ -798,6 +821,7 @@ class NPPruner :
     model.set_internal_vars()
     return model
 
+
       
 # -------------------------------------------------------------------------
 class SamplePruner :
@@ -829,6 +853,7 @@ class SamplePruner :
     self.model = model
     self.verbosity = verbosity
 
+
   def prune(self, min_signif : float = 1E-3) -> Model :
     """Perform the pruning
 
@@ -843,7 +868,7 @@ class SamplePruner :
       for sample in channel.samples.values() : total_nominal_yields += sample.nominal_yields
       to_remove = []
       for sample in channel.samples.values() :
-        z = self.total_significance(sample.nominal_yields, total_nominal_yields)
+        z = counting_significance(sample.nominal_yields, total_nominal_yields)
         if z < min_signif :
           to_remove.append(sample.name)
           if self.verbosity > 0 :
@@ -854,29 +879,7 @@ class SamplePruner :
       for sample_name in to_remove : channel.samples.pop(sample_name)
     if changed : self.model.set_internal_vars()
     return self.model
-      
-  def total_significance(self, nexp_sample : np.ndarray, nexp_total : np.ndarray) -> float :
-    """Compute the significance value for a sample
 
-    The function computes the `total significance` of the sample,
-    the figure of merit used to decide whether to prune it or not.
-    
-    The total significance is computed as the sum in quadrature of
-    per-bin significances (which is correct for expected significances).
-    The per-bin values are in turn computed using the "Asimov" formula
-    for significance.
-
-    Args:
-      nexp_sample : a 1D array containing the event yields for this sample
-      nexp_total  : a 1D array containing the event yields for all the samples in the channe;
-    Returns:
-      the sample significance.
-    """
-    if np.min(nexp_total - nexp_sample) <= 0 : return np.Infinity
-    try :
-      return math.sqrt(np.sum(2*(nexp_total*np.log(nexp_total/(nexp_total - nexp_sample)) - nexp_sample)))
-    except :
-      return np.Infinity
 
 # -------------------------------------------------------------------------
 class ParBound :
