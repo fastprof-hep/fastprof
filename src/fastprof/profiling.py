@@ -585,12 +585,24 @@ class ProfileLikelihood (Likelihood) :
 
 
   def asimov(self, poi_values : dict) :
-    asimov_data = self.model.generate_asimov(self.profile_nps(poi_values))
+    # It is not completely clear what to do with the NPs here:
+    # - Set them to 0 : this matches the "MC expectation" for this hypothesis
+    # - Profile them: this matches the data, which is more in the spririt of profiling but can induce non-trivial effects
+    # For simplicity, we stick to the first option for now. It is easy to change by using instead
+    # hypo = self.profile_nps(poi_values)
+    hypo = Parameters(self.check_pois(poi_values, array_output=True), None, pois=self.model.pois, nps=self.model.nps)
+    asimov_data = self.model.generate_asimov(hypo)
     return ProfileLikelihood(asimov_data, self.model.name + '_asimov')
 
 
   def generate(self, poi_values : dict) -> 'ProfileLikelihood' :
-    data = self.model.generate_data(self.profile_nps(poi_values))
+    # It is not completely clear what to do with the NPs here:
+    # - Set them to 0 : this matches the "MC expectation" for this hypothesis
+    # - Profile them: this matches the data, which is more in the spririt of profiling but can induce non-trivial effects
+    # For simplicity, we stick to the first option for now. It is easy to change by using instead
+    # hypo = self.profile_nps(poi_values)
+    hypo = Parameters(self.check_pois(poi_values, array_output=True), None, pois=self.model.pois, nps=self.model.nps)
+    data = self.model.generate_data(hypo)
     return ProfileLikelihood(data, self.model.name + '_toy')
 
 
