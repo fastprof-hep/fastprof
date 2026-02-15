@@ -621,7 +621,7 @@ class ProfileLikelihood (Likelihood) :
       self.model.save(filename, flavor)
 
 
-  def covariance_matrix(self, poi_values : dict) -> np.ndarray :
+  def covariance_matrix(self, poi_values : dict, pois : list = None) -> np.ndarray :
     """Return the covariance matrix of the POIs
 
       Computes the covariance matrix of the POIs at the value specified
@@ -629,11 +629,13 @@ class ProfileLikelihood (Likelihood) :
 
       Args:
          poi_values : parameter values at which to compute the covariance
+         pois : list of POIs to to consider, or None to use all POIs
       Returns:
          the covariance matrix of the POIs
     """
+    if pois is None : poi = self.pois.keys()
     hess = self.prof.hessian(self.profile_nps(poi_values))
-    hess = self.truncate_to_pois(hess, poi_values)
+    hess = self.truncate_to_pois(hess, pois)
     try:
       return np.linalg.inv(hess)
     except np.linalg.LinAlgError :
