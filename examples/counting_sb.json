@@ -1,0 +1,39 @@
+{
+   "model": {
+      "name": "counting_sb_systs",
+      "POIs": [
+         {
+            "name": "nsig",
+            "min_value": 0,
+            "max_value": 10,
+            "initial_value": 3
+         }
+      ],
+      "channels": [
+         {
+            "name": "SR",
+            "samples": [
+               {
+                  "name": "Signal",
+                  "norm": "nsig",
+                  "impacts": {}
+               },
+               {
+                  "name": "Background",
+                  "norm": 2.0,
+                  "impacts": {}
+               }
+            ]
+         }
+      ]
+   },
+   "data": {
+      "channels": [
+         {
+            "name"  : "SR",
+            "counts": 5
+         }
+      ],
+      "aux_obs": []
+   }
+}
