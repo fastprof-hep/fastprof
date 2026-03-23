@@ -287,7 +287,9 @@ class OptiMinimizer (POIMinimizer) :
       return None
     self.min_nll = self.result.fun
     min_poi_values = self.result.x if isinstance(self.result.x, np.ndarray) else np.array([self.result.x])
-    self.min_pois = { free_par : min_poi_values[i] for i, free_par in enumerate(free_pars) }
+    self.min_pois = { free_par : min_poi_values[i] for i, free_par in enumerate(free_pars) } # only free parameters
+    self.min_hypo = dict(self.init_pois) # full hypo, including fixed POIs
+    for par, val in self.min_pois.items() : self.min_hypo[par] = val
     self.nfev = self.result.nfev
     if self.method == 'L-BFGS-B':
       self.covmat = self.result.hess_inv.todense() # get a dense representation of the Hessian inverse with only free POIs

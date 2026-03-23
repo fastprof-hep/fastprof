@@ -247,53 +247,57 @@ class Likelihood :
     pass
 
 
-  def covariance_matrix(self, pois : dict) -> np.ndarray :
+  def covariance_matrix(self, poi_values : dict, pois : list = None) -> np.ndarray :
     """Return the covariance matrix of the POIs
 
       Computes the covariance matrix of the POIs at the value specified
       by `pois`.
 
       Args:
-         pois : parameter values at which to compute the covariance
+         poi_values : parameter values at which to compute the covariance
+         pois : list of POIs to to consider, or None to use all POIs
       Returns:
-         the covariance matrix of the POIs
+         the covariance matrix of the relevant POIs
     """
     return None
 
 
-  def parabolic_errors(self, pois : dict = None, covmat : np.array = None) -> np.ndarray :
+  def parabolic_errors(self, poi_values : dict = None, pois : list = None, covmat : np.array = None) -> np.ndarray :
     """Return the parabolic uncertaintiees of the POIs
 
       Extract the parabolic uncertainties of the POIs
       from the diagonal of the covariance matrix.
 
       Args:
-         pois : parameter values at which to compute the covariance
+         poi_values : parameter values at which to compute the covariance
+         pois : list of POIs to to consider, or None to use all POIs
       Returns:
-         the parabolic uncertaintiees of the POIs
+         the parabolic uncertaintiees of the relevant POIs
     """
-    cov = covmat if covmat is not None else self.covariance_matrix(pois)
-    pois = pois if pois is not None else self.pois
+    cov = covmat if covmat is not None else self.covariance_matrix(poi_values, pois)
+    pois = pois if pois is not None else self.pois.keys()
     errors = np.sqrt(cov.diagonal())
     return { poi : errors[i] for i, poi in enumerate(pois) }
 
 
-  def correlation_matrix(self, pois : dict = None, covmat : np.array = None) -> np.ndarray :
+  def correlation_matrix(self, poi_values : dict = None, pois : list = None, covmat : np.array = None) -> np.ndarray :
     """Return the correlation matrix of the POIs
 
       Compute the correlation matrix of the POIs from their
       covariance matrix.
 
       Args:
-         pois : parameter values at which to compute the covariance
+         poi_values : parameter values at which to compute the covariance
+         pois : list of POIs to to consider, or None to use all POIs
       Returns:
-         the correlation matrix of the POIs
+         the correlation matrix of the relevant POIs
     """
-    cov = covmat if covmat is not None else self.covariance_matrix(pois)
+    cov = covmat if covmat is not None else self.covariance_matrix(poi_values, pois)
     errors = np.sqrt(cov.diagonal())
     return (cov.T / errors).T / errors
 
-  def truncate_to_pois(self, array : np.ndarray, pois : dict) -> np.ndarray :
+
+  def truncate_to_pois(self, array : np.ndarray, pois : list) -> np.ndarray :
     """Truncate an array of size npois x npois to the subarray
        corresponding to the provided subset of POIs
 

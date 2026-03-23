@@ -80,7 +80,7 @@ def run(argv = None) :
   min_pois = opti.min_pois
 
   # Recompute everything -- information from the fit result is unreliable (using L-BGFS-B method)
-  covmat = llh.covariance_matrix(min_pois)
+  covmat = llh.covariance_matrix(opti.min_hypo, min_pois)
   cormat = llh.correlation_matrix(covmat=covmat) if covmat is not None else None
   errors = llh.parabolic_errors(covmat=covmat, pois=min_pois) if covmat is not None else None
 
