@@ -18,14 +18,6 @@ from fastprof_import.tools import process_setvals, process_setranges, process_se
 
 
 
-class WSConstraint :
-  def __init__(self, pdf, par, obs, width) :
-    self.pdf = pdf
-    self.par = par
-    self.obs = obs
-    self.width = width
-
-
 class WSChannel :
   def __init__(self, name, index, pdf, obs, bins, selection) :
     self.name = name
@@ -42,6 +34,7 @@ class WSChannel :
     return len(self.bins) - 1
 
 
+
 class WSSample :
   def __init__(self, name, channel, normpar) :
     self.name = name
@@ -56,12 +49,23 @@ class WSSample :
       self.normpar.setVal(self.nominal_norm if value is None else value)
 
 
+
 class WSNuisancePar :
   def __init__(self, par, is_free) :
       self.name = par.GetName()
       self.unit = par.getUnit()
       self.obj = par
       self.is_free = is_free
+
+
+
+class WSConstraint :
+  def __init__(self, pdf, par, obs, width) :
+    self.pdf = pdf
+    self.par = par
+    self.obs = obs
+    self.width = width
+
 
 
 class Integrator :
@@ -194,8 +198,7 @@ class WSReader :
     # Write out the results
     sdict = {}
     self.pack_data(digits, packing_tolerance)
-    self.fill_dict(sdict)
-    if 'model' in sdict : sdict['model']['name'] = output_name
+    self.fill_dict(sdict, output_name)
     with open(output_file, 'w') as fd:
       if markup == 'json' :
         json.dump(sdict, fd, ensure_ascii=True, indent=3)
@@ -258,35 +261,37 @@ class WSReader :
 
 
   def find_constraints(self) :
-    try:
-      for pdf in self.ws.allPdfs() :
-        matching_auxs = pdf.getObservables(self.mconfig_aux)
-        if len(matching_auxs) != 1 :
-          print(f"WARNING: ignoring constraint '{pdf.GetName()}' found on multiple aux obs '{','.join(matching_auxs)}'.")
-          continue
-        matching_pars = pdf.getObservables(self.mconfig_nps)
-        if len(matching_pars) != 1 :
-          print(f"WARNING: ignoring constraint '{pdf.GetName()}' found on multiple NPs '{','.join(matching_pars)}'.")
-          continue
-        maux = ROOT.RooArgList(matching_auxs).at(0)
-        mpar = ROOT.RooArgList(matching_pars).at(0)
-        width = 1
-        if isinstance(pdf, ROOT.RooGaussian) :
-          width = pdf.getSigma().getVal()
-        elif isinstance(pdf, ROOT.RooPoisson) :
-          width = math.sqrt(pdf.getMean().getVal())
-        else:
-          print(f"WARNING: unsupported type '{pdf.IsA().GetName()}' for constraint '{pdf.GetName()}', using a width of 1.")
-        print(f"INFO: Matching aux '{maux.GetName()}' to NP '{mpar.GetName()}'")
-        self.constraints[mpar.GetName()] = WSConstraint(pdf, mpar, mobs, width)
-    except Exception as inst :
-      print(inst)
-      ValueError('Could not identify nuisance parameters')
+    for pdf in self.ws.allPdfs() :
+      matching_auxs = pdf.getObservables(self.mconfig_aux)
+      if len(matching_auxs) == 0 : continue
+      if len(matching_auxs) > 1 :
+        # comment out the line below since too many false positives (any higher-lelve PDFs including constraints, basically...)
+        #print(f"WARNING: ignoring constraint '{pdf.GetName()}' found on multiple aux obs '{','.join([ par.GetName() for par in matching_auxs ])}'.")
+        continue
+      matching_pars = pdf.getObservables(self.mconfig_nps)
+      if len(matching_pars) == 0 :
+        print(f"WARNING: ignoring constraint '{pdf.GetName()}' which involves no NPs.")
+        continue
+      if len(matching_pars) > 1 :
+        print(f"WARNING: ignoring constraint '{pdf.GetName()}' found on multiple NPs '{','.join([ par.GetName() for par in matching_pars ])}'.")
+        continue
+      maux = ROOT.RooArgList(matching_auxs).at(0)
+      mpar = ROOT.RooArgList(matching_pars).at(0)
+      width = 1
+      if isinstance(pdf, ROOT.RooGaussian) :
+        width = pdf.getSigma().getVal()
+      elif isinstance(pdf, ROOT.RooPoisson) :
+        width = math.sqrt(pdf.getMean().getVal())
+      else:
+        print(f"WARNING: unsupported type '{pdf.IsA().GetName()}' for constraint '{pdf.GetName()}', using a width of 1.")
+      print(f"INFO: Matching aux '{maux.GetName()}' to NP '{mpar.GetName()}, constraint width = {width}'")
+      self.constraints[mpar.GetName()] = WSConstraint(pdf, mpar, maux, width)
   
 
   def find_nps(self) :
     for par in self.mconfig_nps :
-      self.nps.append(WSNuisancePar(par, not par in self.constraints.values()))
+      print(f"Adding {'free' if par.GetName() not in self.constraints else 'constrained'} NP {par.GetName()}")
+      self.nps.append(WSNuisancePar(par, par.GetName() not in self.constraints))
 
 
   def core_pdf(self, pdf) :
@@ -403,7 +408,7 @@ class WSReader :
       #   suitable for overconstrained parameters (where the data dominates so error << constraint width). So use this, or constraint width as fallback.
       par.variation = par.obj.getError()
       if par.variation <= 0 :
-        par.variation = 1 if par.is_free else self.constraints[par.GetName()].width
+        par.variation = 1 if par.is_free else self.constraints[par.name].width
         print(f'Warning: parameter {par.name} has an uncertainty {par.obj.getError()} <= 0, using {par.variation} as variation instead.')
       print(f'=== Parameter {par.name} : using variation {par.variation} from nominal value {par.nominal} for impact computation')
 
@@ -447,7 +452,7 @@ class WSReader :
           else :
             if self.verbosity > 0 : print(f"-- Nominal {sample.name} = {sample.nominal_yields[k]}")
         for p, par in enumerate(self.nps) :
-          sys.stderr.write(f"\rProcessing channel '{channel.name}' ({channel.index + 1} of {len(self.channels)}), bin {k+1:3d} of {channel.nbins():3d}, NP {p:4d} of {len(self.nps):4d} [{par.name[:30]:30s}]")
+          sys.stderr.write(f"\rProcessing channel '{channel.name}' ({channel.index + 1} of {len(self.channels)}), bin {k+1:3d} of {channel.nbins():3d}, NP {p+1:4d} of {len(self.nps):4d} [{par.name[:30]:30s}]")
           sys.stderr.flush()
           delta = par.variation * epsilon
           impacts = {}
@@ -499,9 +504,10 @@ class WSReader :
           sample.impacts = new_impacts
 
 
-  def fill_dict(self, sdict) :
+  def fill_dict(self, sdict, output_name : str = '') :
     if not self.data_only :
       model_dict = {}
+      model_dict['name'] = output_name
       # POIs
       poi_specs = []
       for poi in self.mconfig_pois :
@@ -521,15 +527,15 @@ class WSReader :
         np_spec['unit'] = par.unit
         np_spec['nominal_value'] = par.nominal
         np_spec['variation'] = par.variation
-        np_spec['constraint'] = None if par.is_free else par.error
-        np_spec['aux_obs'] = None if par.is_free else self.constraints[par.name].GetName()
+        np_spec['constraint'] = None if par.is_free else self.constraints[par.name].width
+        np_spec['aux_obs'] = None if par.is_free else self.constraints[par.name].obs.GetName()
         np_specs.append(np_spec)
       model_dict['NPs'] = np_specs
       # Aux obs
       aux_specs = []
       for par in self.constraints :
         aux_spec = {}
-        aux = self.constraints[par.GetName()].aux
+        aux = self.constraints[par].obs
         aux_spec['name']  = aux.GetName()
         aux_spec['unit']  = aux.getUnit()
         aux_spec['min_value'] = aux.getMin()
@@ -594,7 +600,7 @@ class WSReader :
       aux_specs = []
       for par in self.constraints :
         aux_spec = {}
-        aux = self.constraints[par.GetName()].obs
+        aux = self.constraints[par].obs
         aux_spec['name']  = aux.GetName()
         aux_spec['value'] = aux.getVal()
         aux_specs.append(aux_spec)
