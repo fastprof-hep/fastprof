@@ -77,8 +77,8 @@ def run(argv = None) :
   if not mconfig : raise KeyError('Model config %s not found in workspace.' % options.model_config_name)
 
   main_pdf = mconfig.GetPdf()
-  pois = mconfig.GetParametersOfInterest()
   pars = main_pdf.getParameters(mconfig.GetObservables())
+  # pars = ws.allVars() # njpb useful in some cases
   ws.saveSnapshot('init_pars', pars)
 
   print('\n== Free parameters', flush=True)
