@@ -158,6 +158,9 @@ def run(argv = None) :
           if isinstance(component, ROOT.RooAddPdf) :
             for pdf, coef in zip(component.pdfList(), component.coefList()) :
               channel.samples[coef.GetName()] = coef.getVariables().selectCommon(pois)
+          if isinstance(component, ROOT.RooRealSumPdf) :
+            for pdf, coef in zip(component.funcList(), component.coefList()) :
+              channel.samples[coef.GetName()] = coef.getVariables().selectCommon(pois)
       print('-', channel.name)
       print('  pdf  :', channel.pdf.GetName())
       print('  obs  :', channel.obs.GetName())
