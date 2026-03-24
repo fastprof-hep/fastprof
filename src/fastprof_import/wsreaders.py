@@ -1,8 +1,43 @@
 #! /usr/bin/env python
 
 __doc__ = """
-*Tools to access ROOT workspaces, used by the convert_ws utility
+*Utility that converts a ROOT workspace into a SLLS model
+
+Much of the required information comes directly from the ROOT ModelConfig. This includes
+- The main PDF
+- observables
+- POIs
+- NPs
+
+What we need to find are
+- Constraints on NPs: for now, look for 1D RooGaussian or RooPoisson constraints only
+- Channels. These are independent fit regions, each consisting of one or more bins. They are
+  defined in several ways:
+   - RooSimultaneous PDF: this defines different PDFs for different states of a category.
+     Channels are then created for each state
+   - Products of RooPoisson: this defines a single-bin channel per PDF.
+- Samples: These are separable signal or background contributions to the total expected yields.
+  They are defined per channel, using a signal strength parameter provided by the user.
+- Expected yields and impacts:
+    - the yields are computed per channel, per sample and per bin, by integrating
+  the channel PDF in each bin after setting the signal strength appropriately (all 0 except the one for
+  the target channel). The integration depends on how the channel is defined and is handled through an integrator
+  class, with differen implementations for different channel types.
+     - The impacts are defined per channel, sample, bin and NP. They are computed from the variation
+       in yields as the NP changed from 0 to its +/- variation value.
+- Data counts: these are computed from the data, again in different ways depending on the channel. The
+  counting is handled through implementations of the DataCounter class.
+
+Adding new functionality should be relatively straightforward. In principle one could create a new
+derived class from WSReader with new features, but the easiest is probably to just expand the current code.
+
+What needs to be modified is:
+- Change find_channels to handle new channel definitions
+- If necessary, define a new integrator class to handle computation of expected yields per sample (and per bin)
+- If necessary, define a new counter class to handle computation of observed yields in data (per bin)
 """
+
+
 __author__ = "N. Berger <Nicolas.Berger@cern.ch"
 
 import os, sys
@@ -19,13 +54,12 @@ from fastprof_import.tools import process_setvals, process_setranges, process_se
 
 
 class WSChannel :
-  def __init__(self, name, index, pdf, obs, bins, selection) :
+  def __init__(self, name, index, pdf, obs, bins) :
     self.name = name
     self.index = index
     self.pdf = pdf
     self.obs = obs
     self.bins = bins
-    self.selection = selection
     self.samples = []
   def set_normpars(self, value : float = None) :
     for sample in self.samples :
@@ -90,6 +124,7 @@ class Integrator :
     return yields
 
 
+
 class PoissonIntegrator(Integrator) :
 
   def __init__(self, channel) :
@@ -102,17 +137,18 @@ class PoissonIntegrator(Integrator) :
     return self.pdf.getMean().getVal()
 
 
+
 class RangeIntegrator(Integrator) :
 
   def __init__(self, channel, range_name) :
     super().__init__(channel)
     self.range_name = range_name
     self.obs = self.channel.obs
-    self.integral = self.channel.pdf.createIntegral(ROOT.RooArgSet(self.obs), ROOT.RooArgSet(self.obs), self.range_name)
+    self.integral = self.channel.pdf.createIntegral(ROOT.RooArgSet(self.obs), ROOT.RooArgSet(self.obs), range_name) if range_name is not None else None
 
   def value(self) :
     ROOT.RooMsgService.instance().setStreamStatus(1, False) # deactivate INFO messages
-    result = self.channel.pdf.expectedEvents(0) * self.integral.getVal()
+    result = self.channel.pdf.expectedEvents(0) * (self.integral.getVal() if self.integral is not None else 1)
     ROOT.RooMsgService.instance().setStreamStatus(1, True) # reactivate INFO messages
     return result
 
@@ -127,24 +163,49 @@ class RooAddPdfIntegrator(Integrator) :
     self.range_name = range_name
     obs = self.channel.obs
     pdf = self.channel.pdf
-    self.terms = ROOT.RooArgList()
+    self.term_list = ROOT.RooArgList()
     # Keep track of the components as well, otherwise they get garbage-collected
     self.integrals = []
-    self.products = []
-    print(f'njpb loop over {pdf.pdfList().getSize()} components')
+    self.terms = []
     for i in range(0, pdf.pdfList().getSize()) :
       norm_factor = pdf.coefList().at(i)
-      integral = pdf.pdfList().at(i).createIntegral(ROOT.RooArgSet(obs), ROOT.RooArgSet(obs), range_name)
-      product = ROOT.RooProduct(f'prod_term_{i}_{range_name}', '', ROOT.RooArgList(norm_factor, integral))
-      self.terms.add(product)
+      if range_name is not None :
+        integral = pdf.pdfList().at(i).createIntegral(ROOT.RooArgSet(obs), ROOT.RooArgSet(obs), range_name)
+        term = ROOT.RooProduct(f'prod_term_{i}_{range_name}', '', ROOT.RooArgList(norm_factor, integral))
+        self.terms.append(term)
+        self.term_list.add(term)
+      else :
+        term = norm_factor
+      self.integral = ROOT.RooAddition(f'Yield_{channel.name}_{range_name}', '', self.term_list)
       self.integrals.append(integral)
-      self.products.append(product)
-    self.integral = ROOT.RooAddition(f'fast_integral_{range_name}', '', self.terms)
-
 
   def value(self) :
     return self.integral.getVal()
 
+
+
+class DataCounter :
+
+  def __init__(self, channel) :
+    self.channel = channel
+
+  def counts(self, data) :
+    return np.zeros(self.channel.nbins())
+
+
+
+class SelectionCounter(DataCounter) :
+
+  def __init__(self, channel, selection : str = None) :
+    super().__init__(channel)
+    self.selection = selection
+
+  def counts(self, data) :
+    bin_array = array.array('d', self.channel.bins)
+    data_hist = ROOT.TH1D('%s_hist' % self.channel.name, 'Data histogram for channel %s' % self.channel.name, self.channel.nbins(), bin_array)
+    selection = self.selection if self.selection is not None else ''
+    data.fillHistogram(data_hist, ROOT.RooArgList(self.channel.obs), selection)
+    return [ data_hist.GetBinContent(b+1) for b in range(0, self.channel.nbins()) ]
 
 
 
@@ -171,12 +232,12 @@ class WSReader :
     self.constraints  = {}
     self.nps = []
     self.channels = []
+    self.integrators = {}
+    self.data_counters = {}
 
 
   def process_workspace(self, data_name, asimov, sample_normpars, rebin_data : int = 0, selected_channels : list = [], bins : list = None,
                         default_sample = None, epsilon : float = 1) :
-    # First some checks that we are OK
-    if not self.pre_check() : return
     # Try to identify workspace components in order:
     # - constraints
     # - channels (each with its PDFs)
@@ -184,7 +245,7 @@ class WSReader :
     # - dataset (needs channels)
     # - samples
     # - impacts
-    self.channels = self.find_channels(selected_channels, bins)
+    self.find_channels(selected_channels, bins)
     self.find_constraints()
     self.find_nps()
     if not self.data_only :
@@ -225,16 +286,9 @@ class WSReader :
 
 
   # Redefine as necessary
-  def pre_check(self) :
-    for component in self.mconfig_pdf.getComponents() :
-      if isinstance(component, ROOT.RooSimultaneous) : return True
-    return False
-
-
-  # Redefine as necessary
   def find_channels(self, selected_channels : list = None, binning : list = None) :
     # if 'selected_channels' is not None, only returns chanels in the list
-    channels = []
+    # First look for a simPdf in the components, which would be the main PDF defining the channels
     for component in self.mconfig_pdf.getComponents() :
       if isinstance(component, ROOT.RooSimultaneous) :
         cat = component.indexCat()
@@ -244,17 +298,41 @@ class WSReader :
           pdf = self.core_pdf(component.getPdf(catname))
           obs = self.pdf_obs(pdf)
           selection = f'{cat.GetName()}=={i}'
-          channel = WSChannel(catname, i, pdf, obs, self.find_bins(obs, binning), selection)
-          channels.append(channel)
-        return channels
-    return None
+          channel = WSChannel(catname, i, pdf, obs, self.find_bins(obs, binning))
+          self.channels.append(channel)
+          self.data_counters[channel.name] = SelectionCounter(channel, selection)
+          if channel.nbins() > 1 :
+            self.integrators[channel.name] = []
+            for k in range(0, channel.nbins()) :
+              range_name = f"bin_{k}"
+              ROOT.RooMsgService.instance().setStreamStatus(1, False) # deactivate INFO messages
+              channel.obs.setRange(range_name, channel.bins[k], channel.bins[k + 1])
+              self.integrators[channel.name].append(self.create_integrator(channel, range_name))
+              ROOT.RooMsgService.instance().setStreamStatus(1, True) # reactivate INFO messages
+          else :
+            self.integrators[channel.name] = [ self.create_integrator(channel) ]
+        return # in principle we are done
+    # Now check if we have a product of Poisson PDFs, which is another way to implement a multi-channel workspace
+    for component in self.mconfig_pdf.getComponents() :
+      if isinstance(component, ROOT.RooPoisson) and self.mconfig_obs.selectCommon(pdf.getVariables()).getSize() == 1 :
+        pdf = self.core_pdf(component)
+        obs = self.pdf_obs(component)
+        channel = WSChannel(pdf.GetName(), len(channels), pdf, obs, self.find_bins(obs, binning))
+        self.channels.append(channel)
+        self.data_counters[channel.name] = SelectionCounter(channel, '') # Check whether this counter is correct
+        self.integrators[channel.name] = PoissonIntegrator(channel)
+    if len(self.channels) > 0 : return
+    # If not, assume we have only one channel defined by the PDF as a whole
+    pdf = self.core_pdf(self.mconfig_pdf)
+    obs = self.pdf_obs(pdf)
+    channel = WSChannel(pdf.GetName(), 0, pdf, obs, self.find_bins(obs, binning))
+    self.integrators[channel.name] = PoissonIntegrator(channel)
+    self.data_counters[channel.name] = SelectionCounter(channel, '')
+    self.channels.append(channels)
 
 
-  # Redefine as necessary
-  def create_integrator(self, channel, range_name = '') :
-    if isinstance(channel.pdf, ROOT.RooPoisson) :
-      return PoissonIntegrator(channel)
-    elif isinstance(channel.pdf, ROOT.RooAddPdf) :
+  def create_integrator(self, channel, range_name = None) :
+    if isinstance(channel.pdf, ROOT.RooAddPdf) :
       return RooAddPdfIntegrator(channel, range_name)
     else :
       return RangeIntegrator(channel, range_name)
@@ -362,13 +440,10 @@ class WSReader :
       for channel in channels : rebinnings[channel.obs] = rebin_data
       self.unbinned_data = self.data
       self.data = make_binned(self.data, rebinnings)
-    self.data_hists = {}
+    self.data_counts = {}
     if self.data :
       for channel in self.channels :
-        bin_array = array.array('d', channel.bins)
-        self.data_hists[channel.name] = ROOT.TH1D('%s_hist' % channel.name, 'Data histogram for channel %s' % channel.name, channel.nbins(), bin_array)
-        selection = channel.selection if channel.selection is not None else ''
-        self.data.fillHistogram(self.data_hists[channel.name], ROOT.RooArgList(channel.obs), selection)
+        self.data_counts[channel.name] = self.data_counters[channel.name].counts(self.data)
 
 
   def make_impacts(self, epsilon : float) :
@@ -430,21 +505,15 @@ class WSReader :
       for k in range(0, channel.nbins()) :
         if channel.nbins() > 1 :
           print(f"=== Bin [{channel.bins[k]}, {channel.bins[k+1]}] ({k} of {channel.nbins()})")
-          range_name = f"bin_{k}"
-          ROOT.RooMsgService.instance().setStreamStatus(1, False) # deactivate INFO messages
-          channel.obs.setRange(range_name, channel.bins[k], channel.bins[k + 1])
-          ROOT.RooMsgService.instance().setStreamStatus(1, True) # reactivate INFO messages
         else :
           print(f"=== Bin {channel.bins[k]} (1 of 1)")
-          range_name = ''
-        integrator = self.create_integrator(channel, range_name)
         if len(self.nps) == 0 :
           sys.stderr.write("\rProcessing bin %d of %d in channel '%s' (%d of %d)" % (k+1, channel.nbins(), channel.name, channel.index + 1, len(self.channels)))
         if self.verbosity > 2 :
           print('Normpar values:')
           for sample in channel.samples :
             if sample.normpar is not None : print(sample.normpar.GetName(), '=', sample.normpar.getVal())
-        nominal_yields = integrator.compute_yields()
+        nominal_yields = self.integrators[channel.name][k].compute_yields()
         for sample in channel.samples :
           sample.nominal_yields[k] = nominal_yields[sample.name]
           if sample.normpar is not None :
@@ -460,7 +529,7 @@ class WSReader :
           for variation in [ -1.0, 1.0 ] :
             channel.set_normpars()
             par.obj.setVal(par.nominal + variation*delta)
-            mod_yields = integrator.compute_yields()
+            mod_yields = self.integrators[channel.name][k].compute_yields()
             par.obj.setVal(par.nominal)
             for sample in channel.samples :
               impacts[sample.name][variation] = (mod_yields[sample.name]/nominal_yields[sample.name])**(1/epsilon) - 1 if nominal_yields[sample.name] != 0 else 0
@@ -475,7 +544,7 @@ class WSReader :
             for v, val in enumerate(self.validation_points) :
               channel.set_normpars()
               par.obj.setVal(par.nominal + val*par.variation)
-              valid_yields = integral.compute_yields()
+              valid_yields = self.integrators[channel.name][k].compute_yields()
               par.obj.setVal(par.nominal)
               for s, sample in enumerate(channel.samples) :
                 par_data[s,k,v] = valid_yields[sample.name]/max(nominal_yields[sample.name], 1E-5)
@@ -589,7 +658,7 @@ class WSReader :
             bin_spec = {}
             bin_spec['lo_edge'] = float(channel.bins[b])
             bin_spec['hi_edge'] = float(channel.bins[b+1])
-            bin_spec['counts'] = self.data_hists[channel.name].GetBinContent(b+1)
+            bin_spec['counts'] = self.data_counts[channel.name][b]
             bin_specs.append(bin_spec)
           channel_datum['bins'] = bin_specs
         else :
