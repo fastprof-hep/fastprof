@@ -78,7 +78,8 @@ def process_setranges(setranges, ws = None, model = None, par_ranges = None) :
         minval, maxval = var_range.split(':')
         for i in range(0, matching_vars.getSize()) :
           thisvar =  matching_vars.at(i)
-          if minval == '' : 
+          thisvar.setConstant(False)
+          if minval == '' :
             thisvar.setMax(float(maxval))
             print("INFO : setting upper bound of %s to %g" % (thisvar.GetName(), float(maxval)))
           elif maxval == '' :

@@ -83,7 +83,7 @@ class Serializable :
     if filename[-4:] == 'json' : return 'json'
     if filename[-4:] == 'yaml' : return 'yaml'
     return default
-    
+
   def load_markup(self, data : str, flavor : str = 'json') -> 'Serializable' :
     """Load the object from a markup string
 
@@ -146,7 +146,7 @@ class Serializable :
     val = dic[key]
     if val is None : return val
     if not isinstance(types, list) : types = [ types ]
-    if types == [ np.ndarray ] : types.append(list) 
+    if types == [ np.ndarray ] : types.append(list)
     if types != [] and not any([isinstance(val, t) for t in types]) :
       raise TypeError('Object at key %s in markup dictionary has type %s, not the expected %s' %
                       (key, val.__class__.__name__, '|'.join([t.__name__ for t in types])))
@@ -178,7 +178,7 @@ class Serializable :
     if isinstance(obj, dict) :
       return { key : Serializable.unnumpy(value) for key, value in obj.items() }
     return obj
-  
+
   @staticmethod
   def good_float(value : float) -> float :
     """Replace `None` values by a `NaN` to make it serializable
@@ -205,6 +205,21 @@ class Serializable :
     """
     if num_digits is None : return x
     return float(np.format_float_scientific(x, num_digits, trim='-'))
+
+
+  @staticmethod
+  def trim_list(data : list, num_digits : int = 7) -> float :
+    """Trim a floating-point number to a given number of digits
+
+      Args:
+         data : the list to operate on
+         num_digits : the maximum number of digits to output (None to leave numbers as they are)
+
+      Returns:
+        A list with the extra digits removed
+    """
+    if num_digits is None : return data
+    return np.array([ Serializable.trim_float(x) for x in data ])
 
 
   @staticmethod
