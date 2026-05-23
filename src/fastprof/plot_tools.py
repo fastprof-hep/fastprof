@@ -122,19 +122,18 @@ class PlotPOIs :
 
   Atttributes:
     pars (Parameters) : a Parameters object with parameter (POI and NP) values
-    data (Data) : the dataset corresponding to the results, to compute covariances.
+    llh (Likelihood) : the likelihood model, to compute covariances.
   """
 
-  def __init__(self, pars, data, error_samples = None) :
+  def __init__(self, llh, error_samples = None) :
     """Initialize the object
 
     Args:
       pars : a Parameters object with the parameter values.
-      data : the dataset corresponding to the results.
+      llh  : the likelihood model
       error_samples : number of samples to use in error sampling (None for no sampling)
     """
-    self.pars = pars
-    self.data = data
+    self.llh  = llh
 
   def decorate_with_pois(self, axes: str = 'xy', reverse: bool = False) :
     """Decorate the plot axes with POI names
@@ -146,9 +145,9 @@ class PlotPOIs :
       axes : which axes to decorate (default: 'xy')
       reverse: if True, decorate in reverse order (right to left or top to bottom)
     """
-    indices = np.arange(len(self.data.model.pois)) if not reverse else np.arange(len(self.data.model.pois), 0, -1)
-    if 'x' in axes : plt.xticks(indices, self.data.model.pois.keys(), rotation='vertical')
-    if 'y' in axes : plt.yticks(indices, self.data.model.pois.keys())
+    indices = np.arange(len(self.llh.pois)) if not reverse else np.arange(len(self.llh.pois), 0, -1)
+    if 'x' in axes : plt.xticks(indices, self.llh.pois.keys(), rotation='vertical')
+    if 'y' in axes : plt.yticks(indices, self.llh.pois.keys())
 
   def make_canvas(self, figsize : tuple = (10,10), fig : plt.Figure = None) :
     """Provide a figure for plotting
@@ -168,7 +167,8 @@ class PlotPOIs :
     else :
       self.figure = plt.figure(fig.number)
 
-  def plot_correlation(self, figsize : tuple = (10,10), fig : plt.Figure = None) :
+
+  def plot_correlation(self, pars, figsize : tuple = (10,10), fig : plt.Figure = None) :
     """Plot the correlation matrix of the POIs
 
     Args:
@@ -176,12 +176,13 @@ class PlotPOIs :
       fig : figure object to use (if None, create a new one)
     """
     self.make_canvas(figsize, fig)
-    img = plt.imshow(self.data.model.correlation_matrix(self.pars, self.data), vmin=-1, vmax=1, cmap='seismic')
+    img = plt.imshow(self.llh.correlation_matrix(pars), vmin=-1, vmax=1, cmap='seismic')
     self.decorate_with_pois(axes='xy')
     plt.colorbar(img)
     plt.tight_layout()
 
-  def plot_covariance(self, figsize : tuple = (10,10), fig : plt.Figure = None) :
+
+  def plot_covariance(self, pars, figsize : tuple = (10,10), fig : plt.Figure = None) :
     """Plot the covariance matrix of the POIs
 
     Args:
@@ -189,21 +190,20 @@ class PlotPOIs :
       fig : figure object to use (if None, create a new one)
     """
     self.make_canvas(figsize, fig)
-    img = plt.imshow(self.data.model.covariance_matrix(self.pars, self.data), cmap='seismic')
+    img = plt.imshow(self.llh.covariance_matrix(pars), cmap='seismic')
     self.decorate_with_pois(axes='xy')
     plt.colorbar(img)
     plt.tight_layout()
     
-  def plot_pois(self, values: dict = None, sym_errors : dict = None, results : dict = None,
-                figsize : tuple = (10,10), fig : plt.Figure = None) :
+  def plot_pois(self, values : dict = None, sym_errors : dict = None, results : dict = None,
+                figsize : tuple = (10,10), fig : plt.Figure = None, offset : float = 0) :
     """Plot the best-fit results of the POIs
 
     Plots the best-fit values and symmetric (parabolic) errors
     for the specified POIs. The values and errors can be given as
     separate dicts (values and sym_errors); or as a dict of results
     in the form { par_name : (val, err) }, as in the FitResult class.
-    The inputs are checked in this order. If none are provided, the
-    values from self.pars are used instead.
+    The inputs are checked in this order.
 
     Args:
       values : POI values as a {name: value} dict
@@ -213,23 +213,21 @@ class PlotPOIs :
       fig : figure object to use (if None, create a new one)
     """
     self.make_canvas(figsize, fig)
-    vals = np.zeros(len(self.data.model.pois))
+    vals = np.zeros(len(self.llh.pois))
     if values is not None :
-      vals = np.array([ values[poi] for poi in self.data.model.pois ])
+      vals = np.array([ values[poi] for poi in self.llh.pois ])
     elif results is not None :
-      vals = np.array([ results[poi][0] for poi in self.data.model.pois ])
-    elif self.pars is not None :
-      vals = np.array([ self.pars[poi] for poi in self.data.model.pois ])
+      vals = np.array([ results[poi]['value'] for poi in self.llh.pois ])
     else :
       raise ValueError("Parameter values should be provided either through the 'pars', 'values' or 'results' arguments.")
     if sym_errors is not None :
-      sym_errs = [ sym_errors[poi] for poi in self.data.model.pois ]
+      sym_errs = [ sym_errors[poi] for poi in self.llh.pois ]
       errs = np.array([ sym_errs, sym_errs ])
     elif results is not None :
-      errs = np.array([[ results[poi][1] for poi in self.data.model.pois ], [ results[poi][2] for poi in self.data.model.pois ]])
+      errs = np.array([ results[poi]['error'] for poi in self.llh.pois ])
     else :
-      errs = np.zeros((2,len(self.data.model.pois)))
-    plt.errorbar(vals, np.arange(len(self.data.model.pois), 0, -1), xerr=errs, fmt='o')
+      errs = np.zeros((2,len(self.llh.pois)))
+    plt.errorbar(x = vals, y = np.arange(len(self.llh.pois), 0, -1) + offset, xerr=errs, fmt='o')
     self.decorate_with_pois(axes='y', reverse=True)
     plt.tight_layout()
 
