@@ -59,7 +59,7 @@ class WSChannel :
     self.index = index
     self.pdf = pdf
     self.obs = obs
-    self.bins = bins
+    self.bins = np.array(bins)
     self.samples = []
   def set_normpars(self, value : float = None) :
     for sample in self.samples :
@@ -301,6 +301,7 @@ class WSReader :
           channel = WSChannel(catname, i, pdf, obs, self.find_bins(obs, binning))
           self.channels.append(channel)
           self.data_counters[channel.name] = SelectionCounter(channel, selection)
+          print(f"Adding {channel.nbins()}-bin channel {channel.name} with PDF {pdf.GetName()} and observerable {obs.GetName()}.")
           if channel.nbins() > 1 :
             self.integrators[channel.name] = []
             for k in range(0, channel.nbins()) :
@@ -396,7 +397,7 @@ class WSReader :
     if binning is not None : return binning
     if obs is not None :
       binning = obs.getBinning()
-      return [ binning[i] for i in range(0, binning.numBoundaries()) ]
+      return [ binning.array()[i] for i in range(0, binning.numBoundaries()) ]
     return None
 
 
