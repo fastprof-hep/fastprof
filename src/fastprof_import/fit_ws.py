@@ -18,7 +18,7 @@ constness and range of model parameters.
 The output is a ROOT file containing the refitted workspace.
 """
 
-import os, sys
+import os, sys, datetime
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
 import numpy as np
 import math
@@ -58,6 +58,10 @@ def run(argv = None) :
 
   # 1. Load workspace and modify as specified
   # =========================================
+  start_times = {}
+  delta_times = {}
+  start_times['file_open'] = datetime.datetime.now()
+  print('== Opening file, current time', start_times['file_open'])
 
   f = ROOT.TFile.Open(options.ws_file)
   if not f or not f.IsOpen() :
@@ -65,6 +69,11 @@ def run(argv = None) :
 
   ws = f.Get(options.ws_name)
   if not ws : raise KeyError('Workspace %s not found in file %s.' % (options.ws_name, options.ws_file))
+
+  delta_times['file_open'] = datetime.datetime.now() - start_times['file_open']
+  print(f'== Opening file done, duration was {delta_times["file_open"].total_seconds()} seconds ({delta_times["file_open"]})')
+  start_times['ws_setup'] = datetime.datetime.now()
+  print('== Setting up workspace, current time', start_times['ws_setup'])
 
   if options.restore_constness :
     constness = { par.GetName() : par.isConstant() for par in ws.allVars() }
@@ -90,6 +99,11 @@ def run(argv = None) :
 
   # 2. Get the data and refit as needed
   # ===================================
+
+  delta_times['ws_setup'] = datetime.datetime.now() - start_times['ws_setup']
+  print(f'== Setting up workspace done, duration was {delta_times["ws_setup"].total_seconds()} seconds ({delta_times["ws_setup"]})')
+  start_times['data_setup'] = datetime.datetime.now()
+  print('== Setting up dataset, current time', start_times['data_setup'])
 
   data = None
   if options.data_name != '' :
@@ -119,9 +133,19 @@ def run(argv = None) :
   # 3. Perform the fit
   # ===================================
 
+  delta_times['data_setup'] = datetime.datetime.now() - start_times['data_setup']
+  print(f'== Setting up dataset done, duration was {delta_times["data_setup"].total_seconds()} seconds ({delta_times["data_setup"]})')
+  start_times['fit'] = datetime.datetime.now()
+  print('== Fitting dataset, current time', start_times['fit'])
+
   result = fit(main_pdf, data, repeat = options.repeat, hesse = options.hesse)
   ws.saveSnapshot('best_fit_pars', pars)
   nll  = main_pdf.createNLL(data).getVal()
+
+  delta_times['fit'] = datetime.datetime.now() - start_times['fit']
+  print(f'== Fitting dataset done, duration was {delta_times["fit"].total_seconds()} seconds ({delta_times["fit"]})')
+  start_times['finalization'] = datetime.datetime.now()
+  print('== Finalizing, current time', start_times['finalization'])
 
   results = {}
   results['nll'] = nll
@@ -148,6 +172,10 @@ def run(argv = None) :
   with open(output_file + '.json', 'w') as fd:
     json.dump(results, fd, ensure_ascii=True, indent=3)
 
+  delta_times['finalization'] = datetime.datetime.now() - start_times['finalization']
+  delta_times['total'] = datetime.datetime.now() - start_times['file_open']
+  print(f'== Finalizing done, duration was {delta_times["finalization"].total_seconds()} seconds ({delta_times["finalization"]})')
+  print(f'== Total fitting job duration was {delta_times["total"].total_seconds()} seconds ({delta_times["total"]})')
 
 if __name__ == '__main__':
   run(sys.argv[1:])
