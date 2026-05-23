@@ -118,6 +118,7 @@ def run(argv = None) :
     print("## Post-processing time : %g s" % (stop_time - comp_stop_time))
 
   if options.output_file is not None :
+    output_file = options.output_file[:-5] if options.output_file[-5:] == '.json' else options.output_file
     output_data = {}
     output_data['min_nll'] = opti.min_nll
     output_data['POIs'] = {}
@@ -130,8 +131,10 @@ def run(argv = None) :
     output_data['NPs'] = {}
     for par in opti.llh.np_values() :
       output_data['NPs'][par] = opti.llh.np_values()[par]
-    with open('%s.json' % options.output_file, 'w') as fd :
+    with open(output_file + '.json', 'w') as fd :
       json.dump(output_data, fd, ensure_ascii=True, indent=3)
+    with open(output_file + '_pars.json', 'w') as fd :
+      json.dump({ 'POIs' : min_pois, 'NPs' : opti.llh.np_values() }, fd, ensure_ascii=True, indent=3)
   if options.plot_result :
     plt.ion()
     plt.figure(1)
