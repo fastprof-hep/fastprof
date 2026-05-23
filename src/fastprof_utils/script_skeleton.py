@@ -101,7 +101,7 @@ def set_vals(model, data, options) :
   if hasattr(options, 'profile') and options.profile :
     prof = Profiler(data)
     prof.profile(pars)
-    print('Minimum: nll = %g @ parameter values : %s' % (prof.min_nll, prof.min_pars))
+    print(f'Minimum @ parameter values : {prof.min_pars}')
     return prof.min_pars.clone()
   else :
     return pars

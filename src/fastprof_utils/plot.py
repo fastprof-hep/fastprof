@@ -47,7 +47,7 @@ def make_parser() :
   parser.add_argument(      "--profile"     , action='store_true'       , help="Perform a conditional fit for the provided POI value before plotting")
   parser.add_argument(      "--legend"      , type=str, default='upper center', help="Legend location, or None for no legend.")
   parser.add_argument(      "--variations"  , type=str  , default=None  , help="Plot variations with parameters, as par1=val1[:color],par2=val2[:color]...")
-  parser.add_argument("-r", "--residuals"   , action='store_true'       , help="Show model - data residuals in an inset plot")
+  parser.add_argument("-r", "--residuals"   , type=str  , default=None  , help="Show data - model residuals in an inset plot")
   parser.add_argument("-o", "--output-file" , type=str  , default=None  , help="Output file name")
   parser.add_argument("-w", "--window"      , type=str  , default="8x8" , help="Window size (format: (width)x(height) )")
   parser.add_argument(      "--dpi"         , type=int  , default="150" , help="Plot DPI value")
@@ -93,7 +93,8 @@ def run(argv = None) :
           matching_samples = [ name for name in channel.samples if re.match(sample_name, name) ]
           for name in matching_samples : spec_samples.append((channel.name, name))
         if len(spec_samples) == 0 :
-          raise KeyError(f"ERROR: no samples found matching '{spec}'.")
+          all_samples = ','.join(channel.samples)
+          raise KeyError(f"ERROR: no samples found matching '{spec}', available samples are {all_samples}.")
         samples += spec_samples
     except:
       raise ValueError(f"ERROR: expected comma-separated list of [channel:]sample specifications, got '{sample_specs}'.")
@@ -103,7 +104,7 @@ def run(argv = None) :
   else :
     fig, axs = plt.subplots(nrows*2, ncols, figsize=(width, height), dpi=options.dpi, constrained_layout=True, height_ratios=([2,1]*nrows))
   variations = parse_variations(llh, options)
-  if not options.residuals :
+  if options.residuals is None :
     make_plot(pars, llh, options, channels, canvas=(fig, axs), variations=variations, samples=samples)
   else :
     main_panels  = axs[0::2, :] if ncols > 1 else axs[0::2]
@@ -112,12 +113,16 @@ def run(argv = None) :
     options_res.y_range = None
     options_res.legend = None
     options_res.log_scale = False
+    if options.residuals in ['True', 'all', 'yes', 'on'] :
+      exclude = '.*'
+    else :
+      exclude = options.residuals.replace(' ', '').split(',')
     make_plot(pars, llh, options    , channels, canvas=(fig, main_panels ), variations=variations, samples=samples)
-    make_plot(pars, llh, options_res, channels, canvas=(fig, resid_panels), variations=variations, samples=samples, residuals=True)
+    make_plot(pars, llh, options_res, channels, canvas=(fig, resid_panels), variations=variations, samples=samples, exclude=exclude)
   if options.output_file is not None : plt.savefig(options.output_file)
 
 
-def make_plot(pars, llh, options, channel_names, canvas = None, figsize = None, residuals = False, variations = None, samples = None) :
+def make_plot(pars, llh, options, channel_names, canvas = None, figsize = None, exclude = None, variations = None, samples = None) :
   xmin = None
   xmax = None
   ymin = None
@@ -134,12 +139,19 @@ def make_plot(pars, llh, options, channel_names, canvas = None, figsize = None, 
     except Exception as inst :
       print(inst)
       raise ValueError('Invalid Y-axis range specification %s, expected y_min,y_max' % options.y_range)
-  fig, axs = llh.model.plot(pars, data=llh.data, canvas=canvas, figsize=figsize, dpi=options.dpi, labels=not residuals, channel_names=channel_names,
-             plot_samples=samples, logy=options.log_scale, bin_width=options.bin_width, index_bins=options.index_bins,
-             legend=options.legend if not residuals else None, residuals=residuals, variations=variations)
-
-  if options.plot_without is not None or options.plot_alone is not None :
-    llh.model.plot(pars, data=llh.data, canvas=(fig, axs), only=options.plot_alone, exclude=options.plot_without, labels=not residuals, channel_names=channel_names, plot_samples=samples, logy=options.log_scale, bin_width=options.bin_width, index_bins = options.index_bins, legend=options.legend if not residuals else None)
+  if exclude is None :
+    exclude = options.plot_without
+  elif options.plot_without is not None :
+    exclude.append(options.plot_without)
+  only = options.plot_alone
+  if exclude is None and only is None :
+    fig, axs = llh.model.plot(pars, data=llh.data, canvas=canvas, figsize=figsize, dpi=options.dpi, channel_names=channel_names,
+                              plot_samples=samples, logy=options.log_scale, bin_width=options.bin_width, index_bins=options.index_bins,
+                              legend=options.legend, variations=variations, labels=True, title=True)
+  else :
+    fig, axs = llh.model.plot(pars, data=llh.data, canvas=canvas, figsize=figsize, dpi=options.dpi, channel_names=channel_names,
+                              plot_samples=samples, logy=options.log_scale, bin_width=options.bin_width, index_bins = options.index_bins,
+                              legend=options.legend, variations=variations, labels=True, title=False, only=only, exclude=exclude)
   if xmin is not None :
     for ax in axs : ax.set_xlim(xmin, xmax)
   if ymin is not None :
