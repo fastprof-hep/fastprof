@@ -365,33 +365,35 @@ class Parameters :
         pois       : optional {name:obj} dict with obj of type POI
         nps        : optional {name:obj} dict with obj of type ModelNP
     """
-    if isinstance(poi_values, dict) :
-      if pois is None : raise ValueError('Must provide a POI list when initializing from a dict')
-      poi_array = np.array([ np.nan ]*len(pois))
-      poi_list = list(pois)
-      for i in range(0, len(poi_list)) :
-        if poi_list[i] in poi_values : poi_array[i] = poi_values[poi_list[i]]
-      if np.isnan(poi_array).any() :
-        raise ValueError(f'Input POI dictionary did not contain a valid numerical value for each POI, got only:\n {chr(10).join(poi_values.keys())}.')
-      poi_values = poi_array
-    elif isinstance(poi_values, (float, int)) :
-      if pois is not None :
-        poi_values = np.array([poi_values]*len(pois), dtype=float)
-      else :
-        poi_values = np.array([poi_values], dtype=float)
-    elif isinstance(poi_values, list) :
-      poi_values = np.array(poi_values)
-    if not isinstance(poi_values, np.ndarray) or poi_values.ndim != 1 : raise ValueError(f'Input POIs should be a 1D np.array, got {poi_values}')
-    if pois is not None and len(poi_values) != len(pois) :
-      raise ValueError(f'Cannot initialize Parameters with {len(poi_values())} POIs, when {len(pois)} are defined.\n Defined POIs {pois.keys()}\n')
-    self.poi_values = np.array(poi_values)
-    if nps is not None and (np_values is None or len(np_values) == 0) : np_values = np.zeros(len(nps))
-    if isinstance(np_values, (float, int)) : np_values  = np.array([ np_values ], dtype=float)
-    if not isinstance(np_values, np.ndarray) or np_values.ndim != 1 : raise ValueError(f'Input NPs should be a 1D np.array, got {np_values}.')
-    if nps is not None and len(np_values) != len(nps) : raise ValueError(f'Cannot initialize Parameters with {len(np_values)} NPs, when {len(nps)} are defined.')
-    self.np_values  = np.array(np_values)
+    self.poi_values = self.load_values(poi_values, list(pois), 'POI')
+    if nps is not None and (np_values is None or len(np_values) == 0) :
+      self.np_values = np.zeros(len(nps))
+    else :
+      self.np_values  = self.load_values(np_values,  list(nps),  'NP')
     self.pois = pois
     self.nps = nps
+
+
+  def load_values(self, values, pars : list, par_type : str = 'POI') :
+    if isinstance(values, np.ndarray) :
+      if values.ndim != 1 : raise ValueError(f'Input {par_type}s should be a 1D np.array, got {values}')
+      return values
+    if isinstance(values, dict) :
+      if pars is None : raise ValueError(f'Must provide a list {par_type}s when initializing from a dict')
+      array = np.array([ np.nan ]*len(pars))
+      for i in range(0, len(pars)) :
+        if pars[i] in values : array[i] = values[pars[i]]
+      if np.isnan(array).any() :
+        raise ValueError(f'Input {par_type} dictionary did not contain a valid numerical value for each {par_type}, got only:\n {chr(10).join(values.keys())}.')
+      return np.array(array)
+    elif isinstance(values, (float, int)) :
+      if pois is not None :
+        return np.array([values]*len(pois), dtype=float)
+      else :
+        return np.array([values], dtype=float)
+    elif isinstance(values, list) :
+      return np.array(values)
+
 
   def clone(self) -> 'Parameters' :
     """Return a clone of a Parameters object
@@ -575,7 +577,7 @@ class Parameters :
       Args:
         dic : a dictionary containing parameter name : value pairs
         unscaled_nps : specifies whether NP values in `dic` should be
-          considered as *unscaled* (True) or *scaled* (False).
+          considered as *unscaled* (raw values) or *scaled* (pull values).
 
       Returns:
         self
