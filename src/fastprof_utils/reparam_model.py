@@ -6,7 +6,7 @@ __doc__ = """
 """
 __author__ = "N. Berger <Nicolas.Berger@cern.ch"
 
-import os, sys
+import os, sys, re
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
 import matplotlib.pyplot as plt
 import numpy as np
@@ -27,7 +27,7 @@ def make_parser() :
   parser.add_argument("-n", "--norms"       , type=str  , default=None , help="New normalization terms to apply, in the form channel1:sample1:norm1,...")
   parser.add_argument("-f", "--file"        , type=str  , default=None , help="Best-fit computation: at all points (all), at best point (single) or just the best fixed fit (best_fixed)")
   parser.add_argument("-e", "--expressions" , type=str  , default=None , help="New expressions to add (comma-separated list of the form name=type:data)")
-  parser.add_argument("-p", "--pois"        , type=str  , default=None , help="POI(s) to be added or modified (comma-separated list)")
+  parser.add_argument("-p", "--pois"        , type=str  , default=None , help="POI(s) to be added or modified (comma-separated list of poi=val[:min:max])")
   parser.add_argument("-r", "--remove"      , type=str  , default=None , help="POI(s) to be removed (comma-separated list)")
   parser.add_argument(      "--replacements", type=str  , default=None , help="Replacement values for removed POIs, in the form name=value [default: use nominal values]")
   parser.add_argument("-v", "--verbosity"   , type=int  , default=0    , help="Verbosity level")
@@ -143,7 +143,10 @@ def run(argv = None) :
       else :
         add_pois.append(poi)
   if options.remove is not None :
-    remove_pois = [ v.replace(' ', '') for v in options.remove.split(',') ]
+    remove_poi_specs = [ v.replace(' ', '') for v in options.remove.split(',') ]
+    remove_pois = []
+    for spec in remove_poi_specs :
+      remove_pois.extend([ poi for poi in model.pois if re.match(spec, poi) ])
 
   if len(add_pois) > 0 :
     reparam.add_pois(add_pois)
