@@ -101,10 +101,14 @@ def set_vals(model, data, options) :
   if hasattr(options, 'profile') and options.profile :
     prof = Profiler(data)
     prof.profile(pars)
+    pars = prof.min_pars.clone()
     print(f'Minimum @ parameter values : {prof.min_pars}')
-    return prof.min_pars.clone()
-  else :
-    return pars
+    for par, val in par_dict.items() :
+      if par not in model.nps : continue # shouldn't change anything...
+      # NP values are taken to be unscaled (i.e. not pulls)
+      print(f'Resetting {par} = {val} after profile [was {pars.get(par, unscaled=True)}]')
+      pars.set(par, val, unscaled=True)
+  return pars
 
 
 def init_calc(calc, llh, options) :
