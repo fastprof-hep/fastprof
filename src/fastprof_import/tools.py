@@ -42,7 +42,7 @@ def process_setconsts(setconsts, ws = None, model = None, init_pars = None, fixe
           raise ValueError("ERROR : no variables matching '%s' in model" % var)
       else :
         var_obj = ws.var(var)
-        if var_obj is None : raise ValueError("ERROR : variable '%s' not found in model" % var)
+        if not var_obj : raise ValueError("ERROR : variable '%s' not found in model" % var)
         matching_vars = ROOT.RooArgList(var_obj)
       for i in range(0, matching_vars.getSize()) :
         thisvar =  matching_vars.at(i)

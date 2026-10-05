@@ -108,7 +108,7 @@ def run(argv = None) :
   data = None
   if options.data_name != '' :
     data = ws.data(options.data_name)
-    if data == None :
+    if not data :
       ds = [ d.GetName() for d in ws.allData() ]
       raise KeyError('Dataset %s not found in workspace. Available datasets are: %s' % (options.data_name, ', '.join(ds)))
   elif options.asimov :
