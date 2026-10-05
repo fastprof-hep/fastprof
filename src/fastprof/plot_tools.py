@@ -196,7 +196,7 @@ class PlotPOIs :
     plt.tight_layout()
     
   def plot_pois(self, values : dict = None, sym_errors : dict = None, results : dict = None,
-                figsize : tuple = (10,10), fig : plt.Figure = None, offset : float = 0) :
+                figsize : tuple = (10,10), fig : plt.Figure = None, offset : float = 0, label : str = '') :
     """Plot the best-fit results of the POIs
 
     Plots the best-fit values and symmetric (parabolic) errors
@@ -227,7 +227,7 @@ class PlotPOIs :
       errs = np.array([ results[poi]['error'] for poi in self.llh.pois ])
     else :
       errs = np.zeros((2,len(self.llh.pois)))
-    plt.errorbar(x = vals, y = np.arange(len(self.llh.pois), 0, -1) + offset, xerr=errs, fmt='o')
+    plt.errorbar(x = vals, y = np.arange(len(self.llh.pois), 0, -1) + offset, xerr=errs, fmt='o', label=label)
     self.decorate_with_pois(axes='y', reverse=True)
     plt.tight_layout()
 
