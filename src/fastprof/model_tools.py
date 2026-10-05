@@ -562,6 +562,7 @@ class ModelReparam :
     self.model = model
     self.verbosity = verbosity
 
+
   def add_pois(self, new_pois : list) :
     """Add new POIs to the model
 
@@ -575,6 +576,7 @@ class ModelReparam :
       self.model.pois[poi.name] = poi
     self.model.set_internal_vars() # update reference POI values
 
+
   def add_expressions(self, new_expressions : list) :
     """Add new Expressions to the model
 
@@ -586,6 +588,7 @@ class ModelReparam :
         raise KeyError("Cannot add expression '%s' to model, an expression with that name is already defined." % expr.name)
       if self.verbosity > 0 : print("Adding expression '%s = %s'." % (expr.name, str(expr)))
       self.model.expressions[expr.name] = expr
+
 
   def update_norms(self, new_norms : dict) :
     """Update normalization terms
@@ -617,6 +620,7 @@ class ModelReparam :
                                       (sample.nominal_norm, matching_norms[0].value(ref_vals)))
         sample.nominal_yields = sample.nominal_yields/sample.nominal_norm*matching_norms[0].value(ref_vals)
         sample.norm = matching_norms[0]
+
 
   def remove_pois(self, poi_names : list, values : dict = {}) :
     """Remove POIs from the model
@@ -655,6 +659,7 @@ class ModelReparam :
     self.remove_expressions(expressions_to_remove, expression_values)
     self.model.set_internal_vars() # update reference POI values
 
+
   def remove_expressions(self, expr_names : list, values : dict = {}) :
     """Remove Expressions from the model
 
@@ -680,6 +685,7 @@ class ModelReparam :
       if self.verbosity > 0 : print("Removing expression '%s'." % selected_name)
       expr = self.model.expressions.pop(selected_name)
       self.remove_from_norms(expr.name, values)
+
 
   def remove_from_norms(self, name : str, values : dict = {}) :
     """Remove POIs and Expressions from the normalization terms
