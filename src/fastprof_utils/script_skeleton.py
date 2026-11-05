@@ -1,6 +1,6 @@
-from fastprof import Parameters, Model, Data, OptiMinimizer, Profiler, Raster, ParBound, POI, ProfileLikelihood
+from fastprof import Parameters, Model, Data, OptiMinimizer, Profiler, Raster, ParBound, POI, ProfileLikelihood, ReparamLikelihood
 from fastprof_utils import process_setval_list, process_setvals, process_pois
-from importlib import import_module
+import importlib, os
 
 
 def make_model(options) :
@@ -45,7 +45,6 @@ def read_pois(poi_specs) :
       if 'description' in poi_spec : poi.description = poi_spec['description']
       if 'min_value' in poi_spec : poi.min_value = poi_spec['min_value']
       if 'max_value' in poi_spec : poi.max_value = poi_spec['max_value']
-      if 'nominal_value' in poi_spec : poi.nominal_value = poi_spec['nominal_value']
       if 'initial_value' in poi_spec : poi.initial_value = poi_spec['initial_value']
       if 'unit' in poi_spec : poi.unit = poi_spec['unit']
       pois[poi_spec['name']] = poi
@@ -54,18 +53,26 @@ def read_pois(poi_specs) :
   return pois
 
 
+def module_from_file(name, filename) :
+  spec = importlib.util.spec_from_file_location(name, filename)
+  module = importlib.util.module_from_spec(spec)
+  spec.loader.exec_module(module)
+  return module
+
+
 def make_llh(options) :
   model = make_model(options)
   data = make_data(model, options)
   llh = ProfileLikelihood(data)
   if not hasattr(options, 'reparam') or options.reparam is None : return llh
   try :
-    reparam_module = import_module(options.reparam)
+    reparam_module = module_from_file('reparam', options.reparam)
     pois = read_pois(reparam_module.pois)
     reparam_function = reparam_module.parameterization
   except Exception as inst :
     raise ValueError(f'ERROR: cannot import reparameterization from module {options.reparam}, failed with exception {inst}')
-  return ReparamLikelihood(llh.name + "_reparam", llh, pois, reparam, 'Reparameterization of ' + llh.name)
+  return ReparamLikelihood(llh.name + "_reparam", llh, pois, reparam_function, 'Reparameterization of ' + llh.name)
+
 
 def make_hypos(llh, options) :
   if not hasattr(options, 'hypos') : return None

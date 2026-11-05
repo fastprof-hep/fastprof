@@ -173,6 +173,8 @@ class Likelihood :
     """
     if isinstance(poi_values, np.ndarray) and len(poi_values) == len(self.pois) :
       return poi_values if array_output else self.poi_dict(poi_values)
+    if isinstance(poi_values, (list, tuple)) and len(poi_values) == len(self.pois) :
+      return np.array(poi_values) if array_output else self.poi_dict(poi_values)
     if isinstance(poi_values, (float, int)) and len(self.pois) == 1 :
       return np.array([ poi_values ]) if array_output else self.poi_dict([ poi_values ])
     if isinstance(poi_values, dict) and poi_values.keys() == self.pois.keys() :
@@ -329,7 +331,7 @@ class ReparamLikelihood (Likelihood) :
 
   Attributes:
     name          (str)   : the name of the likelihood function
-    pois          (list)  : the list of POIs
+    new_pois      (dict)  : the dict of POI objects for the reparameterized likelihood
     llh           (Likelihood) : the original likelihood
     reparam       (function) : the function mapping the new POIs to the original ones
     description   (str)   : a description string for the object
@@ -337,17 +339,19 @@ class ReparamLikelihood (Likelihood) :
  """
 
 
-  def __init__(self, llh : Likelihood, new_pois : dict, reparam, name : str = None, description : str = None, verbosity : int = 0) :
+  def __init__(self, name : str, llh : Likelihood, new_pois : dict, reparam, description : str = None, verbosity : int = 0) :
     """Initialize object attributes
       Args:
-        name          : the name of the function
-        pois          : list of POI objects for the function
+        name          : the name of the reparameterized likelihood
+        new_pois      : dict of POI objects for the reparameterized likelihood
         description   : a description string for the object
     """
-    super().__init__(name if name is not None else llh.name + '_reparam', description, verbosity)
-    self.pois = dict(new_pois)
-    if list(signature(reparam).parameters.keys()) != list(llh.pois.keys()) :
-      raise KeyError("Cannot reparameterize likelihood {llh.name} using function {reparam} since the signature of the function {signature(reparam).parameters.keys()} does not match the expected POIs {llh.pois}.")
+    super().__init__(name, new_pois, description, verbosity)
+    if list(signature(reparam).parameters.keys()) != list(self.pois.keys()) :
+      raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization function {reparam}, {list(signature(reparam).parameters.keys())}.")
+    initial_reparam = reparam(*[ par.initial_value for par in self.pois.values() ])
+    if len(initial_reparam) != len(llh.pois) :
+      raise KeyError(f"Cannot reparameterize likelihood {llh.name} using function {reparam} since the function produced {len(initial_reparam)} outputs when there are {len(llh.pois)} POIs in the base model ({list(llh.pois)}).")
     self.llh = llh
     self.reparam = reparam
 
@@ -357,7 +361,7 @@ class ReparamLikelihood (Likelihood) :
       Args:
         poi_values : array of POI values
     """
-    return self.llh.eval_nll(*self.reparam(poi_values))
+    return self.llh.eval_nll(self.reparam(*poi_values))
 
 
   def jacobian(self, poi_values) -> float :
