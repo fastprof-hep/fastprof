@@ -25,7 +25,7 @@ def make_parser() :
   parser.add_argument("-m", "--model-file"  , type=str  , required=True, help="Name of markup file defining model")
   parser.add_argument("-o", "--output-file" , type=str  , required=True, help="Name of output file")
   parser.add_argument("-n", "--norms"       , type=str  , default=None , help="New normalization terms to apply, in the form channel1:sample1:norm1,...")
-  parser.add_argument("-f", "--file"        , type=str  , default=None , help="Best-fit computation: at all points (all), at best point (single) or just the best fixed fit (best_fixed)")
+  parser.add_argument("-f", "--file"        , type=str  , default=None , help="Name of file containing reparameterization information.")
   parser.add_argument("-e", "--expressions" , type=str  , default=None , help="New expressions to add (comma-separated list of the form name=type:data)")
   parser.add_argument("-p", "--pois"        , type=str  , default=None , help="POI(s) to be added or modified (comma-separated list of poi=val[:min:max])")
   parser.add_argument("-r", "--remove"      , type=str  , default=None , help="POI(s) to be removed (comma-separated list)")

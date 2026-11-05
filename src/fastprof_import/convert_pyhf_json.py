@@ -15,7 +15,7 @@ import json,yaml
 import array
 import math
 import ROOT
-from fastprof_import.tools import process_setvals, process_setranges, process_setconsts, fit, make_asimov, make_binned, trim_float
+from fastprof_import.tools import process_setvals, process_setranges, process_setconsts, fit, make_asimov, make_binned
 
 ####################################################################################################################################
 ###
