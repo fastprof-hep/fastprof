@@ -686,6 +686,7 @@ class PLRScan2D (Scan) :
     cl_level = cl if cl is not None else 1 - 2*scipy.stats.norm.sf(nsigmas)
     self.ts_level = scipy.stats.chi2.isf(1 - cl_level, 2)
 
+
   def cl(self) :
     """Return the CL value for the contour
     
@@ -713,6 +714,7 @@ class PLRScan2D (Scan) :
       result_values.append(self.value(lr))
     return (poi1_values, poi2_values, result_values)
 
+
   def spline(self, order : int = 3) :
     """Compute a spline over the raster points
 
@@ -727,6 +729,7 @@ class PLRScan2D (Scan) :
     """
     pts = self.points()
     return scipy.interpolate.SmoothBivariateSpline(pts[0], pts[1], pts[2], kx=order, ky=order)
+
 
   def best_fit(self, print_result=False) :
     """Compute the best-fit point
@@ -749,6 +752,7 @@ class PLRScan2D (Scan) :
     if print_result :
       print('best-fit value @ %s=%g, %s=%g' % (self.poi1.name, result.x[0], self.poi2.name, result.x[1]))
     return result.x
+
 
   def plot(self, canvas : tuple = (None, None), best_fit : bool = False, points : bool = False,
            color : str = 'g', linestyle : str = 'solid', marker : str = '+',
