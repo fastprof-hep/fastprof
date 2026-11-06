@@ -179,7 +179,7 @@ class Likelihood :
       return np.array([ poi_values ]) if array_output else self.poi_dict([ poi_values ])
     if isinstance(poi_values, dict) and poi_values.keys() == self.pois.keys() :
       return self.poi_array(poi_values) if array_output else dict(poi_values)
-    raise ValueError(f'ERROR: POI values {poi_values} are invalid for likelihood {self.name}, do not match POIs {self.pois}.')
+    raise ValueError(f'ERROR: POI values {poi_values} are invalid for likelihood {self.name}, do not match POIs {self.pois.keys()}.')
 
 
   def poi_array(self, poi_values : dict) -> np.ndarray :
@@ -245,28 +245,14 @@ class Likelihood :
       Returns:
          the covariance matrix of the POIs
     """
+    poi_array = self.check_pois(poi_values, array_output = True)
     if pois is None : pois = self.pois.keys()
-    hess = self.hessian(poi_values)
+    hess = self.hessian(poi_array)
     hess = self.truncate_to_pois(hess, pois)
     try:
       return np.linalg.inv(hess)
     except np.linalg.LinAlgError :
       return None
-
-
-  def covariance_matrix(self, poi_values : np.ndarray, pois : list = None) -> np.ndarray :
-    """Return the covariance matrix of the POIs
-
-      Computes the covariance matrix of the POIs at the value specified
-      by `pois`.
-
-      Args:
-         poi_values : parameter values at which to compute the covariance
-         pois : list of POIs to to consider, or None to use all POIs
-      Returns:
-         the covariance matrix of the relevant POIs
-    """
-    return None
 
 
   def parabolic_errors(self, poi_values : np.ndarray = None, pois : list = None, covmat : np.array = None) -> np.ndarray :
