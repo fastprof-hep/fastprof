@@ -225,31 +225,36 @@ class Likelihood :
     pass
 
 
-  def asimov(self) -> 'Likelihood' :
+  def jacobian(self, poi_values : np.ndarray) -> np.ndarray :
     return None
 
 
-  def jacobian(self, poi_values) -> np.ndarray :
+  def hessian(self, poi_values : np.ndarray) -> np.ndarray :
     return None
 
 
-  def generate(self, poi_values) -> 'Likelihood' :
-    return None
+  def covariance_matrix(self, poi_values : np.ndarray, pois : list = None) -> np.ndarray :
+    """Return the covariance matrix of the POIs
 
+      Computes the covariance matrix of the POIs at the value specified
+      by `pois`.
 
-  def save(self, filename : str, flavor : str = None) :
-    """Save the likelihood to file
-
-      Saves the likelihood information in a markup file
-
-      Args
-        filename: file name to save to
-        flavor: markup flavor (currently either 'json' or 'yaml')
+      Args:
+         poi_values : parameter values at which to compute the covariance
+         pois : list of POIs to to consider, or None to use all POIs
+      Returns:
+         the covariance matrix of the POIs
     """
-    pass
+    if pois is None : pois = self.pois.keys()
+    hess = self.hessian(poi_values)
+    hess = self.truncate_to_pois(hess, pois)
+    try:
+      return np.linalg.inv(hess)
+    except np.linalg.LinAlgError :
+      return None
 
 
-  def covariance_matrix(self, poi_values : dict, pois : list = None) -> np.ndarray :
+  def covariance_matrix(self, poi_values : np.ndarray, pois : list = None) -> np.ndarray :
     """Return the covariance matrix of the POIs
 
       Computes the covariance matrix of the POIs at the value specified
@@ -264,7 +269,7 @@ class Likelihood :
     return None
 
 
-  def parabolic_errors(self, poi_values : dict = None, pois : list = None, covmat : np.array = None) -> np.ndarray :
+  def parabolic_errors(self, poi_values : np.ndarray = None, pois : list = None, covmat : np.array = None) -> np.ndarray :
     """Return the parabolic uncertaintiees of the POIs
 
       Extract the parabolic uncertainties of the POIs
@@ -282,7 +287,7 @@ class Likelihood :
     return { poi : errors[i] for i, poi in enumerate(pois) }
 
 
-  def correlation_matrix(self, poi_values : dict = None, pois : list = None, covmat : np.array = None) -> np.ndarray :
+  def correlation_matrix(self, poi_values : np.ndarray = None, pois : list = None, covmat : np.array = None) -> np.ndarray :
     """Return the correlation matrix of the POIs
 
       Compute the correlation matrix of the POIs from their
@@ -297,6 +302,26 @@ class Likelihood :
     cov = covmat if covmat is not None else self.covariance_matrix(poi_values, pois)
     errors = np.sqrt(cov.diagonal())
     return (cov.T / errors).T / errors
+
+
+  def generate(self, poi_values) -> 'Likelihood' :
+    return None
+
+
+  def asimov(self) -> 'Likelihood' :
+    return None
+
+
+  def save(self, filename : str, flavor : str = None) :
+    """Save the likelihood to file
+
+      Saves the likelihood information in a markup file
+
+      Args
+        filename: file name to save to
+        flavor: markup flavor (currently either 'json' or 'yaml')
+    """
+    pass
 
 
   def truncate_to_pois(self, array : np.ndarray, pois : list) -> np.ndarray :
@@ -339,7 +364,7 @@ class ReparamLikelihood (Likelihood) :
  """
 
 
-  def __init__(self, name : str, llh : Likelihood, new_pois : dict, reparam, description : str = None, verbosity : int = 0) :
+  def __init__(self, name : str, llh : Likelihood, new_pois : dict, reparam_eval, reparam_grad = None, reparam_hess = None, description : str = None, verbosity : int = 0) :
     """Initialize object attributes
       Args:
         name          : the name of the reparameterized likelihood
@@ -347,13 +372,27 @@ class ReparamLikelihood (Likelihood) :
         description   : a description string for the object
     """
     super().__init__(name, new_pois, description, verbosity)
-    if list(signature(reparam).parameters.keys()) != list(self.pois.keys()) :
-      raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization function {reparam}, {list(signature(reparam).parameters.keys())}.")
-    initial_reparam = reparam(*[ par.initial_value for par in self.pois.values() ])
-    if len(initial_reparam) != len(llh.pois) :
-      raise KeyError(f"Cannot reparameterize likelihood {llh.name} using function {reparam} since the function produced {len(initial_reparam)} outputs when there are {len(llh.pois)} POIs in the base model ({list(llh.pois)}).")
     self.llh = llh
-    self.reparam = reparam
+    if list(signature(reparam_eval).parameters.keys()) != list(self.pois.keys()) :
+      raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization eval function {reparam_eval}, {list(signature(reparam_eval).parameters.keys())}.")
+    initial_eval = reparam_eval(*[ par.initial_value for par in self.pois.values() ])
+    if len(initial_eval) != len(llh.pois) :
+      raise KeyError(f"Cannot reparameterize likelihood {llh.name} using function {reparam_eval} since the function produced {len(initial_eval)} outputs when there are {len(llh.pois)} POIs in the base model ({list(llh.pois)}).")
+    self.reparam_eval = reparam_eval
+    if reparam_grad is not None :
+      if list(signature(reparam_grad).parameters.keys()) != list(self.pois.keys()) :
+        raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization gradient function {reparam_grad}, {list(signature(reparam_grad).parameters.keys())}.")
+      initial_grad = np.array(reparam_grad(*[ par.initial_value for par in self.pois.values() ]))
+      if initial_grad.shape != (len(llh.pois), len(self.pois)) :
+        raise KeyError(f"Cannot compute gradient of likelihood {llh.name} using function {reparam_grad} since the function produced a jacobien of shape {initial_grad.shape} when the expected one is {(len(llh.pois), len(self.pois))}.")
+      self.reparam_grad = reparam_grad
+    if reparam_hess is not None :
+      if list(signature(reparam_hess).parameters.keys()) != list(self.pois.keys()) :
+        raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization gradient function {reparam_hess}, {list(signature(reparam_hess).parameters.keys())}.")
+      initial_hess = np.array(reparam_hess(*[ par.initial_value for par in self.pois.values() ]))
+      if initial_hess.shape != (len(llh.pois), len(self.pois), len(self.pois)) :
+        raise KeyError(f"Cannot compute gradient of likelihood {llh.name} using function {reparam_hess} since the function produced a jacobien of shape {initial_hess.shape} when the expected one is {(len(llh.pois), len(self.pois), len(self.pois))}.")
+      self.reparam_hess = reparam_hess
 
 
   def eval_nll(self, poi_values : np.ndarray) -> float :
@@ -361,19 +400,25 @@ class ReparamLikelihood (Likelihood) :
       Args:
         poi_values : array of POI values
     """
-    return self.llh.eval_nll(self.reparam(*poi_values))
+    return self.llh.eval_nll(self.reparam_eval(*poi_values))
 
 
-  def jacobian(self, poi_values) -> float :
-    return None
+  def jacobian(self, poi_values : np.ndarray) -> np.ndarray :
+    return np.dot(self.llh.jacobian(self.reparam_eval(*poi_values)), self.reparam_grad(*poi_values))
 
 
-  def asimov(self) -> 'Likelihood' :
-    return ReparamLikelihood(self.name + '_asimov', self.llh.asimov(), self.pois, self.reparam, 'Asimov likelihood of {self.name}')
+  def hessian(self, poi_values : np.ndarray) -> np.ndarray :
+    grad = self.reparam_grad(*poi_values)
+    hess = self.reparam_hess(*poi_values)
+    return np.einsum('ia,ij,jb', grad, self.llh.hessian(self.reparam_eval(*poi_values)), grad) + np.einsum('i,iab', self.llh.jacobian(self.reparam_eval(*poi_values)), hess)
 
 
   def generate(self, poi_values) -> Likelihood :
     return ReparamLikelihood(self.name + "_toy", self.llh.generate(poi_values), self.pois, self.reparam, 'Toy likelihood for {self.name}')
+
+
+  def asimov(self) -> 'Likelihood' :
+    return ReparamLikelihood(self.name + '_asimov', self.llh.asimov(), self.pois, self.reparam, 'Asimov likelihood of {self.name}')
 
 
   def save(self, filename : str, flavor : str = None) :

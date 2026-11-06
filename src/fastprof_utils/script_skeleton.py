@@ -68,10 +68,12 @@ def make_llh(options) :
   try :
     reparam_module = module_from_file('reparam', options.reparam)
     pois = read_pois(reparam_module.pois)
-    reparam_function = reparam_module.parameterization
+    reparam_eval = reparam_module.parameterization
+    reparam_grad = reparam_module.jacobian if hasattr(reparam_module, 'jacobian') else None
+    reparam_hess = reparam_module.hessian  if hasattr(reparam_module, 'hessian' ) else None
   except Exception as inst :
     raise ValueError(f'ERROR: cannot import reparameterization from module {options.reparam}, failed with exception {inst}')
-  return ReparamLikelihood(llh.name + "_reparam", llh, pois, reparam_function, 'Reparameterization of ' + llh.name)
+  return ReparamLikelihood(llh.name + "_reparam", llh, pois, reparam_eval, reparam_grad, reparam_hess, 'Reparameterization of ' + llh.name)
 
 
 def make_hypos(llh, options) :
