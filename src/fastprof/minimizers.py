@@ -296,6 +296,7 @@ class OptiMinimizer (POIMinimizer) :
       if hasattr(self.result, 'status')  : print('status  =', self.result.status)
       if hasattr(self.result, 'success') : print('success =', self.result.success)
       if hasattr(self.result, 'message') : print('message =', self.result.message)
+      print(f'ftol = {self.ftol}, gtol = {self.gtol}')
       return None
     self.min_nll = self.result.fun
     min_poi_values = self.result.x if isinstance(self.result.x, np.ndarray) else np.array([self.result.x])

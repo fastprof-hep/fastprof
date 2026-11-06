@@ -18,7 +18,7 @@ from itertools import chain
 
 from .likelihood import Likelihood, POI
 from .fit_data import ParValue, LLHValue, LikelihoodRatio, Raster
-from .minimizers import POIMinimizer, OptiMinimizer
+from .minimizers import POIMinimizer
 from .test_statistics import TMu, QMu, QMuTilda
 
 
