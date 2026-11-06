@@ -131,6 +131,7 @@ class POIMinimizer :
         self.init_pois[bound.par] = (bound.min_value + bound.max_value)/2
     return self
 
+
   def set_constant(self, parvals : dict) :
     """Set parameters to be constant
 
@@ -144,6 +145,7 @@ class POIMinimizer :
       self.bounds[par] = ParBound(par, val, val)
       self.init_pois[par] = val
 
+
   def free_pois(self) -> list :
     """Provide the list of free parameters
     
@@ -152,6 +154,7 @@ class POIMinimizer :
     """
     if self.init_pois is None : return None
     return [ poi for poi in self.llh.pois if poi not in self.bounds or not self.bounds[poi].is_fixed() ]
+
 
 
 # -------------------------------------------------------------------------
@@ -243,13 +246,20 @@ class OptiMinimizer (POIMinimizer) :
       if self.verbosity > 0 and (result is None or np.isinf(result)) :
         print(f'ERROR: failed to evaluate the likelihood (NLL = {result}) for parameter values:')
         print('POIs')
-        print(pretty_dict({free_pars[i] : '%10g' % current_hypo[i] for i in free_idxs }, prefix='  '))
+        print(pretty_dict({free_pars[i] : f'{current_hypo[i]:10g}' for i in free_idxs }, prefix='  '))
         print('NPs')
         print(pretty_dict(self.llh.np_values(), prefix='  '))
+      if self.verbosity > 1 :
+        print(f'== OptiMinimizer: computed NLL = {result} for parameter values:')
+        print(pretty_dict({free_pars[i] : f'{current_hypo[i]:10g}' for i in free_idxs }, prefix='  '))
       return result
     def jacobian(pois) :
       update_current_hypo(pois)
-      return self.llh.jacobian(current_hypo)[free_idxs]
+      jacobian = self.llh.jacobian(current_hypo)[free_idxs]
+      if self.verbosity > 1 :
+        print(f'== OptiMinimizer: computed jacobian = {jacobian} for parameter values:')
+        print(pretty_dict({free_pars[i] : f'{current_hypo[i]:10g}' for i in free_idxs }, prefix='  '))
+      return jacobian
 
     jac = jacobian if self.llh.nll(self.init_pois) is not None and self.force_num_jac is False else None
     if self.verbosity > 0 :
