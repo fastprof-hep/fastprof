@@ -35,6 +35,10 @@ def make_data(model, options) :
   return data
 
 
+def make_minimizer(llh, options) :
+  return OptiMinimizer(llh, method=options.method, ftol=options.ftol, gtol=options.gtol, verbosity=options.verbosity)
+
+
 def read_pois(poi_specs) :
   if not isinstance(poi_specs, list) :
     raise ValueError('ERROR: expected a list of POI specifications, got {poi_spec} instead.')

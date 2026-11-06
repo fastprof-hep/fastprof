@@ -171,7 +171,7 @@ class OptiMinimizer (POIMinimizer) :
                               primary one (given by the `method` attribute) fails.
   """
   def __init__(self, llh : Likelihood, method : str = None, niter : int = 1, floor : float = 1E-7,
-               alt_method : str = None, force_num_jac : bool = False, verbosity : int = 0) :
+               alt_method : str = None, force_num_jac : bool = False, verbosity : int = 0, ftol : float = 1E-5, gtol : float = 1E-5) :
     """Initialize the POIMinimizer object
 
       Args:
@@ -187,6 +187,8 @@ class OptiMinimizer (POIMinimizer) :
     self.method = method
     self.alt_method = alt_method
     self.force_num_jac = force_num_jac
+    self.ftol = ftol
+    self.gtol = gtol
 
 
   def clone(self, new_llh : Likelihood = None) :
@@ -195,7 +197,7 @@ class OptiMinimizer (POIMinimizer) :
       Returns:
          a deep copy of the minimizer
     """
-    cloned = OptiMinimizer(self.llh, self.method, self.niter, self.floor, self.alt_method, self.force_num_jac, self.verbosity)
+    cloned = OptiMinimizer(self.llh, self.method, self.niter, self.floor, self.alt_method, self.force_num_jac, self.verbosity, self.ftol, self.gtol)
     if new_llh is not None :
       cloned.llh = new_llh
       cloned.set_pois()
@@ -280,7 +282,7 @@ class OptiMinimizer (POIMinimizer) :
       if self.verbosity > 0 :
         print("== OptiMinimizer: minimizing the following parameters using method 'L-BFGS-B' :")
         print(pretty_dict({bound.par : '%10g (%s)' % (self.init_pois[bound.par], str(bound)) for bound in self.bounds.values() }, prefix='  '))
-      self.result = scipy.optimize.minimize(objective, x0=x0, bounds=bounds, method='L-BFGS-B', jac=jac, options={'gtol': 1e-5, 'ftol':1e-5 })
+      self.result = scipy.optimize.minimize(objective, x0=x0, bounds=bounds, method='L-BFGS-B', jac=jac, options={'gtol': self.gtol, 'ftol': self.ftol })
     else :
       raise ValueError('Optiminimizer: unknown method %s.' % self.method)
     #print('Optimizer: done ----------------')

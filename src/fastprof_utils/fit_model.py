@@ -19,7 +19,7 @@ __author__ = "N. Berger <Nicolas.Berger@cern.ch"
 import os, sys
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
 from fastprof import Likelihood, POI, OptiMinimizer, QMuTildaCalculator, PlotPOIs, PlotNPs, PlotParams, pretty_dict
-from fastprof_utils import make_llh, make_hypos, set_pois
+from fastprof_utils import make_llh, make_minimizer, make_hypos, set_pois
 import matplotlib.pyplot as plt
 import numpy as np
 import json
@@ -39,6 +39,8 @@ def make_parser() :
   parser.add_argument("-a", "--asimov"        , type=str  , default=None      , help="Use an Asimov dataset for the specified POI values (format: 'poi1=xx,poi2=yy'")
   parser.add_argument("-p", "--poi"           , type=str  , default=None      , help="Parameter values, in the form par1=val1[:min1:max1],par2=val2[:min2:max2],...")
   parser.add_argument(      "--method"        , type=str  , default='L-BFGS-B', help="Method to use for minimization (default: 'scalar' for 1D, 'L-BFGS-B' for >1D")
+  parser.add_argument(      "--ftol"          , type=float, default=1E-5      , help="Minimization tolerance on the function value")
+  parser.add_argument(      "--gtol"          , type=float, default=1E-5      , help="Minimization tolerance on the gradient value")
   parser.add_argument(      "--linear-nps"    , action='store_true'           , help="Use linear NP impact")
   parser.add_argument("-i", "--iterations"    , type=int  , default=1         , help="Number of iterations to perform for NP computation")
   parser.add_argument(      "--regularize"    , type=float, default=None      , help="Set loose constraints at specified N_sigmas on free NPs to avoid flat directions")
@@ -72,7 +74,7 @@ def run(argv = None) :
   else :
     hypo = hypos[0] if len(hypo) == 1 else None
   if options.show_timing : comp_start_time = time.time()
-  opti = OptiMinimizer(llh, method=options.method, verbosity=options.verbosity)
+  opti = make_minimizer(llh, options)
   result = opti.minimize()
   if options.show_timing : comp_stop_time = time.time()
   if result is None :

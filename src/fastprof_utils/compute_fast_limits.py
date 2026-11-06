@@ -53,7 +53,7 @@ import time
 
 from fastprof import Parameters, Model, Data, Samples, CLsSamples, PValueSampler, OptiMinimizer, Profiler, Raster, QMuCalculator, QMuTildaCalculator, ParBound, UpperLimitScan, PlotBands
 
-from fastprof_utils import make_llh, make_hypos, init_calc, try_loading_results
+from fastprof_utils import make_llh, make_minimizer, make_hypos, init_calc, try_loading_results
 
 ####################################################################################################################################
 ###
@@ -62,31 +62,34 @@ from fastprof_utils import make_llh, make_hypos, init_calc, try_loading_results
 def make_parser() :
   parser = ArgumentParser("compute_limits_fast.py", formatter_class=ArgumentDefaultsHelpFormatter)
   parser.description = __doc__
-  parser.add_argument("-m", "--model-file"    , type=str  , required=True , help="Name of markup file defining model")
-  parser.add_argument("-d", "--data-file"     , type=str  , default=None  , help="Use the dataset stored in the specified markup file")
-  parser.add_argument("-p", "--reparam"       , type=str  , default=None     , help="Specify a reparameterization applied to the model")
-  parser.add_argument("-y", "--hypos"         , type=str  , required=True , help="List of POI hypothesis values (poi1=val1,poi2=val2|...)")
-  parser.add_argument("-n", "--ntoys"         , type=int  , default=0     , help="Number of pseudo-datasets to produce")
-  parser.add_argument("-s", "--seed"          , type=int  , default='0'   , help="Seed to use for random number generation")
-  parser.add_argument("-c", "--cl"            , type=float, default=0.95  , help="Confidence level at which to compute the limit")
-  parser.add_argument(      "--clsb"          , action='store_true'       , help="Also show CLsb results")
-  parser.add_argument("-o", "--output-file"   , type=str  , required=True , help="Name of output file")
-  parser.add_argument("-%", "--print-freq"    , type=int  , default=1000  , help="Verbosity level")
-  parser.add_argument("-a", "--asimov"        , type=str  , default=None  , help="Use an Asimov dataset for the specified POI values (format: 'poi1=xx,poi2=yy'")
-  parser.add_argument("-i", "--iterations"    , type=int  , default=1     , help="Number of iterations to perform for NP computation")
-  parser.add_argument(      "--regularize"    , type=float, default=None  , help="Set loose constraints at specified N_sigmas on free NPs to avoid flat directions")
-  parser.add_argument(      "--cutoff"        , type=float, default=None  , help="Cutoff to regularize the impact of NPs")
-  parser.add_argument(      "--bounds"        , type=str  , default=None  , help="Parameter bounds in the form name1=[min]#[max],name2=[min]#[max],...")
-  parser.add_argument("-t", "--test-statistic", type=str  , default='q~mu', help="Test statistic to use")
-  parser.add_argument(      "--break-locks"   , action='store_true'       , help="Allow breaking locks from other sample production jobs")
-  parser.add_argument("-x", "--overwrite"     , action='store_true'       , help="Allow overwriting output file")
-  parser.add_argument(      "--debug"         , action='store_true'       , help="Produce debugging output")
-  parser.add_argument("-b", "--bands"         , type=int  , default=0     , help="Number of bands to show")
-  parser.add_argument(      "--marker"        , type=str  , default=''    , help="Marker type for plots")
-  parser.add_argument(      "--batch-mode"    , action='store_true'       , help="Batch mode: no plots shown")
-  parser.add_argument(      "--truncate-dist" , type=float, default=None  , help="Truncate high p-values (just below 1) to get reasonable bands")
-  parser.add_argument(      "--show-timing"   , action='store_true'       , help="Enables printout of timing information")
-  parser.add_argument("-v", "--verbosity"     , type=int  , default=0     , help="Verbosity level")
+  parser.add_argument("-m", "--model-file"    , type=str  , required=True     , help="Name of markup file defining model")
+  parser.add_argument("-d", "--data-file"     , type=str  , default=None      , help="Use the dataset stored in the specified markup file")
+  parser.add_argument("-p", "--reparam"       , type=str  , default=None      , help="Specify a reparameterization applied to the model")
+  parser.add_argument("-y", "--hypos"         , type=str  , required=True     , help="List of POI hypothesis values (poi1=val1,poi2=val2|...)")
+  parser.add_argument(      "--method"        , type=str  , default='L-BFGS-B', help="Method to use for minimization (default: 'scalar' for 1D, 'L-BFGS-B' for >1D")
+  parser.add_argument(      "--ftol"          , type=float, default=1E-5      , help="Minimization tolerance on the function value")
+  parser.add_argument(      "--gtol"          , type=float, default=1E-5      , help="Minimization tolerance on the gradient value")
+  parser.add_argument("-n", "--ntoys"         , type=int  , default=0         , help="Number of pseudo-datasets to produce")
+  parser.add_argument("-s", "--seed"          , type=int  , default='0'       , help="Seed to use for random number generation")
+  parser.add_argument("-c", "--cl"            , type=float, default=0.95      , help="Confidence level at which to compute the limit")
+  parser.add_argument(      "--clsb"          , action='store_true'           , help="Also show CLsb results")
+  parser.add_argument("-o", "--output-file"   , type=str  , required=True     , help="Name of output file")
+  parser.add_argument("-%", "--print-freq"    , type=int  , default=1000      , help="Verbosity level")
+  parser.add_argument("-a", "--asimov"        , type=str  , default=None      , help="Use an Asimov dataset for the specified POI values (format: 'poi1=xx,poi2=yy'")
+  parser.add_argument("-i", "--iterations"    , type=int  , default=1         , help="Number of iterations to perform for NP computation")
+  parser.add_argument(      "--regularize"    , type=float, default=None      , help="Set loose constraints at specified N_sigmas on free NPs to avoid flat directions")
+  parser.add_argument(      "--cutoff"        , type=float, default=None      , help="Cutoff to regularize the impact of NPs")
+  parser.add_argument(      "--bounds"        , type=str  , default=None      , help="Parameter bounds in the form name1=[min]#[max],name2=[min]#[max],...")
+  parser.add_argument("-t", "--test-statistic", type=str  , default='q~mu'    , help="Test statistic to use")
+  parser.add_argument(      "--break-locks"   , action='store_true'           , help="Allow breaking locks from other sample production jobs")
+  parser.add_argument("-x", "--overwrite"     , action='store_true'           , help="Allow overwriting output file")
+  parser.add_argument(      "--debug"         , action='store_true'           , help="Produce debugging output")
+  parser.add_argument("-b", "--bands"         , type=int  , default=0         , help="Number of bands to show")
+  parser.add_argument(      "--marker"        , type=str  , default=''        , help="Marker type for plots")
+  parser.add_argument(      "--batch-mode"    , action='store_true'           , help="Batch mode: no plots shown")
+  parser.add_argument(      "--truncate-dist" , type=float, default=None      , help="Truncate high p-values (just below 1) to get reasonable bands")
+  parser.add_argument(      "--show-timing"   , action='store_true'           , help="Enables printout of timing information")
+  parser.add_argument("-v", "--verbosity"     , type=int  , default=0         , help="Verbosity level")
   return parser
 
 
@@ -107,10 +110,10 @@ def run(argv = None) :
 
   if options.test_statistic == 'q~mu' :
     if len(llh.pois) > 1 : raise ValueError('Currently not supporting more than 1 POI for this operation')
-    calc = QMuTildaCalculator(OptiMinimizer(llh, verbosity=options.verbosity))
+    calc = QMuTildaCalculator(make_minimizer(llh, options))
   elif options.test_statistic == 'q_mu' :
     if len(llh.pois) > 1 : raise ValueError('Currently not supporting more than 1 POI for this operation')
-    calc = QMuCalculator(OptiMinimizer(llh, verbosity=options.verbosity))
+    calc = QMuCalculator(make_minimizer(llh, options))
   else :
     raise ValueError('Unknown test statistic %s' % options.test_statistic)
   par_bounds = init_calc(calc, llh, options)
