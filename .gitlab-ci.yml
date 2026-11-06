@@ -43,6 +43,11 @@ reparam:
     - testing/reparam/run.sh > out.log
     - testing/reparam/diff.sh out.log testing/reparam/ref.log
 
+reparam_llh:
+  script:
+    - testing/reparam_llh/run.sh > out.log
+    - testing/reparam_llh/diff.sh out.log testing/reparam_llh/ref.log
+
 model_merge:
   script:
     - testing/model_merge/run.sh > out.log

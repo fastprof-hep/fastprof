@@ -1,0 +1,29 @@
+INFO: Using model from file examples/high_stats_two_bins.json.
+INFO: Using observed dataset from file examples/high_stats_two_bins.json.
+INFO: will recompute results and overwrite output file 'test_reparam_llh_raster.json' as requested.
+Producing a PLR scan with 20 hypotheses from xx1 = 0.0 to xx1 = 19.0
+and imposing bounds :
+  0 <= xx1 <= 20
+  0 <= xs2 <= 20
+| xx1             | tmu             | pv              
+| 0               | 12.2748         | 0.000459113     
+| 1               | 7.93941         | 0.00483696      
+| 2               | 4.4658          | 0.03458         
+| 3               | 1.96308         | 0.161184        
+| 4               | 0.480411        | 0.488236        
+| 5               | -5.27098e-09    | 1               
+| 6               | 0.449234        | 0.502699        
+| 7               | 1.72367         | 0.189221        
+| 8               | 3.70995         | 0.0540891       
+| 9               | 6.30205         | 0.0120599       
+| 10              | 9.40997         | 0.00215808      
+| 11              | 12.9626         | 0.000317773     
+| 12              | 16.9073         | 3.92513e-05     
+| 13              | 21.2076         | 4.12123e-06     
+| 14              | 25.8415         | 3.70624e-07     
+| 15              | 30.7988         | 2.86212e-08     
+| 16              | 36.0793         | 1.89445e-09     
+| 17              | 41.6917         | 1.06862e-10     
+| 18              | 47.6521         | 5.08973e-12     
+| 19              | 53.9839         | 2.02136e-13     
+xx1 = 5.00005 +1.50743 -1.43514 @ 68.3% CL
