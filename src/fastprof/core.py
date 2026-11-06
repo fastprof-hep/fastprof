@@ -415,7 +415,7 @@ class Model (Serializable) :
          expected event yields per sample per bin
     """
     if nexp is None and pars is None : raise ValueError("ERROR: must specify either 'pars' or 'nexp' for expected yields.")
-    nexpval = np.array(nexp) if nexp is not None else self.n_exp(pars)
+    nexpval = np.array(nexp, dtype=float) if nexp is not None else self.n_exp(pars)
     if sample is not None :
       nexpval = nexpval[list(self.channels[channel].samples.keys()).index(sample)]
     if len(nexpval.shape) == 1 :
@@ -565,9 +565,9 @@ class Model (Serializable) :
       else :
         fig, axs = canvas
       if isinstance(axs, plt.Axes) :
-        axs = np.array([ axs ])
+        axs = np.array([ axs ], dtype=float)
       elif isinstance(axs, list) :
-        axs = np.array(axs)
+        axs = np.array(axs, dtype=float)
       elif not isinstance(axs, np.ndarray) :
         raise TypeError('ERROR: provided axes are not of the required type.')
       for ax in axs.flatten()[nchan:] : ax.set_visible(False)
@@ -625,7 +625,7 @@ class Model (Serializable) :
     counts = self.channel_n_exp(nexp=data.counts, channel=channel.name) if data is not None else None
     model_yvals = tot_exp - subtract
     if isinstance(channel, BinnedRangeChannel) and bin_width is not None :
-      bin_corrs = np.array([ bin_width/(b['hi_edge'] - b['lo_edge']) for b in channel.bins ])
+      bin_corrs = np.array([ bin_width/(b['hi_edge'] - b['lo_edge']) for b in channel.bins ], dtype=float)
     else :
       bin_corrs = np.ones(len(channel.bins))
     axs.hist(xvals, weights=model_yvals*bin_corrs, bins=grid, histtype='step',color='b', linestyle=line_style, label=plot_label if labels else None)
@@ -991,8 +991,8 @@ class Data (Serializable) :
         the new clone
     """
     return Data(model=model if model is not None else self.model,
-                counts=counts if counts is not None else np.array(self.counts),
-                aux_obs=aux_obs if aux_obs is not None else np.array(self.aux_obs),
+                counts=counts if counts is not None else np.array(self.counts, dtype=float),
+                aux_obs=aux_obs if aux_obs is not None else np.array(self.aux_obs, dtype=float),
                 description=self.description)
 
   def set_counts(self, counts : np.ndarray) -> 'Data' :
@@ -1003,14 +1003,14 @@ class Data (Serializable) :
       Returns:
          self
     """
-    if isinstance(counts, list) : counts = np.array( counts, dtype=float )
+    if isinstance(counts, list) : counts = np.array( counts, dtype=float)
     if not isinstance(counts, np.ndarray) : counts = np.array([ counts ], dtype=float)
     if counts.size > 0 :
       if counts.ndim != 1 :
         raise ValueError('Input data counts should be a 1D vector, got ' + str(counts))
       if counts.size != self.model.nbins :
         raise ValueError('Input data counts should have a size equal to the number of model bins (%d), got %d.' % (model.nbins, len(counts)))
-      self.counts = np.array(counts)
+      self.counts = np.array(counts, dtype=float)
     else :
       self.counts = np.zeros(self.model.nbins)
     return self
@@ -1024,16 +1024,16 @@ class Data (Serializable) :
       Returns:
          self
     """
-    if isinstance(aux_obs, list) : aux_obs = np.array( aux_obs, dtype=float )
+    if isinstance(aux_obs, list) : aux_obs = np.array(aux_obs, dtype=float)
     if not isinstance(aux_obs, np.ndarray) : aux_obs = np.array([ aux_obs ], dtype=float) # to ensure we have floats everywhere ?
     if aux_obs.ndim != 1 :
       raise ValueError('Input aux data should be a 1D vector, got ' + str(aux_obs))
     if len(aux_obs) == 0 :
-      self.aux_obs = np.array(self.model.np_nominal_values)
+      self.aux_obs = np.array(self.model.np_nominal_values, dtype=float)
     elif len(aux_obs) == self.model.nnps :
-      self.aux_obs = np.array(aux_obs)
+      self.aux_obs = np.array(aux_obs, dtype=float)
     elif len(aux_obs) == self.model.nauxs :
-      self.aux_obs = np.array(self.model.np_nominal_values)
+      self.aux_obs = np.array(self.model.np_nominal_values, dtype=float)
       a = 0
       for p, par in enumerate(self.model.nps.values()) :
         if par.is_free() : continue

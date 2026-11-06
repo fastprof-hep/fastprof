@@ -380,19 +380,19 @@ class Parameters :
       return values
     if isinstance(values, dict) :
       if pars is None : raise ValueError(f'Must provide a list {par_type}s when initializing from a dict')
-      array = np.array([ np.nan ]*len(pars))
+      array = np.array([ np.nan ]*len(pars), dtype=float)
       for i in range(0, len(pars)) :
         if pars[i] in values : array[i] = values[pars[i]]
       if np.isnan(array).any() :
         raise ValueError(f'Input {par_type} dictionary did not contain a valid numerical value for each {par_type}, got only:\n {chr(10).join(values.keys())}.')
-      return np.array(array)
+      return np.array(array, dtype=float)
     elif isinstance(values, (float, int)) :
       if pois is not None :
         return np.array([values]*len(pois), dtype=float)
       else :
         return np.array([values], dtype=float)
     elif isinstance(values, list) :
-      return np.array(values)
+      return np.array(values, dtype=float)
 
 
   def clone(self) -> 'Parameters' :
@@ -480,7 +480,7 @@ class Parameters :
         self
     """
     if pois.shape != self.poi_values.shape : raise ValueError('ERROR: cannot set POI array %s to %s.' % (str(self.poi_values), str(pois)))
-    self.poi_values = np.array(pois)
+    self.poi_values = np.array(pois, dtype=float)
     return self
 
 
@@ -493,7 +493,7 @@ class Parameters :
         self
     """
     if nps.shape != self.np_values.shape : raise ValueError('Cannot set NP array %s to %s.' % (str(self.np_values), str(nps)))
-    self.np_values = np.array(nps)
+    self.np_values = np.array(nps, dtype=float)
     return self
 
 

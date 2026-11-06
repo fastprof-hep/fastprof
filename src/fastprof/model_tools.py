@@ -497,11 +497,11 @@ class SampleMerger :
       nominal_norm = self.nominal_norm
       if nominal_norm is None :
         nominal_norm = samples[samples_to_merge[channel][0]].nominal_norm
-      merged_yields = np.sum(np.array([ samples[sample].nominal_yields*nominal_norm/samples[sample].nominal_norm for sample in samples_to_merge[channel] ]), axis=0)
+      merged_yields = np.sum(np.array([ samples[sample].nominal_yields*nominal_norm/samples[sample].nominal_norm for sample in samples_to_merge[channel] ], dtype=float), axis=0)
       merged_nps = sorted(set().union(*[ samples[sample].impacts.keys() for sample in samples_to_merge[channel] ]))
       merged_impacts = {}
       for par in merged_nps :
-        merged_impacts[par] = np.sum(np.array([ samples[sample].impact(par)*samples[sample].nominal_yields*nominal_norm/samples[sample].nominal_norm/merged_yields for sample in samples_to_merge[channel] ]), axis=0)
+        merged_impacts[par] = np.sum(np.array([ samples[sample].impact(par)*samples[sample].nominal_yields*nominal_norm/samples[sample].nominal_norm/merged_yields for sample in samples_to_merge[channel] ], dtype=float), axis=0)
       if self.verbosity > 0 :
         print(f"In channel '{channel}': merging into '{self.merged_name}' with norm '{self.merged_norm}', norminal = {nominal_norm}, total yield = {np.sum(merged_yields)}")
       if self.verbosity > 1 :

@@ -331,7 +331,7 @@ class SingleParameter(Expression) :
         gradients wrt parameters
     """
     if not self.name in pars : return np.zeros(len(pars))
-    return np.array([ 1 if par == self.name else 0 for par in pars ])
+    return np.array([ 1 if par == self.name else 0 for par in pars ], dtype=float)
 
   def hessian(self, pars : dict, reals : dict, real_vals : dict) -> np.array :
     """Compute the Hessian of the expression wrt parameters
@@ -609,7 +609,7 @@ class ProductRatio(Expression) :
   # allows to never divide by terms, which may be zero, so useful for the numerator.
   def prod_gradient(self, pars : dict, reals : dict, real_vals : dict, product : list) -> np.array :
     if len(product) == 0 : return np.zeros(len(pars))
-    expr_vals = np.array( [ real_vals[expr] for expr in product ] )
+    expr_vals = np.array([ real_vals[expr] for expr in product ], dtype=float)
     expr_mat = np.tile(expr_vals, (len(expr_vals), 1))
     np.fill_diagonal(expr_mat, 1)
     grad_vals = np.stack([ reals[expr].gradient(pars, reals, real_vals) for expr in product ], axis=1)
@@ -618,7 +618,7 @@ class ProductRatio(Expression) :
   # normalized gradient -- sum of T'/T for each term, i.e. the above divided by the product value
   def norm_gradient(self, pars : dict, reals : dict, real_vals : dict, product : list) -> np.array :
     if len(product) == 0 : return np.zeros(len(pars))
-    expr_vals = np.array( [ real_vals[expr] for expr in product ] )
+    expr_vals = np.array([ real_vals[expr] for expr in product ], dtype=float)
     grad_vals = np.stack([ reals[expr].gradient(pars, reals, real_vals) for expr in product ], axis=1)
     return np.sum(grad_vals/expr_vals, axis=1)
 
@@ -641,7 +641,7 @@ class ProductRatio(Expression) :
 
   def norm_hessian(self, pars : dict, reals : dict, real_vals : dict, product : list) -> np.array :
     if len(product) == 0 : return np.zeros((len(pars), len(pars)))
-    expr_vals = np.array( [ real_vals[expr] for expr in product ] )
+    expr_vals = np.array([ real_vals[expr] for expr in product ], dtype=float)
     grad_vals = np.stack([ reals[expr].gradient(pars, reals, real_vals) for expr in product ], axis=1)
     hess_vals = np.stack( [ reals[expr].hessian(pars, reals, real_vals) for expr in product ], axis=2 )
     return np.sum((hess_vals - grad_vals[None,:,:]*grad_vals[:,None,:]/expr_vals)/expr_vals, axis=2)

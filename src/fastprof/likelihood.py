@@ -174,9 +174,9 @@ class Likelihood :
     if isinstance(poi_values, np.ndarray) and len(poi_values) == len(self.pois) :
       return poi_values if array_output else self.poi_dict(poi_values)
     if isinstance(poi_values, (list, tuple)) and len(poi_values) == len(self.pois) :
-      return np.array(poi_values) if array_output else self.poi_dict(poi_values)
+      return np.array(poi_values, dtype=float) if array_output else self.poi_dict(poi_values)
     if isinstance(poi_values, (float, int)) and len(self.pois) == 1 :
-      return np.array([ poi_values ]) if array_output else self.poi_dict([ poi_values ])
+      return np.array([ poi_values ], dtype=float) if array_output else self.poi_dict([ poi_values ])
     if isinstance(poi_values, dict) and poi_values.keys() == self.pois.keys() :
       return self.poi_array(poi_values) if array_output else dict(poi_values)
     raise ValueError(f'ERROR: POI values {poi_values} are invalid for likelihood {self.name}, do not match POIs {self.pois.keys()}.')
@@ -190,7 +190,7 @@ class Likelihood :
         POI values in np.ndarray format
     """
     try :
-      return np.array([ poi_values[poi] for poi in self.pois ])
+      return np.array([ poi_values[poi] for poi in self.pois ], dtype=float)
     except Exception as inst :
       print(inst)
       raise KeyError(f"ERROR: provided POI value dict {poi_values} does not match the POIs in likelihood {self.name}: {self.pois.keys()}.")
@@ -368,14 +368,14 @@ class ReparamLikelihood (Likelihood) :
     if reparam_grad is not None :
       if list(signature(reparam_grad).parameters.keys()) != list(self.pois.keys()) :
         raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization gradient function {reparam_grad}, {list(signature(reparam_grad).parameters.keys())}.")
-      initial_grad = np.array(reparam_grad(*[ par.initial_value for par in self.pois.values() ]))
+      initial_grad = np.array(reparam_grad(*[ par.initial_value for par in self.pois.values() ]), dtype=float)
       if initial_grad.shape != (len(llh.pois), len(self.pois)) :
         raise KeyError(f"Cannot compute gradient of likelihood {llh.name} using function {reparam_grad} since the function produced a jacobien of shape {initial_grad.shape} when the expected one is {(len(llh.pois), len(self.pois))}.")
       self.reparam_grad = reparam_grad
     if reparam_hess is not None :
       if list(signature(reparam_hess).parameters.keys()) != list(self.pois.keys()) :
         raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization gradient function {reparam_hess}, {list(signature(reparam_hess).parameters.keys())}.")
-      initial_hess = np.array(reparam_hess(*[ par.initial_value for par in self.pois.values() ]))
+      initial_hess = np.array(reparam_hess(*[ par.initial_value for par in self.pois.values() ]), dtype=float)
       if initial_hess.shape != (len(llh.pois), len(self.pois), len(self.pois)) :
         raise KeyError(f"Cannot compute gradient of likelihood {llh.name} using function {reparam_hess} since the function produced a jacobien of shape {initial_hess.shape} when the expected one is {(len(llh.pois), len(self.pois), len(self.pois))}.")
       self.reparam_hess = reparam_hess

@@ -277,7 +277,7 @@ class OptiMinimizer (POIMinimizer) :
       if self.verbosity > 0 :
         print("== Optimizer: minimizing the following parameters using method 'SLSQP' :")
         print(pretty_dict({bound.par : '%10g (%s)' % (self.init_pois[bound.par], str(bound)) for bound in self.bounds.values() }, prefix='  '))
-      self.result = scipy.optimize.minimize(objective, x0=x0, bounds=bounds, method='SLSQP', jac=jac, options={'ftol':1e-5 })
+      self.result = scipy.optimize.minimize(objective, x0=x0, bounds=bounds, method='SLSQP', jac=jac, options={'ftol': self.ftol })
     elif self.method == 'L-BFGS-B':
       if self.verbosity > 0 :
         print("== OptiMinimizer: minimizing the following parameters using method 'L-BFGS-B' :")
@@ -299,7 +299,7 @@ class OptiMinimizer (POIMinimizer) :
       print(f'ftol = {self.ftol}, gtol = {self.gtol}')
       return None
     self.min_nll = self.result.fun
-    min_poi_values = self.result.x if isinstance(self.result.x, np.ndarray) else np.array([self.result.x])
+    min_poi_values = self.result.x if isinstance(self.result.x, np.ndarray) else np.array([self.result.x], dtype=float)
     self.min_pois = { free_par : min_poi_values[i] for i, free_par in enumerate(free_pars) } # only free parameters
     self.min_hypo = dict(self.init_pois) # full hypo, including fixed POIs
     for par, val in self.min_pois.items() : self.min_hypo[par] = val

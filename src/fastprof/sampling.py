@@ -43,7 +43,7 @@ class SamplingDistribution :
       nentries : the number of samples to reserve in the array
     """
     if samples is not None :
-      self.samples = np.array(samples)
+      self.samples = np.array(samples, dtype=float)
       self.sort()
     else :
       self.samples = np.zeros(nentries)
@@ -423,7 +423,7 @@ class Samples (SamplesBase) :
     """
     bds = {}
     for i in range(-max_sigma, max_sigma+1) :
-      bds[i]  = np.array([ self.quantile(hypo, nsigmas=i) for hypo in self.hypos ])
+      bds[i]  = np.array([ self.quantile(hypo, nsigmas=i) for hypo in self.hypos ], dtype=float)
     return bds
 
   def cut(self, min_val : float = None, max_val : float = None) -> 'Samples' :

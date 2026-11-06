@@ -215,16 +215,16 @@ class PlotPOIs :
     self.make_canvas(figsize, fig)
     vals = np.zeros(len(self.llh.pois))
     if values is not None :
-      vals = np.array([ values[poi] for poi in self.llh.pois ])
+      vals = np.array([ values[poi] for poi in self.llh.pois ], dtype=float)
     elif results is not None :
-      vals = np.array([ results[poi]['value'] for poi in self.llh.pois ])
+      vals = np.array([ results[poi]['value'] for poi in self.llh.pois ], dtype=float)
     else :
       raise ValueError("Parameter values should be provided either through the 'pars', 'values' or 'results' arguments.")
     if sym_errors is not None :
       sym_errs = [ sym_errors[poi] for poi in self.llh.pois ]
-      errs = np.array([ sym_errs, sym_errs ])
+      errs = np.array([ sym_errs, sym_errs ], dtype=float)
     elif results is not None :
-      errs = np.array([ results[poi]['error'] for poi in self.llh.pois ])
+      errs = np.array([ results[poi]['error'] for poi in self.llh.pois ], dtype=float)
     else :
       errs = np.zeros((2,len(self.llh.pois)))
     plt.errorbar(x = vals, y = np.arange(len(self.llh.pois), 0, -1) + offset, xerr=errs, fmt='o', label=label)
@@ -335,10 +335,10 @@ class PlotParams :
       fig : figure object to use (if None, create a new one)
     """
     self.make_canvas(figsize, fig)
-    vals = np.array([ self.pars[par] for par in self.data.model.all_pars() ])
+    vals = np.array([ self.pars[par] for par in self.data.model.all_pars() ], dtype=float)
     errs_hi, errs_lo = self.sampler.errors(self.samples, self.pars)
     errs = np.array([ [ -errs_lo[par] for par in self.sampler.entries ], 
-                      [ +errs_hi[par] for par in self.sampler.entries ] ])
+                      [ +errs_hi[par] for par in self.sampler.entries ] ], dtype=float)
     plt.errorbar(vals, np.arange(len(self.data.model.all_pars()), 0, -1), xerr=errs, fmt='o')
     self.decorate_with_pars(axes='y', reverse=True)
     plt.tight_layout()

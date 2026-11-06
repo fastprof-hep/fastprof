@@ -689,7 +689,7 @@ class GaussianChannel(Channel) :
         the cloned object
     """
     return GaussianChannel(self.name, copy.deepcopy(self.bins), { sample.name : sample.clone() for sample in self.samples },
-                           np.array(self.hessian) if self.hessian is not None else None)
+                           np.array(self.hessian, dtype=float) if self.hessian is not None else None)
 
 
   def nbins(self) -> int :

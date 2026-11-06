@@ -112,7 +112,7 @@ class Sample(Serializable) :
       Returns:
         the new clone
     """
-    return Sample(self.name, self.norm, self.nominal_norm, np.array(self.nominal_yields), copy.deepcopy(self.impacts))
+    return Sample(self.name, self.norm, self.nominal_norm, np.array(self.nominal_yields, dtype=float), copy.deepcopy(self.impacts))
 
 
   def set_np_data(self, nps : list, reals : dict, real_vals : dict, verbosity : int = 0) :

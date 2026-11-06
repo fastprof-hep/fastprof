@@ -235,7 +235,7 @@ class Scan1D (Scan) :
     """
     hypos, values = self.points()
     found_minima = self.interpolate_minima(hypos, values[0], order, self.name)
-    return found_minima if len(found_minima) > 0 else np.array([ values[0][np.argmin(hypos)] ])
+    return found_minima if len(found_minima) > 0 else np.array([ values[0][np.argmin(hypos)] ], dtype=float)
     
   def points(self, bands : int = 0) -> tuple :
     """Collect the raster information into a set of points
@@ -570,10 +570,10 @@ class PLRScan1D (Scan1D) :
     found_crossings = self.crossings(self.ts_level, order, log_scale)
     if len(found_crossings) == 0 :
       print("No crossings found for %s = %g vs. %s." % (self.ts_name, self.ts_level, self.poi.name))
-      found_crossings = np.array([ None, None])
+      found_crossings = np.array([ None, None], dtype=float)
     if len(found_crossings) == 1 :
       print('Only one %s = %g crossing found vs. %s.' % (self.ts_name, self.ts_level, self.poi.name))
-      found_crossings = np.array([ found_crossings[0], None])
+      found_crossings = np.array([ found_crossings[0], None], dtype=float)
     if len(found_crossings) > 2 :
       print('More than 2 crossings found at the %s = %g level vs. %s, returning the first two' % (self.ts_name, self.ts_level, self.poi.name))
     value_lo = found_crossings[0]
@@ -868,7 +868,7 @@ class NPScan :
     """
     if self.model is None : return data
     if np_name not in self.model.nps : return data
-    return np.array([ self.model.nps[np_name].scaled_value(d) for d in data ])
+    return np.array([ self.model.nps[np_name].scaled_value(d) for d in data ], dtype=float)
 
 
   def plot(self, canvas : tuple = (None, None), linestyle : str = '-', marker = '', smooth : int = None) :

@@ -219,7 +219,7 @@ class Serializable :
         A list with the extra digits removed
     """
     if num_digits is None : return data
-    return np.array([ Serializable.trim_float(x) for x in data ])
+    return np.array([ Serializable.trim_float(x) for x in data ], dtype=float)
 
 
   @staticmethod
