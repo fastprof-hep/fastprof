@@ -311,6 +311,7 @@ class TMuCalculator(TestStatisticCalculator) :
       if self.verbosity >= 1 :
         print('Processing hypothesis point %d of %d : %s %s' % (i+1, len(hypos), str(hypo), ('[so far %g s/point]' % ((timer() - start_time)/i)) if i > 0 else ''))
       lr = self.compute_tmu(hypo, do_free_fit = (free_fit == 'all'), name = f'{name}_{i}')
+      if lr is None : raise FloatingPointError(f'Failed to compute tmu test statistic at hypothesis {str(hypo)}, stopping.')
       fixed_pars[lr.hypo] = lr.hypo_llh.pars
       lrs[lr.hypo] = lr
     stop_time = timer()
