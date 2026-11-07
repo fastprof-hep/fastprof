@@ -1,10 +1,10 @@
 INFO: Using model from file examples/high_stats_two_bins.json.
 INFO: Using observed dataset from file examples/high_stats_two_bins.json.
 
-== Best-fit: nll = -153.02478 @ parameter values
-  xs1 =    10.0727 +/-    2.31437
-  xs2 =    9.95169 +/-    1.79023
+== Best-fit: nll = -153.02452 @ parameter values
+  xs1 =    9.99447 +/-    2.95516
+  xs2 =    9.93345 +/-    2.44538
 
 == Correlation matrix [xs1, xs2]:
-[[ 1.     -0.8414]
- [-0.8404  1.    ]]
+[[ 1.     -0.5449]
+ [-0.5442  1.    ]]
