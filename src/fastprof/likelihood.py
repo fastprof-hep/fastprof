@@ -190,6 +190,7 @@ class Likelihood :
       Returns:
         POI values in np.ndarray format
     """
+    if isinstance(poi_values, np.ndarray) : return poi_values
     try :
       return np.array([ poi_values[poi] for poi in self.pois ], dtype=float)
     except Exception as inst :
@@ -204,6 +205,7 @@ class Likelihood :
       Returns:
         POI values in { name : value } dictionary format
     """
+    if isinstance(poi_values, dict) : return poi_values
     if len(poi_values) != len(self.pois) :
       raise ValueError(f"ERROR: length of provided POI array {poi_values} does not match the number POIs in likelihood {name}: {self.pois.keys()}.")
     return { poi : poi_values[i] for i, poi in enumerate(self.pois) }
