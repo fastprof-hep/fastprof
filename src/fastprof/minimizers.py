@@ -78,7 +78,7 @@ class POIMinimizer :
     pass
 
   @abstractmethod
-  def minimize(self) -> float :
+  def minimize(self, init_pars : np.ndarray = None) -> float :
     """Abstract method to perform POI minimization
 
       This method needs to be implemented in derived classes. It performs
@@ -86,8 +86,7 @@ class POIMinimizer :
       the best-fit NLL.
 
       Args:
-         data : dataset for which to compute the NLL
-         init_pars : initial value (of POIs and NPs) for the minimization
+         init_pars : initial values for the minimization
       Returns:
          best-fit NLL
     """
@@ -171,7 +170,7 @@ class OptiMinimizer (POIMinimizer) :
                               primary one (given by the `method` attribute) fails.
   """
   def __init__(self, llh : Likelihood, method : str = None, niter : int = 1, floor : float = 1E-7,
-               alt_method : str = None, force_num_jac : bool = False, verbosity : int = 0, ftol : float = 1E-5, gtol : float = 1E-5) :
+               alt_method : str = None, force_num_grad : bool = False, verbosity : int = 0, ftol : float = 1E-5, gtol : float = 1E-5) :
     """Initialize the POIMinimizer object
 
       Args:
@@ -186,7 +185,7 @@ class OptiMinimizer (POIMinimizer) :
     super().__init__(llh, niter, floor, verbosity)
     self.method = method
     self.alt_method = alt_method
-    self.force_num_jac = force_num_jac
+    self.force_num_grad = force_num_grad
     self.ftol = ftol
     self.gtol = gtol
 
@@ -197,14 +196,14 @@ class OptiMinimizer (POIMinimizer) :
       Returns:
          a deep copy of the minimizer
     """
-    cloned = OptiMinimizer(self.llh, self.method, self.niter, self.floor, self.alt_method, self.force_num_jac, self.verbosity, self.ftol, self.gtol)
+    cloned = OptiMinimizer(self.llh, self.method, self.niter, self.floor, self.alt_method, self.force_num_grad, self.verbosity, self.ftol, self.gtol)
     if new_llh is not None :
       cloned.llh = new_llh
       cloned.set_pois()
     return cloned
 
 
-  def minimize(self) -> float :
+  def minimize(self, init_pars : np.ndarray = None) -> float :
     """Minimization over POIs
 
       The method implements two algorithms by default:
@@ -223,7 +222,7 @@ class OptiMinimizer (POIMinimizer) :
       Returns:
          NLL at minimum
     """
-    current_hypo = self.llh.poi_array(self.init_pois)
+    current_hypo = init_pars if init_pars is not None else self.llh.poi_array(self.init_pois)
     free_pars = [ bound.par for bound in self.bounds.values() if bound.is_free() ]
     free_idxs = [ i for i, bound in enumerate(self.bounds.values()) if bound.is_free() ]
     x0     = [ self.init_pois[bound.par] for bound in self.bounds.values() if bound.is_free() ]
@@ -263,7 +262,7 @@ class OptiMinimizer (POIMinimizer) :
         print(pretty_dict({free_pars[i] : f'{current_hypo[i]:10g}' for i in free_idxs }, prefix='  '))
       return jacobian
 
-    jac = jacobian if self.llh.nll(self.init_pois) is not None and self.force_num_jac is False else None
+    jac = jacobian if self.llh.nll(self.init_pois) is not None and self.force_num_grad is False else None
     if self.verbosity > 0 :
       if jac is None :
         print("== OptiMinimizer: closed-form jacobian not available, will evaluate it numerically.")
