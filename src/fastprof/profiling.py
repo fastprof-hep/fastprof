@@ -553,6 +553,7 @@ class ProfileLikelihood (Likelihood) :
     """
     hypo = Parameters(self.check_pois(poi_values, array_output=True), None, pois=self.model.pois, nps=self.model.nps)
     self.prof_nll = self.prof.profile_nll(hypo)
+    for par in self.model.nps : self.other_pars[par] = self.prof.min_pars[par]
     return self.prof.min_pars
 
 
@@ -569,14 +570,14 @@ class ProfileLikelihood (Likelihood) :
     return self.prof_nll
 
 
-  def jacobian(self, poi_values) :
-    jacobian = self.prof.gradient(self.profile_nps(poi_values))
+  def gradient(self, poi_values) :
+    grad = self.prof.gradient(self.profile_nps(poi_values))
     if self.verbosity > 2 :
-      print('== ProfileLikelihood: jacobian = ')
-      print(POI.dict_str(self.poi_dict(jacobian)))
+      print('== ProfileLikelihood: gradient = ')
+      print(POI.dict_str(self.poi_dict(grad)))
       print('=- for POI values -----------------')
       print(POI.dict_str(self.poi_dict(poi_values)))
-    return jacobian
+    return grad
 
 
   def hessian(self, poi_values : np.ndarray) -> np.ndarray :

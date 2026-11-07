@@ -257,7 +257,7 @@ class OptiMinimizer (POIMinimizer) :
       return result
     def jacobian(pois) :
       update_current_hypo(pois)
-      jacobian = self.llh.jacobian(current_hypo)[free_idxs]
+      jacobian = self.llh.gradient(current_hypo)[free_idxs]
       if self.verbosity > 1 :
         print(f'== OptiMinimizer: computed jacobian = {jacobian} for parameter values:')
         print(pretty_dict({free_pars[i] : f'{current_hypo[i]:10g}' for i in free_idxs }, prefix='  '))
@@ -284,10 +284,10 @@ class OptiMinimizer (POIMinimizer) :
         print(pretty_dict({bound.par : '%10g (%s)' % (self.init_pois[bound.par], str(bound)) for bound in self.bounds.values() }, prefix='  '))
       self.result = scipy.optimize.minimize(objective, x0=x0, bounds=bounds, method='L-BFGS-B', jac=jac, options={'gtol': self.gtol, 'ftol': self.ftol })
     else :
-      raise ValueError('Optiminimizer: unknown method %s.' % self.method)
+      raise ValueError('OptiMinimizer: unknown method %s.' % self.method)
     #print('Optimizer: done ----------------')
     if not self.result.success :
-      print('Minimization failed, details below')
+      print('== OptiMinimizer: Minimization failed, details below')
       print(dir(self.result))
       if hasattr(self.result, 'x')       : print('x       =', self.result.x)
       if hasattr(self.result, 'fun')     : print('fun     =', self.result.fun)

@@ -148,6 +148,7 @@ class Likelihood :
     """
     self.name = name
     self.pois = { poi.name : poi for poi in pois.values() } if pois is not None else {}
+    self.other_pars = {}
     self.description = description
     self.verbosity = verbosity
 
@@ -225,7 +226,7 @@ class Likelihood :
     pass
 
 
-  def jacobian(self, poi_values : np.ndarray) -> np.ndarray :
+  def gradient(self, poi_values : np.ndarray) -> np.ndarray :
     return None
 
 
@@ -370,14 +371,14 @@ class ReparamLikelihood (Likelihood) :
         raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization gradient function {reparam_grad}, {list(signature(reparam_grad).parameters.keys())}.")
       initial_grad = np.array(reparam_grad(*[ par.initial_value for par in self.pois.values() ]), dtype=float)
       if initial_grad.shape != (len(llh.pois), len(self.pois)) :
-        raise KeyError(f"Cannot compute gradient of likelihood {llh.name} using function {reparam_grad} since the function produced a jacobien of shape {initial_grad.shape} when the expected one is {(len(llh.pois), len(self.pois))}.")
+        raise KeyError(f"Cannot compute gradient of likelihood {llh.name} using function {reparam_grad} since the function produced a matrix of shape {initial_grad.shape} when the expected shape is {(len(llh.pois), len(self.pois))}.")
       self.reparam_grad = reparam_grad
     if reparam_hess is not None :
       if list(signature(reparam_hess).parameters.keys()) != list(self.pois.keys()) :
         raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization gradient function {reparam_hess}, {list(signature(reparam_hess).parameters.keys())}.")
       initial_hess = np.array(reparam_hess(*[ par.initial_value for par in self.pois.values() ]), dtype=float)
       if initial_hess.shape != (len(llh.pois), len(self.pois), len(self.pois)) :
-        raise KeyError(f"Cannot compute gradient of likelihood {llh.name} using function {reparam_hess} since the function produced a jacobien of shape {initial_hess.shape} when the expected one is {(len(llh.pois), len(self.pois), len(self.pois))}.")
+        raise KeyError(f"Cannot compute Hessian of likelihood {llh.name} using function {reparam_hess} since the function produced a matrix of shape {initial_hess.shape} when the expected shape is {(len(llh.pois), len(self.pois), len(self.pois))}.")
       self.reparam_hess = reparam_hess
 
 
@@ -389,14 +390,14 @@ class ReparamLikelihood (Likelihood) :
     return self.llh.eval_nll(self.reparam_eval(*poi_values))
 
 
-  def jacobian(self, poi_values : np.ndarray) -> np.ndarray :
-    return np.dot(self.llh.jacobian(self.reparam_eval(*poi_values)), self.reparam_grad(*poi_values))
+  def gradient(self, poi_values : np.ndarray) -> np.ndarray :
+    return np.dot(self.llh.gradient(self.reparam_eval(*poi_values)), self.reparam_grad(*poi_values))
 
 
   def hessian(self, poi_values : np.ndarray) -> np.ndarray :
     grad = self.reparam_grad(*poi_values)
     hess = self.reparam_hess(*poi_values)
-    return np.einsum('ia,ij,jb', grad, self.llh.hessian(self.reparam_eval(*poi_values)), grad) + np.einsum('i,iab', self.llh.jacobian(self.reparam_eval(*poi_values)), hess)
+    return np.einsum('ia,ij,jb', grad, self.llh.hessian(self.reparam_eval(*poi_values)), grad) + np.einsum('i,iab', self.llh.gradient(self.reparam_eval(*poi_values)), hess)
 
 
   def generate(self, poi_values) -> Likelihood :

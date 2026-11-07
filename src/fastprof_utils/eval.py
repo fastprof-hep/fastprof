@@ -27,6 +27,8 @@ def make_parser() :
   parser.add_argument("-d", "--data-file"     , type=str  , default=None     , help="Use the dataset stored in the specified markup file")
   parser.add_argument("-r", "--reparam"       , type=str  , default=None     , help="Specify a reparameterization applied to the model")
   parser.add_argument("-y", "--hypos"         , type=str  , required=True    , help="List of POI values (poi1=val1,poi2=val2|..., val1X a number or min:max:nvals[+])")
+  parser.add_argument("-g", "--gradients"     , action='store_true'          , help="If true, also output the local gradients.")
+  parser.add_argument("-p", "--nps"           , type=str  , default=None     , help="List of NPs to output")
   parser.add_argument("-o", "--output-file"   , type=str  , default=None     , help="Name of output file")
   parser.add_argument("-x", "--overwrite"     , action='store_true'          , help="Force a repeat of the computation, ignoring data in output file if it already exists.")
   parser.add_argument(      "--linear-nps"    , action='store_true'          , help="Use linear NP impacts")
@@ -54,21 +56,39 @@ def run(argv = None) :
   for hypo in hypos : llh.check_pois(hypo)
 
   results = []
+  nps = []
   if options.show_timing : comp_start_time = time.time()
   for hypo in hypos :
     result = {}
     for par in llh.pois : result[par] = hypo[par]
     if options.verbosity > 1 : print(f"Evaluating likelihood {llh.name} at POI values {hypo}")
     result['nll'] = llh.nll(hypo)
+    if options.gradients : result['gradients'] = llh.gradient(hypo)
+    if options.nps is not None :
+      if len(nps) == 0 :
+        pars = options.nps.replace(' ', '').split(',')
+        for par in pars :
+          if par in llh.other_pars :
+            nps.append(par)
+          else :
+            print(f"Warning: no parameter '{par}' found in likelihood, ignoring. Known parameters are {str(llh.other_pars.keys())}.")
+      for par in nps : result[par] = llh.other_pars[par]
     results.append(result)
   if options.show_timing : comp_stop_time = time.time()
 
   if options.verbosity >= 0 :
     output = ''
+    for par in llh.pois : output += f'| {par:10s}'
+    for par in nps      : output += f'| {par:10s}'
+    output += f'| {'nll':15s}'
+    if options.gradients : output += f' | {'gradients'}'
+    output += '\n'
     for result in results :
-      for par in llh.pois :
-        output += f'| {par} = {result[par]:<10g}'
-      output += f' | {result['nll']:<15g}\n'
+      for par in llh.pois : output += f'| {result[par]:<10g}'
+      for par in nps      : output += f'| {result[par]:<10g}'
+      output   += f'| {result['nll']:<15g}'
+      if options.gradients : output += f' | {result['gradients']}'
+      output += '\n'
     print(output, end='') # to avoid printing an extra endline
 
   if options.show_timing :
