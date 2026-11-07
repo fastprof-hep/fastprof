@@ -34,6 +34,7 @@ def make_parser() :
   parser.add_argument(      "--method"        , type=str  , default=None      , help="Method to use for minimization (default: 'scalar' for 1D, 'L-BFGS-B' for >1D")
   parser.add_argument(      "--ftol"          , type=float, default=1E-5      , help="Minimization tolerance on the function value")
   parser.add_argument(      "--gtol"          , type=float, default=1E-5      , help="Minimization tolerance on the gradient value")
+  parser.add_argument(      "--num-grad"      , action='store_true'           , help="Force the use of a numerical gradient computation")
   parser.add_argument("-b", "--best-fit-mode" , type=str  , default='single'  , help="Best-fit computation: at all points (all), at best point (single) or just the best fixed fit (best_fixed)")
   parser.add_argument("-p", "--poi"           , type=str  , default=None      , help="List of POI changes, in the form var1=[val1]:[min1:max1],var2=val2:[min2:max2],...")
   parser.add_argument("-n", "--nps"           , type=str  , default=None      , help="List of NPs to plot alongside the NLL")

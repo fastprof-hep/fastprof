@@ -27,9 +27,10 @@ def make_parser() :
   parser.description = __doc__
   parser.add_argument("-m", "--model-file"    , type=str  , required=True     , help="Name of markup file defining model")
   parser.add_argument("-y", "--hypos"         , type=str  , required=True     , help="List of POI hypothesis values (poi1=val1,poi2=val2|...)")
-  parser.add_argument(      "--method"        , type=str  , default='L-BFGS-B', help="Method to use for minimization (default: 'scalar' for 1D, 'L-BFGS-B' for >1D")
+  parser.add_argument(      "--method"        , type=str  , default=None      , help="Method to use for minimization (default: 'scalar' for 1D, 'L-BFGS-B' for >1D")
   parser.add_argument(      "--ftol"          , type=float, default=1E-5      , help="Minimization tolerance on the function value")
   parser.add_argument(      "--gtol"          , type=float, default=1E-5      , help="Minimization tolerance on the gradient value")
+  parser.add_argument(      "--num-grad"      , action='store_true'           , help="Force the use of a numerical gradient computation")
   parser.add_argument("-n", "--ntoys"         , type=int  , default=0         , help="Number of pseudo-datasets to produce")
   parser.add_argument("-s", "--seed"          , type=int  , default='0'       , help="Seed to use for random number generation")
   parser.add_argument("-o", "--output-file"   , type=str  , required=True     , help="Name of output file")

@@ -36,7 +36,12 @@ def make_data(model, options) :
 
 
 def make_minimizer(llh, options) :
-  return OptiMinimizer(llh, method=options.method, ftol=options.ftol, gtol=options.gtol, verbosity=options.verbosity)
+  opti = OptiMinimizer(llh, verbosity=options.verbosity)
+  if hasattr(options, 'method')   and options.method   is not None : opti.method   = options.method
+  if hasattr(options, 'ftol')     and options.ftol     is not None : opti.ftol     = options.ftol
+  if hasattr(options, 'gtol')     and options.gtol     is not None : opti.gtol     = options.gtol
+  if hasattr(options, 'num_grad') and options.num_grad is True     : opti.force_num_grad = True
+  return opti
 
 
 def read_pois(poi_specs) :
