@@ -65,7 +65,7 @@ def run(argv = None) :
     result['nll'] = llh.nll(hypo)
     if options.gradients : result['gradients'] = llh.gradient(hypo)
     if options.nps is not None :
-      if len(nps) == 0 :
+      if len(results) == 0 :
         pars = options.nps.replace(' ', '').split(',')
         for par in pars :
           if par in llh.other_pars :
