@@ -340,7 +340,7 @@ class Model (Serializable) :
                       for s in range(0, self.max_nsamples) ])
 
 
-  def k_exp(self, pars : Parameters) -> np.array :
+  def k_exp(self, pars : Parameters, scale : int = +1) -> np.array :
     """Return the modifier to event yields due to NPs
 
       The expected event yield is modified by the NPs in a way
@@ -352,6 +352,7 @@ class Model (Serializable) :
 
       Args:
          pars : a set of parameter values (only the NP values are used)
+         scale : a parameter scaling the impacts (e.g. use scale=-1 to get 1/k in the Poisson approximation)
       Returns:
          The event yield modifiers
     """
@@ -362,14 +363,32 @@ class Model (Serializable) :
         print('impacts = ', self.impacts)
         print('pars.nps = ', pars.np_values)
     if self.use_linear_nps :
-      return 1 + self.impacts.dot(pars.np_values)
+      return 1 + scale*self.impacts.dot(pars.np_values)
     else :
-      return np.exp(np.log(1 + self.impacts).dot(pars.np_values))
+      return np.exp(np.log(1 + scale*self.impacts).dot(pars.np_values))
 
 
-  def cut_k_exp(self, pars) :
-    k = self.k_exp(pars)
+  def cut_k_exp(self, pars, scale : int = +1) :
+    k = self.k_exp(pars, scale)
     return k if self.cutoff == 0 else (1 + self.cutoff*np.tanh((k-1)/self.cutoff))
+
+
+  def n_nom(self, pars : Parameters) -> np.array :
+    """Return the nominal expected event yields for a given parameter value
+
+    The expected yields correspond to the nominal yields for each sample,
+    corrected for the overall normalization terms (function of the POIs)
+    but *not* the NP impacts.
+    They are provided for each sample in each measurement bin, as a 2D
+    np.array with dimensions`n_bins` x `n_samples`.
+
+      Args:
+         pars: a set of parameter values
+      Returns:
+         expected event yields per sample per bin
+    """
+    real_vals = self.real_vals(pars)
+    return self.samples_tensor(lambda sample : sample.yields(real_vals))
 
 
   def n_exp(self, pars : Parameters) -> np.array :
@@ -386,8 +405,7 @@ class Model (Serializable) :
       Returns:
          expected event yields per sample per bin
     """
-    real_vals = self.real_vals(pars)
-    nnom = self.samples_tensor(lambda sample : sample.yields(real_vals))
+    nnom = self.n_nom(pars)
     if self.verbosity > 4 : print(nnom)
     return nnom*self.cut_k_exp(pars)
 
