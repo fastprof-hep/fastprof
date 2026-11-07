@@ -31,7 +31,7 @@ def make_parser() :
   parser.add_argument("-c", "--cl"            , type=str  , default="1"       , help="Confidence levels at which to compute the limit, either integers (nsigmas) or floats (CL)")
   parser.add_argument("-o", "--output-file"   , type=str  , required=True     , help="Name of output file")
   parser.add_argument("-x", "--overwrite"     , action='store_true'           , help="Force a repeat of the computation, ignoring data in output file if it already exists.")
-  parser.add_argument(      "--method"        , type=str  , default='L-BFGS-B', help="Method to use for minimization (default: 'scalar' for 1D, 'L-BFGS-B' for >1D")
+  parser.add_argument(      "--method"        , type=str  , default=None      , help="Method to use for minimization (default: 'scalar' for 1D, 'L-BFGS-B' for >1D")
   parser.add_argument(      "--ftol"          , type=float, default=1E-5      , help="Minimization tolerance on the function value")
   parser.add_argument(      "--gtol"          , type=float, default=1E-5      , help="Minimization tolerance on the gradient value")
   parser.add_argument("-b", "--best-fit-mode" , type=str  , default='single'  , help="Best-fit computation: at all points (all), at best point (single) or just the best fixed fit (best_fixed)")

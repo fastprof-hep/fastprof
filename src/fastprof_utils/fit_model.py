@@ -38,7 +38,7 @@ def make_parser() :
   parser.add_argument("-o", "--output-file"   , type=str  , default=None      , help="Name of output file")
   parser.add_argument("-a", "--asimov"        , type=str  , default=None      , help="Use an Asimov dataset for the specified POI values (format: 'poi1=xx,poi2=yy'")
   parser.add_argument("-p", "--poi"           , type=str  , default=None      , help="Parameter values, in the form par1=val1[:min1:max1],par2=val2[:min2:max2],...")
-  parser.add_argument(      "--method"        , type=str  , default='L-BFGS-B', help="Method to use for minimization (default: 'scalar' for 1D, 'L-BFGS-B' for >1D")
+  parser.add_argument(      "--method"        , type=str  , default=None      , help="Method to use for minimization (default: 'scalar' for 1D, 'L-BFGS-B' for >1D")
   parser.add_argument(      "--ftol"          , type=float, default=1E-5      , help="Minimization tolerance on the function value")
   parser.add_argument(      "--gtol"          , type=float, default=1E-5      , help="Minimization tolerance on the gradient value")
   parser.add_argument(      "--linear-nps"    , action='store_true'           , help="Use linear NP impact")
