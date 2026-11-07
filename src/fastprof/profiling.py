@@ -133,7 +133,7 @@ class Profiler :
     """
 
     # The derivative of the NLL is a sum of Poisson and Gaussian terms
-    # For Poisson , dNLL/dmu_a = sum_i (G^(a)_i - n_i G^(a)_i)
+    # For Poisson , dNLL/dmu_a = sum_i (G^(a)_i - n_i g^(a)_i)
     # For Gaussian, dNLL/dmu_a = sum_i (G^(a)_ij H_ij (N_i - n_i)
     # where i,j run over bins of the appropriate type
     # N_i the nexp and n_i the observed counts and G^(a)_i is the derivative of N_i wrt POI a.
@@ -551,7 +551,7 @@ class ProfileLikelihood (Likelihood) :
       Returns:
          the profile NLL value
     """
-    hypo = Parameters(self.check_pois(poi_values, array_output=True), None, pois=self.model.pois, nps=self.model.nps)
+    hypo = Parameters(self.check_pois(self.poi_dict(poi_values), array_output=True), None, pois=self.model.pois, nps=self.model.nps)
     self.prof_nll = self.prof.profile_nll(hypo)
     for par in self.model.nps : self.other_pars[par] = self.prof.min_pars[par]
     return self.prof.min_pars
@@ -570,13 +570,13 @@ class ProfileLikelihood (Likelihood) :
     return self.prof_nll
 
 
-  def gradient(self, poi_values) :
+  def gradient(self, poi_values : np.ndarray) -> np.ndarray :
     grad = self.prof.gradient(self.profile_nps(poi_values))
     if self.verbosity > 2 :
       print('== ProfileLikelihood: gradient = ')
       print(POI.dict_str(self.poi_dict(grad)))
       print('=- for POI values -----------------')
-      print(POI.dict_str(self.poi_dict(poi_values)))
+      print(POI.dict_str(poi_values))
     return grad
 
 
