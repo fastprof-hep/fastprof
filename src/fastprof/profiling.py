@@ -145,7 +145,10 @@ class Profiler :
     grad_p = None
     grad_g = None
     if model.nbins_poisson > 0 :
-      n_tots_p = self.slice_bins(n_tots, 'p')
+      # n_tots_p = self.slice_bins(n_tots, 'p') # this is equivalent to the 3 lines below, restore if doesn't help
+      n_noms_p = self.slice_bins(model.n_nom(hypo), 'p') # shape = (n_samples, n_bins)
+      inv_k_exp = self.slice_bins(model.cut_k_exp(hypo, scale=-1), 'p', axis=1) # shape = (n_samples, n_bins)
+      n_tots_p = np.divide(n_noms_p, inv_k_exp).sum(axis=0)
       counts_p = self.slice_bins(self.data.counts, 'p')
       grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
       rel_grads_p = self.rel_qty(grad_poi_p, n_tots_p) # shape = (n_bins, n_pois)
