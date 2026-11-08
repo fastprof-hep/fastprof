@@ -64,7 +64,7 @@ def run(argv = None) :
   llh = make_llh(options)
   set_pois(llh, options)
   hypos = make_hypos(llh, options)
-  raster = try_loading_results(llh, raster_file, options, hypos)
+  raster = try_loading_results(llh, raster_file, options, hypos, name=llh.name + "_scan")
   if options.hypos is None : hypos = [ hypo for hypo in raster.lrs ]
   pois = Raster.have_compatible_pois(hypos)
   if pois is None : raise ValueError("Hypotheses '%s' are not compatible (different POIs or different POI ordering)." % ', '.join([str(hypo) for hypo in hypos]))
@@ -84,7 +84,7 @@ def run(argv = None) :
     print('and imposing bounds :\n' + '\n'.join(['  ' + str(bound) for bound in calc.minimizer.bounds.values()]))
   if options.show_timing : comp_start_time = time.time()
   if raster is None :
-    raster = calc.compute_fast_results(hypos, free_fit=options.best_fit_mode)
+    raster = calc.compute_fast_results(hypos, free_fit=options.best_fit_mode, name=llh.name + "_scan")
     raster.save(raster_file)
   if options.show_timing : comp_stop_time = time.time()
 

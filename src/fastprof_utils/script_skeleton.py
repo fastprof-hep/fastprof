@@ -151,9 +151,9 @@ def init_calc(calc, llh, options) :
   return par_bounds
 
 
-def try_loading_results(llh, raster_file, options, hypos = None) :
+def try_loading_results(llh, raster_file, options, hypos = None, name='scan') :
   try :
-    raster = Raster(llh.name + "_scan", llh=llh)
+    raster = Raster(name, llh=llh)
     raster.load(raster_file)
   except FileNotFoundError :
     return None
