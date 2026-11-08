@@ -297,9 +297,10 @@ class OptiMinimizer (POIMinimizer) :
       if hasattr(self.result, 'message') : print('message =', self.result.message)
       print(f'ftol = {self.ftol}, gtol = {self.gtol}')
       return None
-    self.min_nll = self.result.fun
     min_poi_values = self.result.x if isinstance(self.result.x, np.ndarray) else np.array([self.result.x], dtype=float)
     self.min_pois = { free_par : min_poi_values[i] for i, free_par in enumerate(free_pars) } # only free parameters
+    update_current_hypo(self.result.x)
+    self.min_nll = self.llh.nll(current_hypo)
     self.min_hypo = dict(self.init_pois) # full hypo, including fixed POIs
     for par, val in self.min_pois.items() : self.min_hypo[par] = val
     self.nfev = self.result.nfev

@@ -326,7 +326,7 @@ class TMuCalculator(TestStatisticCalculator) :
         self.minimizer.set_pois(bounds=self.minimizer.bounds.values(), hypo=best_fixed[0])
         if self.minimizer.minimize() is None : return None
         if self.verbosity >= 1 : print('Performed free-POI fit in %g s' % (timer() - start_time))
-        common_free_fit = LLHValue('free', self.minimizer.min_nll, self.minimizer.min_pois, llh=self.llh)
+        common_free_fit = LLHValue('free', self.minimizer.min_nll, self.minimizer.min_pois, self.llh.other_pars, llh=self.llh)
       for lr in lrs.values() :
         lr.free_llh = common_free_fit
         lr.update() # performs `tmu` computation

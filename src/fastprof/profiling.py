@@ -576,6 +576,7 @@ class ProfileLikelihood (Likelihood) :
       print(f'== ProfileLikelihood: nll = {self.prof_nll} at par values')
       print(POI.dict_str(self.poi_dict(poi_values)))
     if self.verbosity > 3 : print(self.prof.min_pars)
+    for par in self.model.nps : self.other_pars[par] = self.prof.min_pars[par]
     return self.prof_nll
 
 

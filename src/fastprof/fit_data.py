@@ -177,7 +177,7 @@ class LLHValue(Serializable) :
       A description string for the object
     """
     s = f" LLH Value '{self.name}' : nll = {self.nll}, pars :\n" + '\n'.join(['   ' + str(par) for par in self.pars.values() ])
-    if len(self.other_pars) > 0 : s += f"  other pars :\n" + '\n'.join(['   ' + str(par) for par in self.other_pars.values() ])
+    if len(self.other_pars) > 0 : s += f"\n  other pars :\n" + '\n'.join(['   ' + str(par) for par in self.other_pars.values() ])
     return s
 
 

@@ -388,7 +388,9 @@ class ReparamLikelihood (Likelihood) :
       Args:
         poi_values : array of POI values
     """
-    return self.llh.eval_nll(self.reparam_eval(*poi_values))
+    nll = self.llh.eval_nll(self.reparam_eval(*poi_values))
+    self.other_pars = dict(self.llh.other_pars)
+    return nll
 
 
   def gradient(self, poi_values : np.ndarray) -> np.ndarray :

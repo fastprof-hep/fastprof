@@ -153,7 +153,7 @@ def init_calc(calc, llh, options) :
 
 def try_loading_results(llh, raster_file, options, hypos = None) :
   try :
-    raster = Raster('fast', llh=llh)
+    raster = Raster(llh.name + "_scan", llh=llh)
     raster.load(raster_file)
   except FileNotFoundError :
     return None
