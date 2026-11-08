@@ -180,7 +180,7 @@ class Likelihood :
       return np.array([ poi_values ], dtype=float) if array_output else self.poi_dict([ poi_values ])
     if isinstance(poi_values, dict) and poi_values.keys() == self.pois.keys() :
       return self.poi_array(poi_values) if array_output else dict(poi_values)
-    raise ValueError(f'ERROR: POI values {poi_values} are invalid for likelihood {self.name}, do not match POIs {self.pois.keys()}.')
+    raise ValueError(f'ERROR: POI values {poi_values} are invalid for likelihood {self.name}, do not match POIs {'\n'.join(self.pois.keys())}.')
 
 
   def poi_array(self, poi_values : dict) -> np.ndarray :
@@ -195,7 +195,7 @@ class Likelihood :
       return np.array([ poi_values[poi] for poi in self.pois ], dtype=float)
     except Exception as inst :
       print(inst)
-      raise KeyError(f"ERROR: provided POI value dict {poi_values} does not match the POIs in likelihood {self.name}: {self.pois.keys()}.")
+      raise KeyError(f"ERROR: provided POI value dict {poi_values} does not match the POIs in likelihood {self.name}: {'\n'.join(self.pois.keys())}.")
 
 
   def poi_dict(self, poi_values : np.ndarray) -> dict :
@@ -207,7 +207,7 @@ class Likelihood :
     """
     if isinstance(poi_values, dict) : return poi_values
     if len(poi_values) != len(self.pois) :
-      raise ValueError(f"ERROR: length of provided POI array {poi_values} does not match the number POIs in likelihood {name}: {self.pois.keys()}.")
+      raise ValueError(f"ERROR: length of provided POI array {poi_values} does not match the number POIs in likelihood {name}: {'\n'.join(self.pois.keys())}.")
     return { poi : poi_values[i] for i, poi in enumerate(self.pois) }
 
 
@@ -392,10 +392,12 @@ class ReparamLikelihood (Likelihood) :
 
 
   def gradient(self, poi_values : np.ndarray) -> np.ndarray :
+    if self.reparam_grad is None : return None
     return np.dot(self.llh.gradient(self.reparam_eval(*poi_values)), self.reparam_grad(*poi_values))
 
 
   def hessian(self, poi_values : np.ndarray) -> np.ndarray :
+    if self.reparam_grad is None or self.reparam_hess is None : return None
     grad = self.reparam_grad(*poi_values)
     hess = self.reparam_hess(*poi_values)
     return np.einsum('ia,ij,jb', grad, self.llh.hessian(self.reparam_eval(*poi_values)), grad) + np.einsum('i,iab', self.llh.gradient(self.reparam_eval(*poi_values)), hess)
