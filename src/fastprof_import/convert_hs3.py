@@ -58,7 +58,7 @@ def run(argv = None) :
       analysis = a
       break
   if analysis is None :
-    print(f"No analysis found with name '{options.analysis}', available ones are \n{'\n'.join([ a['name'] for a in hs3['analyses'] ])}")
+    print(f"No analysis found with name '{options.analysis}', available ones are \n{chr(10).join([ a['name'] for a in hs3['analyses'] ])}")
     raise KeyError(f"Invalid analysis name ''{options.analysis}'.")
 
   # We use domains to identify POIs, NPs and Auxs

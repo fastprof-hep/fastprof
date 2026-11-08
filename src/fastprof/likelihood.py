@@ -180,7 +180,7 @@ class Likelihood :
       return np.array([ poi_values ], dtype=float) if array_output else self.poi_dict([ poi_values ])
     if isinstance(poi_values, dict) and poi_values.keys() == self.pois.keys() :
       return self.poi_array(poi_values) if array_output else dict(poi_values)
-    raise ValueError(f'ERROR: POI values {poi_values} are invalid for likelihood {self.name}, do not match POIs {'\n'.join(self.pois.keys())}.')
+    raise ValueError(f'ERROR: POI values {poi_values} are invalid for likelihood {self.name}, do not match POIs {chr(10).join(self.pois.keys())}.')
 
 
   def poi_array(self, poi_values : dict) -> np.ndarray :
@@ -195,7 +195,7 @@ class Likelihood :
       return np.array([ poi_values[poi] for poi in self.pois ], dtype=float)
     except Exception as inst :
       print(inst)
-      raise KeyError(f"ERROR: provided POI value dict {poi_values} does not match the POIs in likelihood {self.name}: {'\n'.join(self.pois.keys())}.")
+      raise KeyError(f"ERROR: provided POI value dict {poi_values} does not match the POIs in likelihood {self.name}: {chr(10).join(self.pois.keys())}.")
 
 
   def poi_dict(self, poi_values : np.ndarray) -> dict :
@@ -207,7 +207,7 @@ class Likelihood :
     """
     if isinstance(poi_values, dict) : return poi_values
     if len(poi_values) != len(self.pois) :
-      raise ValueError(f"ERROR: length of provided POI array {poi_values} does not match the number POIs in likelihood {name}: {'\n'.join(self.pois.keys())}.")
+      raise ValueError(f"ERROR: length of provided POI array {poi_values} does not match the number POIs in likelihood {name}: {chr(10).join(self.pois.keys())}.")
     return { poi : poi_values[i] for i, poi in enumerate(self.pois) }
 
 
