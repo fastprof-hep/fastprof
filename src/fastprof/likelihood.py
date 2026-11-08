@@ -365,8 +365,7 @@ class ReparamLikelihood (Likelihood) :
     if list(signature(reparam_eval).parameters.keys()) != list(self.pois.keys()) :
       raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization eval function {reparam_eval}, {list(signature(reparam_eval).parameters.keys())}.")
     initial_eval = reparam_eval(*[ par.initial_value for par in self.pois.values() ])
-    if len(initial_eval) != len(llh.pois) :
-      raise KeyError(f"Cannot reparameterize likelihood {llh.name} using function {reparam_eval} since the function produced {len(initial_eval)} outputs when there are {len(llh.pois)} POIs in the base model ({list(llh.pois)}).")
+    llh.check_pois(initial_eval) # raises an exception if there is a mismatch with the llh POIs
     self.reparam_eval = reparam_eval
     if reparam_grad is not None :
       if list(signature(reparam_grad).parameters.keys()) != list(self.pois.keys()) :

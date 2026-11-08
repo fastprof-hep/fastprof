@@ -4,7 +4,7 @@ pois = [
 ]
 
 def parameterization(xx1, xs2) :
-  return [ 2*xx1, xs2 ]
+  return { "xs1" : 2*xx1, "xs2" : xs2 }
 
 def jacobian(xx1, xs2) :
   return [ [2,0], [0,1] ]
