@@ -50,14 +50,6 @@ def run(argv = None) :
     raise ValueError("Could not load input file '%s', exiting.")
     sys.exit(1)
 
-  fastprof_model = {}
-  fastprof_model['POIs'] = {}
-  fastprof_model['NPs'] = {}
-  fastprof_model['channels'] = []
-
-  fastprof_data = {}
-  fastprof_data['channels'] = []
-
   central_value = {}
 
   analysis = None
@@ -66,7 +58,8 @@ def run(argv = None) :
       analysis = a
       break
   if analysis is None :
-    raise(f"No analysis found with name '{options.analysis}'.")
+    print(f"No analysis found with name '{options.analysis}', available ones are \n{'\n'.join([ a['name'] for a in hs3['analyses'] ])}")
+    raise KeyError(f"Invalid analysis name ''{options.analysis}'.")
 
   # We use domains to identify POIs, NPs and Auxs
   try :
@@ -77,11 +70,12 @@ def run(argv = None) :
     print(inst)
     raise KeyError(f"Could not identify parameters for analysis '{analysis['name']}'")
 
+  all_pdfs = { d['name'] : d for d in hs3['distributions'] }
   llh = [ l for l in hs3['likelihoods'] if l['name'] == analysis['likelihood']][0]
-  dist_names = set(llh['distributions'])
-  data_names = set(llh['data'])
-  llh_dists = { d['name'] : d for d in hs3['distributions'] if d['name'] in dist_names }
-  llh_datas = { d['name'] : d for d in hs3['data']          if d['name'] in data_names }
+  dists_to_datas = { dist : data for dist, data in zip(llh['distributions'], llh['data']) }
+  datas_to_dists = { data : dist for dist, data in zip(llh['distributions'], llh['data']) }
+  llh_dists = { d['name'] : d for d in hs3['distributions'] if d['name'] in dists_to_datas }
+  llh_datas = { d['name'] : d for d in hs3['data']          if d['name'] in datas_to_dists }
 
   analysis_pois = set(analysis['parameters_of_interest'])
   nominal_values = [ s for s in hs3['parameter_points'] if s['name'] == 'NominalParamValues'][0]['parameters']
@@ -98,21 +92,24 @@ def run(argv = None) :
   pois = {}
   nps = {}
   auxs = {}
+  channels = []
+
   for par in poi_domain :
     if par['name'] not in analysis_pois : continue
     min_value = par['min'] if 'min' in par else nominal_pars[par['name']]['min']
     max_value = par['max'] if 'max' in par else nominal_pars[par['name']]['max']
-    fastprof_model['POIs'][par['name']] = { 'name' : par['name'], 'min_value' : min_value, 'max_value' : max_value, 'initial_value' : nominal_pars[par['name']]['value'] }
+    pois[par['name']] = { 'name' : par['name'], 'min_value' : min_value, 'max_value' : max_value, 'initial_value' : nominal_pars[par['name']]['value'] }
   for par in aux_domain :
     range_min = par['min'] if 'min' in par else nominal_pars[par['name']]['min']
     range_max = par['max'] if 'max' in par else nominal_pars[par['name']]['max']
-    auxs[par['name']] = { 'name' : par['name'], 'min' : range_min, 'max' : range_max, 'value' : nominal_pars[par['name']]['value'] }
+    auxs[par['name']] = { 'name' : par['name'], 'min' : range_min, 'max' : range_max }
   for par in np_domain :
     if nominal_pars[par['name']]['const']  : continue
     np_spec = { 'name' : par['name'] }
     np_spec['nominal_value'] = nominal_pars[par['name']]['value']
     np_spec['variation'] = 1
     np_spec['constraint'] = None
+    np_spec['constraint_name'] = None
     np_spec['aux_obs'] = None
     nps[par['name']] = np_spec
 
@@ -121,7 +118,8 @@ def run(argv = None) :
       raise ValueError('No support (yet) for unrolling bins in more than one dimension')
     binning = axes[0]
     if binning['nbins'] == 1 : return { 'obs': binning['name'], 'bins' : None }
-    return { 'obs' : binning['name'], 'bins' : list(np.linspace(binning['min'], binning['max'], binning['nbins'])) }
+    bin_edges = np.linspace(binning['min'], binning['max'], binning['nbins'] + 1, endpoint = True)
+    return { 'obs' : binning['name'], 'bins' : [ { 'lo_edge' : bin_edges[i], 'hi_edge' : bin_edges[i+1] } for i in range(0, len(bin_edges) - 1) ] }
 
   def compute_symmetric_impact(channel, sample, index, modifier, imp) :
     # Symmetric case : { "+1" : -0.2, "-1" : +0.4 } ==> -0.3
@@ -150,16 +148,35 @@ def run(argv = None) :
         impact = prev_impact + impact
     sample['impacts'][modifier] = impact
 
-  for dist in llh_dists.values() :
+  def add_constraint(modifier) :
+    if 'constraint_name' not in modifier : return True
+    constraint_name = modifier['constraint_name']
+    if not constraint_name in all_pdfs :
+      raise KeyError(f"Constraint '{constraint_name}' is not defined.")
+    dist = all_pdfs[constraint_name]
     if dist['type'] == 'gaussian_dist' :
-      if dist['x'] not in nps : continue
-      if dist['mean'] not in auxs : continue
-      if nps[dist['x']]['constraint'] is not None :
-        print(f'Warning: parameter {dist['x']} has multiple constraints.')
-      nps[dist['x']]['aux_obs'] = dist['mean']
-      nps[dist['x']]['constraint'] = dist['sigma']
-      nps[dist['x']]['variation'] = dist['sigma']
-      continue
+      par = dist['mean']
+      aux = dist['x']
+      if par not in nps and par in auxs :
+        par = dist['x']
+        aux = dist['mean']
+        print(f"Warning: constraint '{constraint_name}' reverses the roles of the NP ({par}) and the aux. obs. ({aux}).")
+      if par not in nps  : raise KeyError(f"Constraint '{constraint_name}' applied to unknown NP '{par}'.")
+      if aux not in auxs : raise KeyError(f"Constraint '{constraint_name}' uses unknown aux. obs. '{aux}'.")
+      if nps[par]['constraint_name'] is not None :
+        if nps[par]['constraint_name'] != constraint_name :
+          print(f"Warning: parameter ''{par}' has multiple constraints, keeping the first one ({nps[par]['constraint_name']}).")
+        return True
+      print(f"INFO: matching NP '{par}' to aux. obs. '{aux}' with Gaussian width {dist['sigma']}.")
+      nps[par]['aux_obs'] = aux
+      nps[par]['constraint'] = dist['sigma']
+      nps[par]['variation'] = dist['sigma']
+      nps[par]['constraint_name'] = constraint_name # to check for duplicates later
+      return True
+    raise ValueError(f"Constraint '{constraint_name}' is of unsupported type '{dist['type']}'.")
+
+
+  for dist in llh_dists.values() :
     if dist['type'] != 'histfactory_dist' :
       raise ValueError(f'Unsupported distribution {dist['name']} of type {dist['type']}.')
     channel = {}
@@ -171,7 +188,7 @@ def run(argv = None) :
       else :
         channel['type'] = 'binned_range'
         channel['bins'] = binning['bins']
-        channel['obs'] = binning['obs']
+        channel['obs_name'] = binning['obs']
       channel['samples'] = []
       for hs3_sample in dist['samples'] :
         if options.verbosity > 2 : print(f'** Channel {channel['name']}, sample {hs3_sample['name']}')
@@ -180,6 +197,7 @@ def run(argv = None) :
         nominal_yields = hs3_sample['data']['contents']
         sample['nominal_yields'] = list(nominal_yields)
         for modifier in hs3_sample['modifiers'] :
+          add_constraint(modifier)
           if modifier['type'] == 'normfactor' :
             par = modifier['parameter']
             if nominal_pars[par]['const'] :
@@ -225,27 +243,36 @@ def run(argv = None) :
     except Exception as inst :
       print(inst)
       raise KeyError(f"ERROR: could not read model information for channel '{dist['name']}'.")
-    fastprof_model['channels'].append(channel)
- 
+    channels.append(channel)
+
+  fastprof_model = {}
+  fastprof_model['name'] = llh['name']
+  fastprof_model['POIs'] = list(pois.values())
+  fastprof_model['NPs'] = list(nps.values())
+  for par in fastprof_model['NPs'] : del par['constraint_name'] # this was for internal use here only
+  if len(auxs) > 0 :
+    fastprof_model['aux_obs'] = list(auxs.values())
+  fastprof_model['channels'] = channels
+
+  fastprof_data = {}
+  fastprof_data['name'] = llh['name']
+  fastprof_data['channels'] = []
   for data in llh_datas.values() :
     binning = make_bins(data['axes'])
     if binning['bins'] is None :
-      fastprof_data['channels'].append({'name'   : data['name'],
+      fastprof_data['channels'].append({'name'   : datas_to_dists[data['name']],
                                         'counts' : data['contents'][0] })
     else :
-      fastprof_data['channels'].append({'name'     : data['name'],
+      bin_data = [ { 'lo_edge' : b['lo_edge'], 'hi_edge' : b['hi_edge'], 'counts' : counts } for b, counts in zip(binning['bins'], data['contents']) ]
+
+      fastprof_data['channels'].append({'name'     : datas_to_dists[data['name']],
                                         'obs_name' : binning['obs'],
-                                        'bins' : [ { 'lo_edge' : binning['bins'][i], 'hi_edge' : binning['bins'][i+1], 'counts' : c } for i, c in enumerate(binning['bins'][:-1]) ]})
+                                        'bins'     : bin_data })
     if len(auxs) > 0 :
-      fastprof_data['aux_obs'] = [ { 'name' : par['name'], 'value' : par['value'] } for par in auxs.values() ]
+      fastprof_data['aux_obs'] = [ { 'name' : par['name'], 'value' : nominal_pars[par['name']]['value'] } for par in auxs.values() ]
 
   with open(options.output_file, 'w') as fd :
     sdict = {}
-    fastprof_model['POIs'] = list(fastprof_model['POIs'].values())
-    fastprof_model['NPs'] = list(fastprof_model['NPs'].values())
-    if len(auxs) > 0 :
-      fastprof_model['aux_obs'] = list(auxs)
-    fastprof_model['channels'] = fastprof_model['channels']
     sdict['model'] = fastprof_model
     if len(fastprof_data) > 0 :  sdict['data'] = fastprof_data
     if options.markup == 'json' : return json.dump(sdict, fd, ensure_ascii=True, indent=3)
