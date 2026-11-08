@@ -211,7 +211,7 @@ def run(argv = None) :
             if options.verbosity > 2 :
               print(f'  Parameter {modifier['name']} of type {modifier['type']} : impact_up = {modifier['data']['hi']} -> {impact[0]['+1']}')
               print(f'            {modifier['name']} of type {modifier['type']} : impact_dn = {modifier['data']['lo']} -> {impact[0]['-1']}')
-            add_impact(channel, sample, modifier['name'], impact)
+            add_impact(channel, sample, modifier['parameter'], impact)
           elif modifier['type'] == 'histosys' :
             impact = [ { "+1" : hi/y - 1, "-1" : lo/y - 1 } for y, hi, lo in zip(nominal_yields,
                                                                                  modifier['data']['hi']['contents'],
@@ -224,7 +224,7 @@ def run(argv = None) :
               print('     -->')
               print(f'    impacts_up = {[ i['+1'] for i in impact ]}')
               print(f'    impacts_dn = {[ i['-1'] for i in impact ]}')
-            add_impact(channel, sample, modifier['name'], impact)
+            add_impact(channel, sample, modifier['parameter'], impact)
           elif modifier['type'] == 'shapesys' or modifier['type'] == 'staterror' :
             for b, (y, sigma) in enumerate(zip(nominal_yields, modifier['data'])) :
               if y > 0 :
@@ -232,7 +232,7 @@ def run(argv = None) :
                   { "+1" : sigma/y if b == b2 and y != 0 else 0,
                     "-1" : -sigma/y if b == b2 and y !=0 else 0 } 
                   for b2 in range(0, len(nominal_yields)) ]
-              par_name = '%s_bin%d' % (modifier['name'], b) if len(nominal_yields) > 1 else modifier['name']
+              par_name = '%s_bin%d' % (modifier['parameter'], b) if len(nominal_yields) > 1 else modifier['parameter']
               if options.verbosity > 2 :
                 print(f'  Parameter {par_name} of type {modifier['type']} : impact = {modifier['data']} / {nominal_yields} = {impact}')
               add_impact(channel, sample, par_name, impact)
