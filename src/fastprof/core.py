@@ -1094,7 +1094,7 @@ class Data (Serializable) :
       try :
         channel = next(dict_channel for dict_channel in sdict['data']['channels'] if dict_channel['name'] == name)
       except:
-        raise ValueError("Model channel '%s' not found in specified markup file." % name)
+        raise ValueError(f"Channel '{name}' defined in model but provided in the data.")
       model_channel.load_dataset_dict(channel, self.counts[offset:offset + model_channel.nbins()])
       offset += model_channel.nbins()
     if 'aux_obs' in sdict['data'] :
@@ -1106,7 +1106,7 @@ class Data (Serializable) :
       if par.aux_obs is None :
         aux_obs_values.append(0)
         continue
-      if not par.aux_obs in data_aux_obs : raise ValueError('Auxiliary observable %s defined in model, but not provided in the data' % par.aux_obs)
+      if not par.aux_obs in data_aux_obs : raise ValueError(f'Auxiliary observable {par.aux_obs} defined in model, but not provided in the data')
       aux_obs_values.append(par.scaled_value(data_aux_obs[par.aux_obs]))
     self.set_aux_obs(np.array(aux_obs_values, dtype=float))
     return self
