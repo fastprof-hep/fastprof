@@ -102,12 +102,12 @@ class TestStatisticCalculator :
     hypo_minimizer.set_pois(init_pois=hypo, bounds=self.minimizer.bounds.values(), hypo=hypo, fix_hypo=True)
     # Hypo fit
     if hypo_minimizer.minimize() is None : return None
-    lr.hypo_llh = LLHValue('hypo', hypo_minimizer.min_nll, hypo_minimizer.min_pois, llh=self.llh)
+    lr.hypo_llh = LLHValue('hypo', hypo_minimizer.min_nll, hypo_minimizer.min_pois, self.llh.other_pars, llh=self.llh)
       # Free fit
     if do_free_fit is True :
       self.minimizer.set_pois(init_pois=hypo, bounds=self.minimizer.bounds.values(), hypo=hypo, fix_hypo=False)
       if self.minimizer.minimize() is None : return None
-      lr.free_llh = LLHValue('free', self.minimizer.min_nll, self.minimizer.min_pois, llh=self.llh)
+      lr.free_llh = LLHValue('free', self.minimizer.min_nll, self.minimizer.min_pois, self.llh.other_pars, llh=self.llh)
       lr.update()
     return lr
 

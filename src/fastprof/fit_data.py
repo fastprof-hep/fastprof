@@ -105,7 +105,7 @@ class LLHValue(Serializable) :
     llh     (Likelihood) : the likelihood function
   """
 
-  def __init__(self, name : str = '', nll : float = None, pars : dict = None, llh : Likelihood = None) :
+  def __init__(self, name : str = '', nll : float = None, pars : dict = None, other_pars : dict = None, llh : Likelihood = None) :
     """Initialize the `LLHValue` object
 
     Args:
@@ -118,11 +118,10 @@ class LLHValue(Serializable) :
     self.name = name
     self.pars = {}
     if pars is not None :
-      for name in pars :
-        self.pars[name] = ParValue(name, value=pars[name])
-      nps = llh.np_values()
-      if nps is not None :
-        for name, value in nps.items() : self.pars[name] = ParValue(name, value)
+      for name in pars : self.pars[name] = ParValue(name, value=pars[name])
+    self.other_pars = {}
+    if other_pars is not None :
+        for name, value in other_pars.items() : self.other_pars[name] = ParValue(name, value)
     self.nll = nll
     self.llh = llh
 
@@ -151,10 +150,14 @@ class LLHValue(Serializable) :
     Returns:
       self
     """
+    self.nll = sdict['nll']
     for par_name, par_dict in sdict['pars'].items() :
       par = ParValue(par_name).load_dict(par_dict)
       self.pars[par.name] = par
-    self.nll = sdict['nll']
+    if 'other_pars' in sdict :
+      for par_name, par_dict in sdict['other_pars'].items() :
+        par = ParValue(par_name).load_dict(par_dict)
+        self.other_pars[par.name] = par
     return self
 
   def fill_dict(self, sdict : dict) :
@@ -163,8 +166,9 @@ class LLHValue(Serializable) :
     Args:
       sdict : a dictionary of markup data in which to store the object information
     """
-    sdict['pars'] = { par.name : par.dump_dict() for par in self.pars.values() }
     sdict['nll'] = self.nll
+    sdict['pars'] = { par.name : par.dump_dict() for par in self.pars.values() }
+    if len(self.other_pars) > 0 : sdict['other_pars'] = { par.name : par.dump_dict() for par in self.other_pars.values() }
 
   def __str__(self) -> str :
     """A description string
@@ -172,7 +176,9 @@ class LLHValue(Serializable) :
     Returns:
       A description string for the object
     """
-    return  f" LLH Value '{self.name}' : nll = {self.nll}, pars :\n" + '\n'.join(['   ' + str(par) for par in self.pars.values() ])
+    s = f" LLH Value '{self.name}' : nll = {self.nll}, pars :\n" + '\n'.join(['   ' + str(par) for par in self.pars.values() ])
+    if len(self.other_pars) > 0 : s += f"  other pars :\n" + '\n'.join(['   ' + str(par) for par in self.other_pars.values() ])
+    return s
 
 
 class LikelihoodRatio(Serializable) :
