@@ -152,7 +152,7 @@ class Profiler :
       # Poisson case, we linearize n_obs/N_tot ~ n_obs/sum_over_samples[n_nom/(1/k)] so that the expression is linear in k
       # The code below reproduces this, which makes it somewhat more numerically consistent.
       n_noms_p = self.slice_bins(model.n_nom(hypo), 'p') # shape = (n_samples, n_bins)
-      inv_k_exp = self.slice_bins(model.cut_k_exp(hypo, scale=-1), 'p', axis=1) # shape = (n_samples, n_bins)
+      inv_k_exp = self.slice_bins(model.cut_k_exp(hypo, scale=-1), 'p', axis=0) # shape = (n_samples, n_bins)
       n_tots_p = np.divide(n_noms_p, inv_k_exp).sum(axis=0)
       # The rest below is independent of this change.
       counts_p = self.slice_bins(self.data.counts, 'p')
