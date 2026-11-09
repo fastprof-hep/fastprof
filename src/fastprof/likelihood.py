@@ -323,6 +323,7 @@ class Likelihood :
       Returns:
          the truncated array
     """
+    if array is None : return None
     nx, ny = array.shape
     all_pois = list(self.pois.keys())
     indices = []
@@ -373,14 +374,14 @@ class ReparamLikelihood (Likelihood) :
       initial_grad = np.array(reparam_grad(*[ par.initial_value for par in self.pois.values() ]), dtype=float)
       if initial_grad.shape != (len(llh.pois), len(self.pois)) :
         raise KeyError(f"Cannot compute gradient of likelihood {llh.name} using function {reparam_grad} since the function produced a matrix of shape {initial_grad.shape} when the expected shape is {(len(llh.pois), len(self.pois))}.")
-      self.reparam_grad = reparam_grad
+    self.reparam_grad = reparam_grad
     if reparam_hess is not None :
       if list(signature(reparam_hess).parameters.keys()) != list(self.pois.keys()) :
         raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization gradient function {reparam_hess}, {list(signature(reparam_hess).parameters.keys())}.")
       initial_hess = np.array(reparam_hess(*[ par.initial_value for par in self.pois.values() ]), dtype=float)
       if initial_hess.shape != (len(llh.pois), len(self.pois), len(self.pois)) :
         raise KeyError(f"Cannot compute Hessian of likelihood {llh.name} using function {reparam_hess} since the function produced a matrix of shape {initial_hess.shape} when the expected shape is {(len(llh.pois), len(self.pois), len(self.pois))}.")
-      self.reparam_hess = reparam_hess
+    self.reparam_hess = reparam_hess
 
 
   def eval_nll(self, poi_values : np.ndarray) -> float :
