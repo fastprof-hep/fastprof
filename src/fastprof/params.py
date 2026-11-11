@@ -406,6 +406,7 @@ class Parameters :
     """
     return Parameters(np.array(self.poi_values, dtype=float), np.array(self.np_values, dtype=float), self.pois, self.nps)
 
+
   def __str__(self) -> str :
     """Provides a description string
 
@@ -424,6 +425,7 @@ class Parameters :
       max_length = max([ len(par) for par in self.nps ]) if len(self.nps) > 0 else 0
       s += 'NPs  : ' + '\n       '.join( [ ('%-' + str(max_length) + 's = %8.4f (unscaled : %12.4f)') % (p.name,v, self.unscaled(p.name)) for p, v in zip(self.nps.values(), self.np_values ) ] )
     return s
+
 
   def __contains__(self, par : str) -> bool :
     """Tests if a parameter is present

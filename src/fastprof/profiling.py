@@ -94,8 +94,10 @@ class Profiler :
     self.min_deltas = Parameters(hypo.poi_values, deltas, self.data.model.pois, self.data.model.nps)
     self.min_pars   = Parameters(hypo.poi_values, nps   , self.data.model.pois, self.data.model.nps)
     if self.verbosity > 0 and np.any(np.absolute(deltas) > 5) and hypo.nps is not None :
-      print('WARNING: large pulls found during profiling:')
-      print(pretty_dict({ par.name : f'{pull:+8.5g} (unscaled: {par.unscaled_value(val):+8g}, nominal: {par.nominal_value:+8g})' for par, pull, val in zip(hypo.nps.values(), deltas, nps) if abs(val) > 5 }, prefix='  '))
+      print('WARNING: large pulls found during profiling at hypothesis')
+      print(pretty_dict(hypo.dict(pois_only=True), prefix='   '))
+      print('  Pulls:')
+      print(pretty_dict({ par.name : f'{pull:+8.5g} (unscaled: {par.unscaled_value(val):+8g}, nominal: {par.nominal_value:+8g})' for par, pull, val in zip(hypo.nps.values(), deltas, nps) if abs(val) > 5 }, prefix='   '))
     if self.verbosity > 2 :
       print('== Profiler: for hypo :')
       print(hypo)
