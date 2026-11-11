@@ -46,6 +46,7 @@ def make_parser() :
   parser.add_argument(      "--restore-constness", action="store_true"          , help="When saving, restore constness to what it was in the initial workspace")
   parser.add_argument("-r", "--setrange"         , type=str  , default=''       , help="List of variable range changes, in the form var1=[min1]:[max1],var2=[min2]:[max2],...")
   parser.add_argument("-o", "--output-file"      , type=str  , required=True    , help="Name of output file")
+  parser.add_argument(      "--hs3"              , action="store_true"          , help="Also output HS3 format")
   parser.add_argument("-v", "--verbosity"        , type=int  , default=0        , help="Verbosity level")
   return parser
 
@@ -163,11 +164,17 @@ def run(argv = None) :
 
   output_file = options.output_file
   if output_file[-5:] == '.root' : output_file = output_file[:-5]
+  print(f'\n== Writing output workspace to {output_file + '.root'}', flush=True)
   output = ROOT.TFile.Open(output_file + '.root', 'RECREATE')
   if not output or not output.IsOpen() :
     raise FileNotFoundError(f"Could not open output file {options.output_file}.")
   ws.Write()
   output.Close()
+
+  if options.hs3 :
+    print(f'== Writing output workspace in HS3 format to {output_file + '-hs3.root'}', flush=True)
+    hs3_tool = ROOT.RooJSONFactoryWSTool(ws);
+    hs3_tool.exportJSON(output_file + '-hs3.json')
 
   with open(output_file + '.json', 'w') as fd:
     json.dump(results, fd, ensure_ascii=True, indent=3)
