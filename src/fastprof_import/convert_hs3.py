@@ -8,7 +8,7 @@ into the definition file of a linear model.
 """
 __author__ = "N. Berger <Nicolas.Berger@cern.ch"
 
-import os, sys
+import os, sys, re
 from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
 import numpy as np
 import json,yaml
@@ -78,7 +78,10 @@ def run(argv = None) :
   llh_datas = { d['name'] : d for d in hs3['data']          if d['name'] in datas_to_dists }
 
   analysis_pois = set(analysis['parameters_of_interest'])
-  nominal_values = [ s for s in hs3['parameter_points'] if s['name'] == 'NominalParamValues'][0]['parameters']
+  try:
+    nominal_values = [ s for s in hs3['parameter_points'] if s['name'] == 'NominalParamValues' or s['name'] == 'default_values' ][0]['parameters']
+  except Exception :
+    raise KeyError("ERROR: Could not find list of parameter nominal values. Looked for 'NominalParamValues' or 'default_values' in 'parameter_points', but neither is present.")
   nominal_pars = {}
   for par in nominal_values :
     spec = {}
@@ -207,12 +210,20 @@ def run(argv = None) :
                 raise ValueError(f"Sample {sample['name']} has multiple normfactors, {sample['norm']}, {par}, etc. This is not supported yet, aborting.")
               sample['norm'] = par
           elif modifier['type'] == 'normsys' :
+            # See the pyhf introduction ("Modifiers and constraints" table, and equation above).
+            # 'normsys' is the "Normalization unc." case which defines a single multiplicative modifier.
+            # The associated constraint is already normal, so we just need to subtract 1 from the +1σ/-1σ variations to get the impacts.
+            # In HS3, these come from the 'data' block of the modified, see below.
             impact = [ { "+1" : modifier['data']['hi'] - 1, "-1" : modifier['data']['lo'] - 1 } ]
             if options.verbosity > 2 :
               print(f'  Parameter {modifier['name']} of type {modifier['type']} : impact_up = {modifier['data']['hi']} -> {impact[0]['+1']}')
               print(f'            {modifier['name']} of type {modifier['type']} : impact_dn = {modifier['data']['lo']} -> {impact[0]['-1']}')
             add_impact(channel, sample, modifier['parameter'], impact)
           elif modifier['type'] == 'histosys' :
+            # See the pyhf introduction ("Modifiers and constraints" table, and equation above).
+            # 'histosys' is the "Correlated Shape" case which defines an additive bin-by-bin correction, correlated across all bins.
+            # So we just need to take the additive corrections for each bin, divie by the nominal bin contents to get an impact, subtract 1 and symmetrize.
+            # In HS3, this again comes from the modifier itself ('data' block) so this is trivial
             impact = [ { "+1" : hi/y - 1, "-1" : lo/y - 1 } for y, hi, lo in zip(nominal_yields,
                                                                                  modifier['data']['hi']['contents'],
                                                                                  modifier['data']['lo']['contents']) ]
@@ -225,16 +236,52 @@ def run(argv = None) :
               print(f'    impacts_up = {[ i['+1'] for i in impact ]}')
               print(f'    impacts_dn = {[ i['-1'] for i in impact ]}')
             add_impact(channel, sample, modifier['parameter'], impact)
-          elif modifier['type'] == 'shapesys' or modifier['type'] == 'staterror' :
-            for b, (y, sigma) in enumerate(zip(nominal_yields, modifier['data'])) :
-              if y > 0 :
-                impact = [ 
-                  { "+1" : sigma/y if b == b2 and y != 0 else 0,
-                    "-1" : -sigma/y if b == b2 and y !=0 else 0 } 
-                  for b2 in range(0, len(nominal_yields)) ]
-              par_name = '%s_bin%d' % (modifier['parameter'], b) if len(nominal_yields) > 1 else modifier['parameter']
+          elif modifier['type'] == 'shapesys' :
+            # See the pyhf introduction ("Modifiers and constraints" table, and equation above).
+            # 'shapesys' is the "Uncorrelated Shape" case which defines a multiplicative modifier separately for each bin. So we need a separate NP in each bin b.
+            # Each NP then has a vector of impacts with only one non-zero entry, for the bin where it acts.
+            # The impact is computed from the constraint, which is of the form Poisson(1/sb^2; pb/sb^2) where sb is short for sigma_b and pb is the multiplicative modifier
+            # This approximates to Gaus(1/sb^2; par_b/sb^2, sqrt(par_b/sb^2)) which simplifies to Gaus(1, par_b, sqrt(par_b)*sb)
+            # This then boils down to Gaus(0, par_b - 1, sb) if we assume |par_b - 1| << 1. Finally we define our NP_b as (par_b-1)/sigma_b to get a normal constraint.
+            # This means the original impact par_b*nominal becomes nominal*(1 + sigma_b*NP_b) and we just need to symmetrize sigma_b
+            # In HS3, the 'parameters' block of the modified gives the list of NP names for each bin, and the 'data' block gives the sigmas, so this is again simple.
+            # Also interestingly the constraint type seems to be a Gaussian, not Poisson -- so maybe our approximation is already applied in the workspace.
+            if modifier['constraint_type'] != 'Gauss' :
+              print(f"Warning: shapesys modifier '{modifier['name']}' has a non-Gaussian constraint type '{modifier['constraint_type']}', conversion to SLLS may not work.")
+            for b, (y, sigma) in enumerate(zip(modifier['parameters'], modifier['data']['vals'])) :
+              impact = [ { "+1" :  sigma if b == b2 else 0,
+                           "-1" : -sigma if b == b2 else 0 } for b2 in range(0, len(nominal_yields)) ]
               if options.verbosity > 2 :
-                print(f'  Parameter {par_name} of type {modifier['type']} : impact = {modifier['data']} / {nominal_yields} = {impact}')
+                print(f'  Parameter {par_name} of type {modifier['type']} : impact = {sigma} on bin {b}')
+              add_impact(channel, sample, par_name, impact)
+          elif modifier['type'] == 'staterror' :
+            # See the pyhf introduction ("Modifiers and constraints" table, and equation above).
+            # 'staterror' is the "MC Stat. Uncertainty" case which defines a multiplicative modifier separately for each bin.
+            # This is almost identical to the 'shapesys' case, except that the constraint is originally a Gauss(1, par_b, delta_b)
+            # where delta_b is the Barlow-Beeston uncertainty for that bin (considering MC stat uncertainties in that bin for all samples together, not separately)
+            # So we again define our NP as (par_b-1)/delta_b, except this now requires no approximations.
+            # We still treat it separately from shapesys since HS3 provides the information in a different way: the NP names are again provided directly in 'parameters',
+            # but now the constraint is given as a  Poisson (!).
+            # A common implementation is to define this as Poisson(tau_b, tau_b*par_b), which approximates to Gaus(1, par_b, sqrt(par_b/tau_b)) ~ Gaus(1, par_b, 1/sqrt(tau_b))
+            # This means we define the NP as (par_b - 1)*sqrt(tau_b), and the impact is par_b*nom = nom*(1 + NP/sqrt(tau)).
+            # The problem is that this is typically defined as formulas in the workspace, so fishing out the correct value of tau is quite complicated. Below we try a few
+            # likely guesses.
+            if modifier['constraint_type'] != 'Poisson' :
+              print(f"Warning: staterror modifier '{modifier['name']}' has a non-Poisson constraint type '{modifier['constraint_type']}', conversion to SLLS may not work.")
+
+            for b, par_name in enumerate(modifier['parameters']) :
+              tau_par_guesses = [ nom_par for nom_par in nominal_pars if re.match('nom.*' + par_name, nom_par) and nominal_pars[nom_par]['value'] is not None ]
+              if len(tau_par_guesses) == 0 :
+                print(f"Warning: ignoring staterror modifier '{par_name}' since no suitable uncertainty value was found in the model.")
+                continue
+              else :
+                tau_val = nominal_pars[tau_par_guesses[0]]['value']
+                sigma = 1/np.sqrt(tau_val)
+                print(f"Info: matching staterror modifier '{par_name}' to nominal (tau) value {tau_par_guesses[0]} = {tau_val} ==> sigma = {sigma}.")
+              impact = [ { "+1" :  sigma if b == b2 else 0,
+                           "-1" : -sigma if b == b2 else 0 } for b2 in range(0, len(nominal_yields)) ]
+              if options.verbosity > 2 :
+                print(f'  Parameter {par_name} of type {modifier['type']} : impact = {sigma} on bin {b}')
               add_impact(channel, sample, par_name, impact)
           else :
             raise ValueError(f"Unknown modifier type '{modifier['type']}' in channel '{hs3_channel['name']}'.")
