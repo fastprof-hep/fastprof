@@ -130,7 +130,7 @@ class Likelihood :
 
   Represents an abstract likelihood function: returns the (log-)likelihood as a function of POI values.
   Only the POIs are considered, NPs are assumed to be absent or profiled. Their values can however be
-  accessed using a side effect, using the other_pars member.
+  accessed using a side effect, using the np_values() member.
 
   Attributes:
     name          (str)   : the name of the likelihood
@@ -148,7 +148,6 @@ class Likelihood :
     """
     self.name = name
     self.pois = { poi.name : poi for poi in pois.values() } if pois is not None else {}
-    self.other_pars = {}
     self.description = description
     self.verbosity = verbosity
 
@@ -350,7 +349,6 @@ class ReparamLikelihood (Likelihood) :
     llh           (Likelihood) : the original likelihood
     reparam       (function) : the function mapping the new POIs to the original ones
     description   (str)   : a description string for the object
-    other_pars    (dict)  : dict of (name : values) for non-POI numerical values
  """
 
 
@@ -383,6 +381,9 @@ class ReparamLikelihood (Likelihood) :
         raise KeyError(f"Cannot compute Hessian of likelihood {llh.name} using function {reparam_hess} since the function produced a matrix of shape {initial_hess.shape} when the expected shape is {(len(llh.pois), len(self.pois), len(self.pois))}.")
     self.reparam_hess = reparam_hess
 
+  def np_values(self) -> dict :
+    return self.llh.np_values()
+
 
   def eval_nll(self, poi_values : np.ndarray) -> float :
     """Conpute the -log L value
@@ -390,7 +391,6 @@ class ReparamLikelihood (Likelihood) :
         poi_values : array of POI values
     """
     nll = self.llh.eval_nll(self.reparam_eval(*poi_values))
-    self.other_pars = dict(self.llh.other_pars)
     return nll
 
 

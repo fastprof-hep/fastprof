@@ -105,7 +105,7 @@ class LLHValue(Serializable) :
     llh     (Likelihood) : the likelihood function
   """
 
-  def __init__(self, name : str = '', nll : float = None, pars : dict = None, other_pars : dict = None, llh : Likelihood = None) :
+  def __init__(self, name : str = '', nll : float = None, pars : dict = None, llh : Likelihood = None) :
     """Initialize the `LLHValue` object
 
     Args:
@@ -119,9 +119,9 @@ class LLHValue(Serializable) :
     self.pars = {}
     if pars is not None :
       for name in pars : self.pars[name] = ParValue(name, value=pars[name])
-    self.other_pars = {}
-    if other_pars is not None :
-        for name, value in other_pars.items() : self.other_pars[name] = ParValue(name, value)
+    self.np_values = {}
+    if len(llh.np_values()) > 0 :
+        for name, value in llh.np_values().items() : self.np_values[name] = ParValue(name, value)
     self.nll = nll
     self.llh = llh
 
@@ -154,10 +154,10 @@ class LLHValue(Serializable) :
     for par_name, par_dict in sdict['pars'].items() :
       par = ParValue(par_name).load_dict(par_dict)
       self.pars[par.name] = par
-    if 'other_pars' in sdict :
-      for par_name, par_dict in sdict['other_pars'].items() :
+    if 'np_values' in sdict :
+      for par_name, par_dict in sdict['np_values'].items() :
         par = ParValue(par_name).load_dict(par_dict)
-        self.other_pars[par.name] = par
+        self.np_values[par.name] = par
     return self
 
   def fill_dict(self, sdict : dict) :
@@ -168,7 +168,7 @@ class LLHValue(Serializable) :
     """
     sdict['nll'] = self.nll
     sdict['pars'] = { par.name : par.dump_dict() for par in self.pars.values() }
-    if len(self.other_pars) > 0 : sdict['other_pars'] = { par.name : par.dump_dict() for par in self.other_pars.values() }
+    if len(self.np_values) > 0 : sdict['np_values'] = { par.name : par.dump_dict() for par in self.np_values.values() }
 
   def __str__(self) -> str :
     """A description string
@@ -176,8 +176,8 @@ class LLHValue(Serializable) :
     Returns:
       A description string for the object
     """
-    s = f" LLH Value '{self.name}' : nll = {self.nll}, pars :\n" + '\n'.join(['   ' + str(par) for par in self.pars.values() ])
-    if len(self.other_pars) > 0 : s += f"\n  other pars :\n" + '\n'.join(['   ' + str(par) for par in self.other_pars.values() ])
+    s = f" LLH Value '{self.name}' : nll = {self.nll}, POIs :\n" + '\n'.join(['   ' + str(par) for par in self.pars.values() ])
+    if len(self.np_values) > 0 : s += f"\n  NPs :\n" + '\n'.join(['   ' + str(par) for par in self.np_values.values() ])
     return s
 
 

@@ -549,6 +549,11 @@ class ProfileLikelihood (Likelihood) :
     self.model = data.model
     self.prof = Profiler(self.data, verbosity=self.verbosity)
     self.pois = { poi.name : poi for poi in data.model.pois.values() }
+    self.nps = { par.name : par.nominal_value for par in data.model.nps.values() }
+
+
+  def np_values(self) -> dict :
+    return self.nps
 
 
   def profile_nps(self, poi_values : np.ndarray) -> Parameters :
@@ -564,7 +569,7 @@ class ProfileLikelihood (Likelihood) :
     """
     hypo = Parameters(self.check_pois(self.poi_dict(poi_values), array_output=True), None, pois=self.model.pois, nps=self.model.nps)
     self.prof_nll = self.prof.profile_nll(hypo)
-    for par in self.model.nps : self.other_pars[par] = self.prof.min_pars[par]
+    self.nps = { par : self.prof.min_pars[par] for par in self.model.nps }
     return self.prof.min_pars
 
 
@@ -578,7 +583,6 @@ class ProfileLikelihood (Likelihood) :
       print(f'== ProfileLikelihood: nll = {self.prof_nll} at par values')
       print(POI.dict_str(self.poi_dict(poi_values)))
     if self.verbosity > 3 : print(self.prof.min_pars)
-    for par in self.model.nps : self.other_pars[par] = self.prof.min_pars[par]
     return self.prof_nll
 
 
@@ -631,10 +635,6 @@ class ProfileLikelihood (Likelihood) :
       self.data.save_with_model(filename, flavor)
     else :
       self.model.save(filename, flavor)
-
-
-  def np_values(self) -> dict :
-    return self.prof.min_pars.partial_dict(list(self.model.nps.keys()), unscaled_nps = True)
 
 
   def plot(self, poi_values : dict, channel_names : str = None, only : list = None, exclude : list = None,

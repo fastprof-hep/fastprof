@@ -68,11 +68,11 @@ def run(argv = None) :
       if len(results) == 0 :
         pars = options.nps.replace(' ', '').split(',')
         for par in pars :
-          if par in llh.other_pars :
+          if par in llh.np_values() :
             nps.append(par)
           else :
-            print(f"Warning: no parameter '{par}' found in likelihood, ignoring. Known parameters are {str(llh.other_pars.keys())}.")
-      for par in nps : result[par] = llh.other_pars[par]
+            print(f"Warning: no parameter '{par}' found in likelihood, ignoring. Known parameters are {str(llh.np_values().keys())}.")
+      for par in nps : result[par] = llh.np_values()[par]
     results.append(result)
   if options.show_timing : comp_stop_time = time.time()
 
