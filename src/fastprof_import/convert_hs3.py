@@ -94,7 +94,8 @@ def run(argv = None) :
 
   pois = {}
   nps = {}
-  auxs = {}
+  auxs = {} # the ones we need
+  hs3_auxs = {}
   channels = []
 
   for par in poi_domain :
@@ -105,7 +106,7 @@ def run(argv = None) :
   for par in aux_domain :
     range_min = par['min'] if 'min' in par else nominal_pars[par['name']]['min']
     range_max = par['max'] if 'max' in par else nominal_pars[par['name']]['max']
-    auxs[par['name']] = { 'name' : par['name'], 'min' : range_min, 'max' : range_max }
+    hs3_auxs[par['name']] = { 'name' : par['name'], 'min' : range_min, 'max' : range_max }
   for par in np_domain :
     if nominal_pars[par['name']]['const']  : continue
     np_spec = { 'name' : par['name'] }
@@ -151,8 +152,11 @@ def run(argv = None) :
         impact = prev_impact + impact
     sample['impacts'][modifier] = impact
 
-  def add_constraint(modifier) :
-    if 'constraint_name' not in modifier : return True
+
+  def add_constraint(modifier, use_normal : bool = False) :
+    if 'constraint_name' not in modifier :
+      print(f"Warning: cannot parse contraint '{modifier}', failing [TODO: implement fallbacks].")
+      raise KeyError(f"ERROR: cannot parse contraint '{modifier}'")
     constraint_name = modifier['constraint_name']
     if not constraint_name in all_pdfs :
       raise KeyError(f"Constraint '{constraint_name}' is not defined.")
@@ -160,23 +164,33 @@ def run(argv = None) :
     if dist['type'] == 'gaussian_dist' :
       par = dist['mean']
       aux = dist['x']
-      if par not in nps and par in auxs :
+      if par not in nps and par in hs3_auxs :
         par = dist['x']
         aux = dist['mean']
-        print(f"Warning: constraint '{constraint_name}' reverses the roles of the NP ({par}) and the aux. obs. ({aux}).")
-      if par not in nps  : raise KeyError(f"Constraint '{constraint_name}' applied to unknown NP '{par}'.")
-      if aux not in auxs : raise KeyError(f"Constraint '{constraint_name}' uses unknown aux. obs. '{aux}'.")
-      if nps[par]['constraint_name'] is not None :
-        if nps[par]['constraint_name'] != constraint_name :
-          print(f"Warning: parameter ''{par}' has multiple constraints, keeping the first one ({nps[par]['constraint_name']}).")
-        return True
-      print(f"INFO: matching NP '{par}' to aux. obs. '{aux}' with Gaussian width {dist['sigma']}.")
-      nps[par]['aux_obs'] = aux
-      nps[par]['constraint'] = dist['sigma']
-      nps[par]['variation'] = dist['sigma']
-      nps[par]['constraint_name'] = constraint_name # to check for duplicates later
+        # print(f"Warning: constraint '{constraint_name}' reverses the roles of the NP ({par}) and the aux. obs. ({aux}).")
+      if aux not in auxs : auxs[aux] = hs3_auxs[aux]
+      add_gaussian(par, aux, dist['sigma'], constraint_name, use_normal)
       return True
     raise ValueError(f"Constraint '{constraint_name}' is of unsupported type '{dist['type']}'.")
+
+
+  def add_gaussian(par_name, aux_name, sigma, constraint_name = None, use_normal : bool = False) :
+    if constraint_name is None : constraint_name = aux_name
+    if par_name not in nps  : raise KeyError(f"Constraint '{constraint_name}' applied to unknown NP '{par_name}'.")
+    if aux_name not in auxs : raise KeyError(f"Constraint '{constraint_name}' uses unknown aux. obs. '{aux_name}'.")
+    if nps[par_name]['constraint_name'] is not None :
+      if nps[par_name]['constraint_name'] != constraint_name :
+        print(f"Warning: parameter ''{par_name}' has multiple constraints, keeping the first one ({nps[par_name]['constraint_name']}).")
+      return True
+    print(f"INFO: matching NP '{par_name}' to aux. obs. '{aux_name}' with Gaussian width {sigma}.")
+    if use_normal and  sigma != 1 :
+      print(f"Warning: parameter ''{par_name}' should be normal-constrained, but has Gaussian width σ = {sigma}. Resetting this to 1.")
+      sigma = 1
+    nps[par_name]['aux_obs'] = aux_name
+    nps[par_name]['constraint'] = sigma
+    nps[par_name]['variation'] = sigma
+    nps[par_name]['constraint_name'] = constraint_name # to check for duplicates later
+    return True
 
 
   for dist in llh_dists.values() :
@@ -200,7 +214,6 @@ def run(argv = None) :
         nominal_yields = hs3_sample['data']['contents']
         sample['nominal_yields'] = list(nominal_yields)
         for modifier in hs3_sample['modifiers'] :
-          add_constraint(modifier)
           if modifier['type'] == 'normfactor' :
             par = modifier['parameter']
             if nominal_pars[par]['const'] :
@@ -214,16 +227,19 @@ def run(argv = None) :
             # 'normsys' is the "Normalization unc." case which defines a single multiplicative modifier.
             # The associated constraint is already normal, so we just need to subtract 1 from the +1σ/-1σ variations to get the impacts.
             # In HS3, these come from the 'data' block of the modified, see below.
+            # The associated constraint is just a normal, which we take from the list of PDFs (see add_contraint)
             impact = [ { "+1" : modifier['data']['hi'] - 1, "-1" : modifier['data']['lo'] - 1 } ]
             if options.verbosity > 2 :
               print(f'  Parameter {modifier['name']} of type {modifier['type']} : impact_up = {modifier['data']['hi']} -> {impact[0]['+1']}')
               print(f'            {modifier['name']} of type {modifier['type']} : impact_dn = {modifier['data']['lo']} -> {impact[0]['-1']}')
             add_impact(channel, sample, modifier['parameter'], impact)
+            add_constraint(modifier, use_normal=True)
           elif modifier['type'] == 'histosys' :
             # See the pyhf introduction ("Modifiers and constraints" table, and equation above).
             # 'histosys' is the "Correlated Shape" case which defines an additive bin-by-bin correction, correlated across all bins.
             # So we just need to take the additive corrections for each bin, divie by the nominal bin contents to get an impact, subtract 1 and symmetrize.
             # In HS3, this again comes from the modifier itself ('data' block) so this is trivial
+            # The associated constraint is again just a normal.
             impact = [ { "+1" : hi/y - 1, "-1" : lo/y - 1 } for y, hi, lo in zip(nominal_yields,
                                                                                  modifier['data']['hi']['contents'],
                                                                                  modifier['data']['lo']['contents']) ]
@@ -236,6 +252,7 @@ def run(argv = None) :
               print(f'    impacts_up = {[ i['+1'] for i in impact ]}')
               print(f'    impacts_dn = {[ i['-1'] for i in impact ]}')
             add_impact(channel, sample, modifier['parameter'], impact)
+            add_constraint(modifier, use_normal=True)
           elif modifier['type'] == 'shapesys' :
             # See the pyhf introduction ("Modifiers and constraints" table, and equation above).
             # 'shapesys' is the "Uncorrelated Shape" case which defines a multiplicative modifier separately for each bin. So we need a separate NP in each bin b.
@@ -246,6 +263,7 @@ def run(argv = None) :
             # This means the original impact par_b*nominal becomes nominal*(1 + sigma_b*NP_b) and we just need to symmetrize sigma_b
             # In HS3, the 'parameters' block of the modified gives the list of NP names for each bin, and the 'data' block gives the sigmas, so this is again simple.
             # Also interestingly the constraint type seems to be a Gaussian, not Poisson -- so maybe our approximation is already applied in the workspace.
+            # In any case we again need just a normal constraint.
             if modifier['constraint_type'] != 'Gauss' :
               print(f"Warning: shapesys modifier '{modifier['name']}' has a non-Gaussian constraint type '{modifier['constraint_type']}', conversion to SLLS may not work.")
             for b, (y, sigma) in enumerate(zip(modifier['parameters'], modifier['data']['vals'])) :
@@ -254,6 +272,11 @@ def run(argv = None) :
               if options.verbosity > 2 :
                 print(f'  Parameter {par_name} of type {modifier['type']} : impact = {sigma} on bin {b}')
               add_impact(channel, sample, par_name, impact)
+              aux_name = 'aux_' + par_name
+              if aux_name not in auxs :
+                auxs[aux_name] = { 'name' : aux_name, 'min' : None, 'max' : None }
+                nominal_pars[aux_name] = nominal_pars[par_name]
+              add_gaussian(par_name, aux_name, sigma = 1)
           elif modifier['type'] == 'staterror' :
             # See the pyhf introduction ("Modifiers and constraints" table, and equation above).
             # 'staterror' is the "MC Stat. Uncertainty" case which defines a multiplicative modifier separately for each bin.
@@ -268,7 +291,6 @@ def run(argv = None) :
             # likely guesses.
             if modifier['constraint_type'] != 'Poisson' :
               print(f"Warning: staterror modifier '{modifier['name']}' has a non-Poisson constraint type '{modifier['constraint_type']}', conversion to SLLS may not work.")
-
             for b, par_name in enumerate(modifier['parameters']) :
               tau_par_guesses = [ nom_par for nom_par in nominal_pars if re.match('nom.*' + par_name, nom_par) and nominal_pars[nom_par]['value'] is not None ]
               if len(tau_par_guesses) == 0 :
@@ -283,6 +305,11 @@ def run(argv = None) :
               if options.verbosity > 2 :
                 print(f'  Parameter {par_name} of type {modifier['type']} : impact = {sigma} on bin {b}')
               add_impact(channel, sample, par_name, impact)
+              aux_name = 'aux_' + par_name
+              if aux_name not in auxs :
+                auxs[aux_name] = { 'name' : aux_name, 'min' : None, 'max' : None }
+                nominal_pars[aux_name] = nominal_pars[par_name]
+              add_gaussian(par_name, 'aux_' + par_name, sigma = 1)
           else :
             raise ValueError(f"Unknown modifier type '{modifier['type']}' in channel '{hs3_channel['name']}'.")
           if options.verbosity > 3 : print(sample)
