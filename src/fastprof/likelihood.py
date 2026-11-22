@@ -363,23 +363,24 @@ class ReparamLikelihood (Likelihood) :
     self.llh = llh
     if list(signature(reparam_eval).parameters.keys()) != list(self.pois.keys()) :
       raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization eval function {reparam_eval}, {list(signature(reparam_eval).parameters.keys())}.")
-    initial_eval = reparam_eval(*[ par.initial_value for par in self.pois.values() ])
+    initial_eval = reparam_eval(**{ par.name : par.initial_value for par in self.pois.values() })
     llh.check_pois(initial_eval) # raises an exception if there is a mismatch with the llh POIs
     self.reparam_eval = reparam_eval
     if reparam_grad is not None :
       if list(signature(reparam_grad).parameters.keys()) != list(self.pois.keys()) :
         raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization gradient function {reparam_grad}, {list(signature(reparam_grad).parameters.keys())}.")
-      initial_grad = np.array(reparam_grad(*[ par.initial_value for par in self.pois.values() ]), dtype=float)
+      initial_grad = np.array(reparam_grad(**{ par.name : par.initial_value for par in self.pois.values() }), dtype=float)
       if initial_grad.shape != (len(llh.pois), len(self.pois)) :
         raise KeyError(f"Cannot compute gradient of likelihood {llh.name} using function {reparam_grad} since the function produced a matrix of shape {initial_grad.shape} when the expected shape is {(len(llh.pois), len(self.pois))}.")
     self.reparam_grad = reparam_grad
     if reparam_hess is not None :
       if list(signature(reparam_hess).parameters.keys()) != list(self.pois.keys()) :
         raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization gradient function {reparam_hess}, {list(signature(reparam_hess).parameters.keys())}.")
-      initial_hess = np.array(reparam_hess(*[ par.initial_value for par in self.pois.values() ]), dtype=float)
+      initial_hess = np.array(reparam_hess(**{ par.name : par.initial_value for par in self.pois.values() }), dtype=float)
       if initial_hess.shape != (len(llh.pois), len(self.pois), len(self.pois)) :
         raise KeyError(f"Cannot compute Hessian of likelihood {llh.name} using function {reparam_hess} since the function produced a matrix of shape {initial_hess.shape} when the expected shape is {(len(llh.pois), len(self.pois), len(self.pois))}.")
     self.reparam_hess = reparam_hess
+
 
   def np_values(self) -> dict :
     return self.llh.np_values()
@@ -390,20 +391,36 @@ class ReparamLikelihood (Likelihood) :
       Args:
         poi_values : array of POI values
     """
-    nll = self.llh.eval_nll(self.reparam_eval(*poi_values))
+    if isinstance(poi_values, np.ndarray) :
+      pval = self.reparam_eval( *poi_values)
+    else :
+      pval = self.reparam_eval(**poi_values)
+    nll = self.llh.eval_nll(pval)
     return nll
 
 
   def gradient(self, poi_values : np.ndarray) -> np.ndarray :
     if self.reparam_grad is None : return None
-    return np.dot(self.llh.gradient(self.reparam_eval(*poi_values)), self.reparam_grad(*poi_values))
+    if isinstance(poi_values, np.ndarray) :
+      pval = self.reparam_eval( *poi_values)
+      grad = self.reparam_grad( *poi_values)
+    else :
+      pval = self.reparam_eval(**poi_values)
+      grad = self.reparam_grad(**poi_values)
+    return np.dot(self.llh.gradient(pval), grad)
 
 
   def hessian(self, poi_values : np.ndarray) -> np.ndarray :
     if self.reparam_grad is None or self.reparam_hess is None : return None
-    grad = self.reparam_grad(*poi_values)
-    hess = self.reparam_hess(*poi_values)
-    return np.einsum('ia,ij,jb', grad, self.llh.hessian(self.reparam_eval(*poi_values)), grad) + np.einsum('i,iab', self.llh.gradient(self.reparam_eval(*poi_values)), hess)
+    if isinstance(poi_values, np.ndarray) :
+      pval = self.reparam_eval( *poi_values)
+      grad = self.reparam_grad( *poi_values)
+      hess = self.reparam_hess( *poi_values)
+    else :
+      pval = self.reparam_eval(**poi_values)
+      grad = self.reparam_grad(**poi_values)
+      hess = self.reparam_hess(**poi_values)
+    return np.einsum('ia,ij,jb->ab', grad, self.llh.hessian(pval), grad) + np.einsum('i,iab->ab', self.llh.gradient(pval), hess)
 
 
   def generate(self, poi_values) -> Likelihood :
