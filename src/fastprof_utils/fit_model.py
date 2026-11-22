@@ -33,7 +33,7 @@ def make_parser() :
   parser.description = __doc__
   parser.add_argument("-m", "--model-file"    , type=str  , required=True     , help="Name of markup file defining model")
   parser.add_argument("-d", "--data-file"     , type=str  , default=''        , help="Name of markup file defining the dataset (optional, otherwise taken from model file)")
-  parser.add_argument("-r", "--reparam"       , type=str  , default=None     , help="Specify a reparameterization applied to the model")
+  parser.add_argument("-r", "--reparam"       , type=str  , default=None      , help="Specify a reparameterization applied to the model")
   parser.add_argument("-y", "--hypo"          , type=str  , default=None      , help="Parameter hypothesis to test")
   parser.add_argument("-o", "--output-file"   , type=str  , default=None      , help="Name of output file")
   parser.add_argument("-a", "--asimov"        , type=str  , default=None      , help="Use an Asimov dataset for the specified POI values (format: 'poi1=xx,poi2=yy'")
@@ -74,14 +74,15 @@ def run(argv = None) :
     raise ValueError(f'ERROR : expected only one hypothesis, got {hypos}.')
   else :
     hypo = hypos[0] if len(hypo) == 1 else None
-  if options.show_timing : comp_start_time = time.time()
+
   opti = make_minimizer(llh, options)
+  if options.show_timing : comp_start_time = time.time()
   result = opti.minimize()
   if options.show_timing : comp_stop_time = time.time()
+  min_pois = opti.min_pois
   if result is None :
     print('Minimization failed, exiting.')
     return
-  min_pois = opti.min_pois
 
   # Recompute everything -- information from the fit result is unreliable (using L-BGFS-B method)
   covmat = llh.covariance_matrix(opti.min_hypo, min_pois)
