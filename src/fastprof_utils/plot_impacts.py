@@ -12,7 +12,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import json
 
-from fastprof import Model, Data, PlotImpacts
+from fastprof import PlotImpacts
+from fastprof_utils import make_llh, make_minimizer, set_pois
+
 
 
 ####################################################################################################################################
@@ -21,12 +23,19 @@ from fastprof import Model, Data, PlotImpacts
 def make_parser() :
   parser = ArgumentParser("prune_model.py", formatter_class=ArgumentDefaultsHelpFormatter)
   parser.description = __doc__
-  parser.add_argument("-m", "--model-file"        , type=str  , required=True    , help="Name of markup file defining model")
-  parser.add_argument("-d", "--data-file"         , type=str  , default=None     , help="Use the dataset stored in the specified markup file")
-  parser.add_argument("-o", "--output-file"       , type=str  , required=True    , help="Name of output file")
-  parser.add_argument("-p", "--poi"               , type=str  , required=True    , help="Parameter of interest on which to compute impacts")
-  parser.add_argument("-n", "--max_npar"          , type=int  , default=20       , help="Maximum number of NPs to plot")
-  parser.add_argument("-v", "--verbosity"         , type=int  , default=0        , help="Verbosity level")
+  parser.add_argument("-m", "--model-file"    , type=str  , required=True     , help="Name of markup file defining model")
+  parser.add_argument("-d", "--data-file"     , type=str  , default=''        , help="Name of markup file defining the dataset (optional, otherwise taken from model file)")
+  parser.add_argument("-r", "--reparam"       , type=str  , default=None      , help="Specify a reparameterization applied to the model")
+  parser.add_argument("-a", "--asimov"        , type=str  , default=None      , help="Use an Asimov dataset for the specified POI values (format: 'poi1=xx,poi2=yy'")
+  parser.add_argument(      "--method"        , type=str  , default=None      , help="Method to use for minimization (default: 'scalar' for 1D, 'L-BFGS-B' for >1D")
+  parser.add_argument(      "--ftol"          , type=float, default=1E-5      , help="Minimization tolerance on the function value")
+  parser.add_argument(      "--gtol"          , type=float, default=1E-5      , help="Minimization tolerance on the gradient value")
+  parser.add_argument(      "--num-grad"      , action='store_true'           , help="Force the use of a numerical gradient computation")
+  parser.add_argument(      "--linear-nps"    , action='store_true'           , help="Use linear NP impact")
+  parser.add_argument("-o", "--output-file"   , type=str  , required=True     , help="Name of output file")
+  parser.add_argument(      "--par"           , type=str  , required=True     , help="Parameter of interest on which to compute impacts")
+  parser.add_argument("-n", "--max_npar"      , type=int  , default=20        , help="Maximum number of NPs to plot")
+  parser.add_argument("-v", "--verbosity"     , type=int  , default=0         , help="Verbosity level")
   return parser
 
 def run(argv = None) :
@@ -35,19 +44,20 @@ def run(argv = None) :
   if not options :
     parser.print_help()
     sys.exit(0)
-  if options.verbosity >= 1 : print('Loading model from file %s' % options.model_file)
-  model = Model.create(options.model_file, verbosity=options.verbosity)
-  if model is None : raise ValueError('No valid model definition found in file %s.' % options.model_file)
+
+  llh = make_llh(options)
+  opti = make_minimizer(llh, options)
 
   if options.output_file.endswith('.json') : options.output_file = options.output_file[:-5]
-  if options.data_file :
-    data = Data(model).load(options.data_file)
-    if data == None : raise ValueError('No valid dataset definition found in file %s.' % options.data_file)
-    if options.verbosity >= 1 : print('Using dataset stored in file %s.' % options.data_file)
-  else :
-    data = Data(model).load(options.model_file)
+  impacts = PlotImpacts(options.par, llh, opti)
+  try :
+    with open(options.output_file + '_impacts.json') as fd :
+      impact_data = json.load(fd)
+  except FileNotFoundError :
+    impact_data = impacts.impacts()
+    with open(options.output_file + '_impacts.json', 'w') as fd :
+      json.dump(impact_data, fd, ensure_ascii=True, indent=3)
 
-  impacts = PlotImpacts(options.poi, data, verbosity=options.verbosity)
-  impacts.plot(options.max_npar, output=options.output_file)
+  impacts.plot(options.max_npar, output=options.output_file, impact_data=impact_data)
 
 if __name__ == '__main__' : run()
