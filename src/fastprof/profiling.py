@@ -161,11 +161,19 @@ class Profiler :
       grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
       rel_grads_p = self.rel_qty(grad_poi_p, n_tots_p) # shape = (n_bins, n_pois)
       grad_p = 2*(grad_poi_p.sum(axis=0) - np.einsum('ia,i->a', rel_grads_p, counts_p))
+      if self.verbosity > 2 :
+        print('== Profiler: computing Poisson gradient for hypo :')
+        print(hypo)
+        print('obtained gradient = ', grad_p)
     if model.nbins_gaussian > 0 :
       n_tots_g = self.slice_bins(n_tots, 'g')
       counts_g = self.slice_bins(self.data.counts, 'g')
       grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
       grad_g = 2*(np.einsum('ia,ij,j->a', grad_poi_g, model.poi_hessian, n_tots_g - counts_g))
+      if self.verbosity > 2 :
+        print('== Profiler: computing Gaussian gradient for hypo :')
+        print(hypo)
+        print('obtained gradient = ', grad_g)
       if grad_p is None : return grad_g
     if grad_g is None : return grad_p
     return grad_p + grad_g
