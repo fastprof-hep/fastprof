@@ -750,7 +750,7 @@ class NPPruner :
     """
     pruned_nps = []
     for i, par_name in enumerate(self.model.nps) :
-      if np.amax(self.model.sym_impact_coeffs[:,:,i]) < min_impact and np.amin(self.model.sym_impact_coeffs[:,:,i]) > -min_impact :
+      if np.amax(self.model.impacts[:,:,i]) < min_impact and np.amin(self.model.impacts[:,:,i]) > -min_impact :
         pruned_nps.append(par_name)
         if self.verbosity > 0 : print("Pruning away nuisance parameter '%s'." % par_name)
     for channel in self.model.channels.values() :
@@ -770,7 +770,7 @@ class NPPruner :
     The NPs are also removed from normalization terms and model expressions
     (still WIP, see below).
 
-    TODO: handle NPs in expression as well
+    TODO: handle NPs in expressions as well
 
     Args:
       par_values : NPs to remove, as a { name_spec: value } dict. name_spec can contain wildcards.
