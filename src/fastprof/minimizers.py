@@ -256,13 +256,14 @@ class OptiMinimizer (POIMinimizer) :
       return result
     def jacobian(pois) :
       update_current_hypo(pois)
-      jacobian = self.llh.gradient(current_hypo)[free_idxs]
+      grad = self.llh.gradient(current_hypo)
+      jacobian = grad[free_idxs] if grad is not None else None
       if self.verbosity > 1 :
         print(f'== OptiMinimizer: computed jacobian = {jacobian} for parameter values:')
         print(pretty_dict({free_pars[i] : f'{current_hypo[i]:10g}' for i in free_idxs }, prefix='  '))
       return jacobian
 
-    jac = jacobian if self.llh.nll(self.init_pois) is not None and self.force_num_grad is False else None
+    jac = jacobian if self.llh.gradient(self.init_pois) is not None and self.force_num_grad is False else None
     if self.verbosity > 0 :
       if jac is None :
         print("== OptiMinimizer: closed-form jacobian not available, will evaluate it numerically.")
