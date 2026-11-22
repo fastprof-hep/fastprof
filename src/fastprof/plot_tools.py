@@ -19,6 +19,8 @@ import itertools
 import matplotlib.pyplot as plt
 
 from .core  import Model, Data, Parameters
+from .profiling import ProfileLikelihood
+from .likelihood import Likelihood
 from .minimizers import POIMinimizer, OptiMinimizer
 from .model_tools import NPPruner, pretty_dict
 from .samplers import ParameterSampler
@@ -232,6 +234,7 @@ class PlotPOIs :
     plt.tight_layout()
 
 
+
 class PlotParams :
   """Utility class to plot fit results
 
@@ -344,6 +347,7 @@ class PlotParams :
     plt.tight_layout()
 
 
+
 class PlotImpacts :
   """Utility class to make pull/impact plots
 
@@ -354,20 +358,30 @@ class PlotImpacts :
     verbosity (int) : the verbosity of the output
   """
 
-  def __init__(self, poi : str, data : Data, minimizer : POIMinimizer = None, verbosity : int = 0) :
+  def __init__(self, poi : str, llh : Likelihood, minimizer : POIMinimizer) :
     """Initialize the object
 
     Args:
       data : the observed dataset.
-      poi : the POI on whih to compute the impacts
+      poi : the POI on which to compute the impacts
       minimizer : the minimizer algorithm to use for fitting.
       verbosity : the verbosity of the output
     """
-    self.data = data
+    self.llh = llh
     self.poi = poi
-    self.minimizer = minimizer if minimizer is not None else OptiMinimizer(verbosity=verbosity)
-    self.verbosity = verbosity
-  
+    self.data = self.base_data(llh)
+    self.model = self.data.model
+    self.minimizer = minimizer
+    self.verbosity = minimizer.verbosity
+
+
+  def base_data(self, llh : Likelihood) :
+    if not isinstance(llh, ProfileLikelihood) :
+      if hasattr(llh, 'llh') : return self.base_data(llh.llh) # recurse down to underlying likelihood
+      raise KeyError(f"Cannot identify base model in likelihood '{llh.name}'")
+    return llh.data
+
+
   def make_canvas(self, figsize : tuple = (10,10), fig : plt.Figure = None) :
     """Provide a figure for plotting
 
@@ -386,7 +400,8 @@ class PlotImpacts :
     else :
       self.figure = plt.figure(canvas.number)
 
-  def plot(self, n_max : int = 20, figsize : tuple = (10,10), fig : plt.Figure = None, output : str = None) :
+
+  def plot(self, n_max : int = 20, figsize : tuple = (10,10), fig : plt.Figure = None, output : str = None, impact_data : dict = None) :
     """Plot NP pulls and impacts
 
     If the fig argument is passed, then the same figure is returned.
@@ -401,16 +416,17 @@ class PlotImpacts :
     self.make_canvas(figsize, fig)
     ax_impc = self.figure.subplots()
     ax_pull = plt.twiny()
-    impacts = self.impacts()
-    for impact in impacts.values() : print("%20s : pull = %+.4f, impact = %+g %+g" % (impact['name'], impact['best_fit'], impact['pos_impact'], impact['neg_impact']))
+    impacts = self.impacts() if impact_data is None else impact_data
+    for impact in impacts.values() : print(f"{impact['name']:20s} : pull = {impact['best_fit']:+.4f}, impact = {impact['pos_impact']:+g} {impact['neg_impact']:+g}")
     impacts = self.plot_impacts(ax_impc, impacts, n_max)
     self.plot_pulls(ax_pull, impacts, n_max)
     plt.tight_layout()
-    if output is not None :
+    if output is not None and impact_data is None :
       plt.savefig(output + '_impacts.png')
       plt.savefig(output + '_impacts.pdf')
       with open(output + '_impacts.json', 'w') as fd :
         json.dump(impacts, fd, ensure_ascii=True, indent=3)
+
 
   def plot_impacts(self, ax : plt.Axes, impacts : dict, n_max : int = 20) :
     """Plot NP impacts
@@ -431,6 +447,7 @@ class PlotImpacts :
     plt.yticks(ticks=indices + 0.5, labels=[''] + names)
     return impacts
 
+
   def plot_pulls(self, ax : plt.Axes, impacts : dict, n_max : int = 20) :
     """Plot NP pulls
 
@@ -444,7 +461,10 @@ class PlotImpacts :
     errors = np.ones(len(names))
     indices = np.arange(len(names), 0, -1)
     ax.errorbar(x=values, y=indices + 0.5, xerr=errors, fmt='ko')
+    ax.axvline(+1, ls='--')
+    ax.axvline(-1, ls='--')
     ax.set_xlim(-3, 3)
+
 
   def impacts(self, pars : list = None) :
     """Compute NP impacts
@@ -461,38 +481,41 @@ class PlotImpacts :
       dict of impact values
     """
     impacts = []
-    self.minimizer.minimize(self.data)
-    min_pars = self.minimizer.min_pars.clone()
+    result = self.minimizer.minimize()
+    min_pois = dict(self.minimizer.min_pois)
+    min_nps = dict(self.llh.np_values())
     if self.verbosity > 3 :
       with open('_impact_test_best_fit.json', 'w') as fd :
-        json.dump(min_pars.dict(), fd, ensure_ascii=True, indent=3)
-    par_names = pars if pars is not None else self.data.model.nps.keys()
+        json.dump(min_pois.dict(), fd, ensure_ascii=True, indent=3)
+    par_names = pars if pars is not None else self.model.nps.keys()
+    aux_obs = np.array(self.data.aux_obs)
+    variation = 1
     for p, par_name in enumerate(par_names) :
-      par = self.data.model.nps[par_name]
-      if self.verbosity == 0 :
-        sys.stderr.write("\rProcessing NP %4d of %4d [%30s]" % (p+1, len(self.data.model.nps), par.name[:30]))
-      var = 1
-      pruned_aux_obs = np.delete(self.data.aux_obs, self.data.model.np_indices[par_name])
-      posvar_model = NPPruner(self.data.model, self.verbosity).remove_nps({ par.name : par.unscaled_value(min_pars[par.name] + var) }, clone_model=True)
-      pos_minimizer = self.minimizer.clone(posvar_model.ref_pars.clone())
-      pos_minimizer.minimize(self.data.clone(posvar_model, aux_obs=pruned_aux_obs))
-      negvar_model = NPPruner(self.data.model, self.verbosity).remove_nps({ par.name : par.unscaled_value(min_pars[par.name] - var) }, clone_model=True)
-      neg_minimizer = self.minimizer.clone(negvar_model.ref_pars.clone())
-      neg_minimizer.minimize(self.data.clone(negvar_model, aux_obs=pruned_aux_obs))
+      par = self.model.nps[par_name]
       if self.verbosity > 0 :
-        print("Parameter %s : %s = %g (nominal), %s = %g (%+g), %s = %g (%+g)" % (par.name,
-                                                                                  self.poi, min_pars[self.poi],
-                                                                                  self.poi, pos_minimizer.min_pars[self.poi], +var,
-                                                                                  self.poi, neg_minimizer.min_pars[self.poi], -var))
+        sys.stderr.write(f"\rProcessing NP {p+1:4d} of {len(self.model.nps)} [{par.name[:30]}]")
+
+      self.data.aux_obs[self.model.np_indices[par_name]] += variation
+      self.minimizer.minimize()
+      pos_pois = dict(self.minimizer.min_pois)
+      self.data.aux_obs = np.array(aux_obs)
+
+      self.data.aux_obs[self.model.np_indices[par_name]] -= variation
+      self.minimizer.minimize()
+      neg_pois = dict(self.minimizer.min_pois)
+      self.data.aux_obs = np.array(aux_obs)
+
+      if self.verbosity > 0 :
+        print(f"Parameter {par.name} : {self.poi} = {min_pois[self.poi]} (nominal), {self.poi} = {pos_pois[self.poi]} ({+variation:+g}), {self.poi} = {neg_pois[self.poi]} ({-variation:+g})")
       if self.verbosity > 3 :
         with open('_impact_test_pos_%s.json' % par_name, 'w') as fd :
-          json.dump(pos_minimizer.min_pars.dict(), fd, ensure_ascii=True, indent=3)
+          json.dump(pos_pois.dict(), fd, ensure_ascii=True, indent=3)
         with open('_impact_test_neg_%s.json' % par_name, 'w') as fd :
-          json.dump(neg_minimizer.min_pars.dict(), fd, ensure_ascii=True, indent=3)
+          json.dump(neg_pois.dict(), fd, ensure_ascii=True, indent=3)
       impacts.append({ 'name' : par.name,
-                      'pos_impact' : pos_minimizer.min_pars[self.poi] - min_pars[self.poi],
-                      'neg_impact' : neg_minimizer.min_pars[self.poi] - min_pars[self.poi],
-                      'best_fit' : min_pars[par.name] })
+                      'pos_impact' : pos_pois[self.poi] - min_pois[self.poi],
+                      'neg_impact' : neg_pois[self.poi] - min_pois[self.poi],
+                      'best_fit' : min_nps[par_name] })
     if self.verbosity == 0 : sys.stderr.write("\n")
     return { data['name'] : data for data in sorted(impacts, key=lambda data: abs(data['pos_impact'] - data['neg_impact'])/2, reverse=True) }  
  
