@@ -94,7 +94,7 @@ def run(argv = None) :
   if options.verbosity > 0 :
     print(f'\n== NP values =')
     nps = opti.llh.np_values()
-    print(pretty_dict({ par : f'{nps[par]['value']: 9f} +/- {nps[par]['error']:8f}' for par in nps }, prefix = '  '))
+    print(pretty_dict({ par : f"{nps[par]['value']: 9f} +/- {nps[par]['error']:8f}" for par in nps }, prefix = '  '))
   if cormat is not None and len(min_pois) > 1 :
     print('\n== Correlation matrix [%s]:' % ', '.join(opti.min_pois.keys()))
     print(cormat)
