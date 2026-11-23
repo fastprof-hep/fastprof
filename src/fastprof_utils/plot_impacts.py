@@ -53,6 +53,7 @@ def run(argv = None) :
   try :
     with open(options.output_file + '_impacts.json') as fd :
       impact_data = json.load(fd)
+      print(f"INFO: Using NP impact data loaded from file {options.output_file + '_impacts.json'} .")
   except FileNotFoundError :
     impact_data = impacts.impacts()
     with open(options.output_file + '_impacts.json', 'w') as fd :

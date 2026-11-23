@@ -417,7 +417,8 @@ class PlotImpacts :
     ax_impc = self.figure.subplots()
     ax_pull = plt.twiny()
     impacts = self.impacts() if impact_data is None else impact_data
-    for impact in impacts.values() : print(f"{impact['name']:20s} : pull = {impact['best_fit']:+.4f}, impact = {impact['pos_impact']:+g} {impact['neg_impact']:+g}")
+    for impact in impacts.values() :
+      print(f"{impact['name']:20s} : pull = {impact['best_fit']:+.4f} +/- {impact['error']:+.4f}, impact = {impact['pos_impact']:+g} {impact['neg_impact']:+g}")
     impacts = self.plot_impacts(ax_impc, impacts, n_max)
     self.plot_pulls(ax_pull, impacts, n_max)
     plt.tight_layout()
@@ -458,7 +459,7 @@ class PlotImpacts :
     """
     names = [ name for name in impacts ][:n_max]
     values = [ impact['best_fit'] for impact in impacts.values() ][:n_max]
-    errors = np.ones(len(names))
+    errors = [ impact['error']    for impact in impacts.values() ][:n_max]
     indices = np.arange(len(names), 0, -1)
     ax.errorbar(x=values, y=indices + 0.5, xerr=errors, fmt='ko')
     ax.axvline(+1, ls='--')
@@ -515,7 +516,8 @@ class PlotImpacts :
       impacts.append({ 'name' : par.name,
                       'pos_impact' : pos_pois[self.poi] - min_pois[self.poi],
                       'neg_impact' : neg_pois[self.poi] - min_pois[self.poi],
-                      'best_fit' : min_nps[par_name] })
+                      'best_fit' : min_nps[par_name]['value'],
+                      'error'    : min_nps[par_name]['error'] })
     if self.verbosity == 0 : sys.stderr.write("\n")
     return { data['name'] : data for data in sorted(impacts, key=lambda data: abs(data['pos_impact'] - data['neg_impact'])/2, reverse=True) }  
  
