@@ -240,6 +240,20 @@ class Profiler :
     return hess_p + hess_g
 
 
+  def np_hessian(self, hypo : Parameters) -> np.ndarray :
+    """Return the Hessian matrix of the negative log-likelihood wrt the NPs
+
+      Output format: 2D np.ndarray of size `nnps` x `nnps`.
+
+      Args:
+         hypo : parameter values at which to compute the likelihood
+      Returns:
+         Hessian matrix of the negative log-likelihood wrt the NPs.
+    """
+    p, q = self.pq_einsum(hypo)
+    return p # This is actually P+Γ, see documentation of pq_einsum
+
+
   def slice_bins(self, qty : np.ndarray, channel_type, axis = 0) :
     """Non-public helper function to slice an array to only the Poisson or Gaussian bins
 
@@ -557,7 +571,7 @@ class ProfileLikelihood (Likelihood) :
     self.model = data.model
     self.prof = Profiler(self.data, verbosity=self.verbosity)
     self.pois = { poi.name : poi for poi in data.model.pois.values() }
-    self.nps = { par.name : par.nominal_value for par in data.model.nps.values() }
+    self.nps = { par.name : { 'value' : par.nominal_value, 'error' : None } for par in data.model.nps.values() }
 
 
   def np_values(self) -> dict :
@@ -577,7 +591,8 @@ class ProfileLikelihood (Likelihood) :
     """
     hypo = Parameters(self.check_pois(self.poi_dict(poi_values), array_output=True), None, pois=self.model.pois, nps=self.model.nps)
     self.prof_nll = self.prof.profile_nll(hypo)
-    self.nps = { par : self.prof.min_pars[par] for par in self.model.nps }
+    with np.errstate(all='ignore') : np_errs =  1/np.sqrt(np.diag(self.prof.p)) # p is actually p+Γ, see pq_einsum documentation.
+    self.nps = { par : { 'value' : self.prof.min_pars[par], 'error' : np_errs[i] } for i, par in enumerate(self.model.nps) }
     return self.prof.min_pars
 
 

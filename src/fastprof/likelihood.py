@@ -129,8 +129,8 @@ class Likelihood :
   """Class representing a likelihood function
 
   Represents an abstract likelihood function: returns the (log-)likelihood as a function of POI values.
-  Only the POIs are considered, NPs are assumed to be absent or profiled. Their values can however be
-  accessed using a side effect, using the np_values() member.
+  Only the POIs are considered, NPs are assumed to be absent or profiled. Their best-fit values and
+  uncertainties can however be accessed using a side effect, using the np_values() member.
 
   Attributes:
     name          (str)   : the name of the likelihood
@@ -215,6 +215,16 @@ class Likelihood :
 
 
   def np_values(self) -> dict :
+    """Returns the best-fit values and uncertainties of NPs
+
+      The 'NPs' in question are any fit parameters apart from the POIs
+      declared in the likelihood. This is of course geared towards the
+      linear NPs of the ProfileLikelihood implementation, but can in
+      principle refer to any other NPs (in the general sense) as well.
+
+      Returns:
+        dict mapping each NP par_name to a {'value' : val, 'error': err } payload
+    """
     return {}
 
 
