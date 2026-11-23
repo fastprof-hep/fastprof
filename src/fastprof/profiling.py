@@ -153,8 +153,8 @@ class Profiler :
       # However it turns out that this is not exactly matching the definition in the profiling: here for the
       # Poisson case, we linearize n_obs/N_tot ~ n_obs/sum_over_samples[n_nom/(1/k)] so that the expression is linear in k
       # The code below reproduces this, which makes it somewhat more numerically consistent.
-      n_noms_p = self.slice_bins(model.n_nom(hypo), 'p') # shape = (n_samples, n_bins)
-      inv_k_exp = self.slice_bins(model.cut_k_exp(hypo, scale=-1), 'p', axis=0) # shape = (n_samples, n_bins)
+      n_noms_p = self.slice_bins(model.n_nom(hypo), 'p', axis=1) # shape = (n_samples, n_bins)
+      inv_k_exp = self.slice_bins(model.cut_k_exp(hypo, scale=-1), 'p', axis=1) # shape = (n_samples, n_bins)
       n_tots_p = np.divide(n_noms_p, inv_k_exp).sum(axis=0)
       # The rest below is independent of this change.
       counts_p = self.slice_bins(self.data.counts, 'p')
@@ -208,13 +208,13 @@ class Profiler :
     grad_poi_g = self.grad_poi(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
     hess_poi_np_p = self.hess_poi_np(reals, real_vals, 'p')  # shape = (n_bins, n_nps, n_pois)
     hess_poi_np_g = self.hess_poi_np(reals, real_vals, 'g')  # shape = (n_bins, n_nps, n_pois)
-    n_noms_p = self.slice_bins(n_noms, 'p', 1)
-    n_noms_g = self.slice_bins(n_noms, 'g', 1)
+    n_noms_p = self.slice_bins(n_noms, 'p', axis=1)
+    n_noms_g = self.slice_bins(n_noms, 'g', axis=1)
     n_tots_p = self.slice_bins(n_tots, 'p')
     n_tots_g = self.slice_bins(n_tots, 'g')
     rel_noms_p = np.divide(n_noms_p, n_tots_p[None,:], out=np.zeros_like(n_noms_p), where=n_tots_p[None,:]!=0)
-    delta_noms_p = np.einsum('ki,kip->ip', rel_noms_p, self.slice_bins(impacts, 'p', 1), optimize=self.optimize_einsum)
-    delta_n_noms_g = np.einsum('ki,kip->ip', n_noms_g, self.slice_bins(impacts, 'g', 1), optimize=self.optimize_einsum)
+    delta_noms_p = np.einsum('ki,kip->ip', rel_noms_p, self.slice_bins(impacts, 'p', axis=1), optimize=self.optimize_einsum)
+    delta_n_noms_g = np.einsum('ki,kip->ip', n_noms_g, self.slice_bins(impacts, 'g', axis=1), optimize=self.optimize_einsum)
     dth = self.theta_hat_grad(theta_hat, grad_poi_p, hess_poi_np_p, grad_poi_g, hess_poi_np_g, delta_noms_p, delta_n_noms_g, impacts, n_noms_p, n_noms_g)
     if model.nbins_poisson > 0 :
       counts_p = self.slice_bins(self.data.counts, 'p')
@@ -229,7 +229,7 @@ class Profiler :
       hess_p += np.einsum('pa,ib,ip,i->ab', dth, rel_grad_p, delta_noms_p, counts_p, optimize=self.optimize_einsum)
     if model.nbins_gaussian > 0 :
       counts_g = self.slice_bins(self.data.counts, 'g')
-      impacts_g = self.slice_bins(impacts, 'g', 1)
+      impacts_g = self.slice_bins(impacts, 'g', axis=1)
       hess_pois_g = self.hess_pois(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois, n_pois)
       hess_g  = np.einsum('iab,ij,j->ab', hess_pois_g, model.poi_hessian, n_tots_g - counts_g, optimize=self.optimize_einsum)
       hess_g += np.einsum('ia,ij,jb->ab', grad_poi_g, model.poi_hessian, grad_poi_g, optimize=self.optimize_einsum)
