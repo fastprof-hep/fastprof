@@ -414,8 +414,8 @@ class PlotImpacts :
       output : the output file prefix ('_impacts.xxx' extensions will be added)
     """
     self.make_canvas(figsize, fig)
-    ax_impc = self.figure.subplots()
-    ax_pull = plt.twiny()
+    ax_pull = self.figure.subplots()
+    ax_impc = plt.twiny()
     impacts = self.impacts() if impact_data is None else impact_data
     for impact in impacts.values() :
       print(f"{impact['name']:20s} : pull = {impact['best_fit']:+.4f} +/- {impact['error']:+.4f}, impact = {impact['pos_impact']:+g} {impact['neg_impact']:+g}")
@@ -490,12 +490,11 @@ class PlotImpacts :
         json.dump(min_pois.dict(), fd, ensure_ascii=True, indent=3)
     par_names = pars if pars is not None else self.model.nps.keys()
     aux_obs = np.array(self.data.aux_obs)
-    variation = 1
     for p, par_name in enumerate(par_names) :
       par = self.model.nps[par_name]
+      variation = par.variation
       if self.verbosity > 0 :
         sys.stderr.write(f"\rProcessing NP {p+1:4d} of {len(self.model.nps)} [{par.name[:30]}]")
-
       self.data.aux_obs[self.model.np_indices[par_name]] += variation
       self.minimizer.minimize()
       pos_pois = dict(self.minimizer.min_pois)
