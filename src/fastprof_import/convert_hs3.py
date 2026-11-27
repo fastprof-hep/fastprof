@@ -257,12 +257,13 @@ def run(argv = None) :
             # See the pyhf introduction ("Modifiers and constraints" table, and equation above).
             # 'shapesys' is the "Uncorrelated Shape" case which defines a multiplicative modifier separately for each bin. So we need a separate NP in each bin b.
             # Each NP then has a vector of impacts with only one non-zero entry, for the bin where it acts.
-            # The impact is computed from the constraint, which is of the form Poisson(1/sb^2; pb/sb^2) where sb is short for sigma_b and pb is the multiplicative modifier
+            # The impact is computed from the constraint, which is of the form Poisson(1/sb^2; par_b/sb^2)
+            # where sb is short for sigma_b and par_b is the multiplicative modifier
             # This approximates to Gaus(1/sb^2; par_b/sb^2, sqrt(par_b/sb^2)) which simplifies to Gaus(1, par_b, sqrt(par_b)*sb)
             # This then boils down to Gaus(0, par_b - 1, sb) if we assume |par_b - 1| << 1. Finally we define our NP_b as (par_b-1)/sigma_b to get a normal constraint.
             # This means the original impact par_b*nominal becomes nominal*(1 + sigma_b*NP_b) and we just need to symmetrize sigma_b
-            # In HS3, the 'parameters' block of the modified gives the list of NP names for each bin, and the 'data' block gives the sigmas, so this is again simple.
-            # Also interestingly the constraint type seems to be a Gaussian, not Poisson -- so maybe our approximation is already applied in the workspace.
+            # In HS3, the 'parameters' block of the modified gives the list of NP names for each bin, and the 'data' block gives the sigmas, so this is rather simple.
+            # Also interestingly, the constraint type seems to be a Gaussian, not Poisson -- so maybe our approximation is already applied in the workspace.
             # In any case we again need just a normal constraint.
             if modifier['constraint_type'] != 'Gauss' :
               print(f"Warning: shapesys modifier '{modifier['name']}' has a non-Gaussian constraint type '{modifier['constraint_type']}', conversion to SLLS may not work.")
@@ -283,12 +284,13 @@ def run(argv = None) :
             # This is almost identical to the 'shapesys' case, except that the constraint is originally a Gauss(1, par_b, delta_b)
             # where delta_b is the Barlow-Beeston uncertainty for that bin (considering MC stat uncertainties in that bin for all samples together, not separately)
             # So we again define our NP as (par_b-1)/delta_b, except this now requires no approximations.
-            # We still treat it separately from shapesys since HS3 provides the information in a different way: the NP names are again provided directly in 'parameters',
-            # but now the constraint is given as a  Poisson (!).
-            # A common implementation is to define this as Poisson(tau_b, tau_b*par_b), which approximates to Gaus(1, par_b, sqrt(par_b/tau_b)) ~ Gaus(1, par_b, 1/sqrt(tau_b))
+            # We still treat it separately from shapesys since HS3 provides the information in a different way: the NP names are again provided directly in
+            # 'parameters', but now the constraint is given as a  Poisson (!).
+            # A common implementation is to define this as Poisson(nom_b, tau_b*par_b) with nom_b=tau_b, which approximates to
+            # Gaus(1, par_b, sqrt(par_b/tau_b)) ~ Gaus(1, par_b, 1/sqrt(tau_b))
             # This means we define the NP as (par_b - 1)*sqrt(tau_b), and the impact is par_b*nom = nom*(1 + NP/sqrt(tau)).
-            # The problem is that this is typically defined as formulas in the workspace, so fishing out the correct value of tau is quite complicated. Below we try a few
-            # likely guesses.
+            # The problem is that this is typically defined as formulas in the workspace, so fishing out the correct value of tau is quite
+            # complicated. Below we try a few likely guesses.
             if modifier['constraint_type'] != 'Poisson' :
               print(f"Warning: staterror modifier '{modifier['name']}' has a non-Poisson constraint type '{modifier['constraint_type']}', conversion to SLLS may not work.")
             for b, par_name in enumerate(modifier['parameters']) :
