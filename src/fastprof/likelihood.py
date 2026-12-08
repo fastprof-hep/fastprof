@@ -54,6 +54,7 @@ class POI (Serializable) :
     self.initial_value = initial_value
     self.unit = unit
 
+
   def __str__(self) -> str :
     """Return a description string
 
@@ -61,6 +62,7 @@ class POI (Serializable) :
         str: the object description
     """
     return 'POI ' + self.string_repr(verbosity = 1)
+
 
   def string_repr(self, verbosity : int = 1, pre_indent : str = '', indent : str = '   ') -> str :
     """Return a string representation of the object
@@ -109,13 +111,14 @@ class POI (Serializable) :
     self.unit          = self.load_field('unit'         , sdict, None, str)
     return self
 
+
   def fill_dict(self, sdict) :
     """Save information to a dictionary of markup data
 
       Args:
          sdict: a dictionary containing markup data
     """
-    sdict['name']      = self.name
+    sdict['name'] = self.name
     if self.description   is not None : sdict['description']   = self.description
     if self.min_value     is not None : sdict['min_value']     = self.unnumpy(self.min_value)
     if self.max_value     is not None : sdict['max_value']     = self.unnumpy(self.max_value)

@@ -112,7 +112,7 @@ class TestStatisticCalculator :
     return lr
 
 
-  def compute_fast_plr(self, hypo : dict, name : str = 'fast') -> LikelihoodRatio :
+  def compute_fast_plr(self, hypo : dict, name : str = 'PLR') -> LikelihoodRatio :
     """Compute `tmu` from a dataset
 
     The computation is performed in the linear approximation
@@ -132,7 +132,7 @@ class TestStatisticCalculator :
     return self.compute_tmu(hypo, name=name)
 
 
-  def compute_fast_q(self, hypo : dict, name : str = 'fast') -> LikelihoodRatio :
+  def compute_fast_q(self, hypo : dict, name : str = 'PLR') -> LikelihoodRatio :
     """Compute `tmu` and the associated p-value from a dataset
 
     Computes `tmu` using the :meth:`compute_fast_plr`
@@ -171,7 +171,7 @@ class TestStatisticCalculator :
     for lr in raster.lrs.values() : self.fill_pv(lr, bands)
 
 
-  def compute_fast_results(self, hypos : list, llh : Likelihood, name : str = 'fast', bands : int = None) -> Raster :
+  def compute_fast_results(self, hypos : list, llh : Likelihood, name : str = 'scan', bands : int = None) -> Raster :
     """Compute fast PLR and p-values for a set of hypotheses
 
     Builds a raster object with the same hypothesis points as the one
@@ -198,7 +198,7 @@ class TestStatisticCalculator :
     return fast
 
 
-  def recompute_raster(self, raster : Raster, llh : Likelihood, name : str = 'fast', bands : int = None) -> Raster :
+  def recompute_raster(self, raster : Raster, llh : Likelihood, name : str = 'scan', bands : int = None) -> Raster :
     """Compute fast PLR and p-values for a set of hypotheses
 
     Builds a raster object with the same hypothesis points as the one
@@ -286,7 +286,7 @@ class TMuCalculator(TestStatisticCalculator) :
     return self
 
 
-  def compute_fast_results(self, hypos : list, name : str = 'fast', free_fit : str = 'all',
+  def compute_fast_results(self, hypos : list, name : str = 'scan', free_fit : str = 'all',
                            bands : int = None) -> Raster :
     """Compute fast PLR and p-values for a set of hypotheses
 

@@ -33,6 +33,7 @@ class Serializable :
   def __init__(self) :
     pass
 
+
   def load(self, filename : str, flavor : str = None) -> 'Serializable' :
     """Load the object from a markup file
 
@@ -52,6 +53,7 @@ class Serializable :
         raise KeyError("Unknown markup flavor '%s',  so far only 'json' or 'yaml' are supported" % flavor)
     return self.load_dict(sdict)
 
+
   def save(self, filename, flavor : str = None, payload : dict = None) -> 'Serializable' :
     """Save the object to a markup file
 
@@ -70,6 +72,7 @@ class Serializable :
       if flavor == 'yaml' : return yaml.dump(sdict, fd, sort_keys=False, default_flow_style=None, width=10000)
       raise KeyError("Unknown markup flavor '%s',  so far only 'json' or 'yaml' are supported" % flavor)
 
+
   def guess_flavor(self, filename, default) -> str :
     """Save the object to a markup file
 
@@ -83,6 +86,7 @@ class Serializable :
     if filename[-4:] == 'json' : return 'json'
     if filename[-4:] == 'yaml' : return 'yaml'
     return default
+
 
   def load_markup(self, data : str, flavor : str = 'json') -> 'Serializable' :
     """Load the object from a markup string
@@ -102,6 +106,7 @@ class Serializable :
       raise KeyError("Unknown markup flavor '%s',  so far only 'json' or 'yaml' are supported" % flavor)
     return self.load_dict(sdict)
 
+
   def dump_markup(self, flavor : str = 'json') -> str :
     """Dumps the object as a markup string
 
@@ -116,6 +121,7 @@ class Serializable :
     if flavor == 'yaml' : return yaml.dump(sdict, sort_keys=False, default_flow_style=None, width=10000)
     raise KeyError("Unknown markup flavor '%s',  so far only 'json' or 'yaml' are supported" % flavor)
 
+
   def dump_dict(self) -> dict :
     """Dumps the object as a dictionary of markup data
 
@@ -125,6 +131,7 @@ class Serializable :
     sdict = {}
     self.fill_dict(sdict)
     return sdict
+
 
   @classmethod
   def load_field(cls, key : str, dic : dict, default = None, types : list = []) :
@@ -153,6 +160,7 @@ class Serializable :
     if types == [ np.ndarray, list ] : val = np.array(val, dtype=float)
     return val
 
+
   @staticmethod
   def unnumpy(obj : np.ndarray) -> list :
     """Process numpy data to make it serializable
@@ -178,6 +186,7 @@ class Serializable :
     if isinstance(obj, dict) :
       return { key : Serializable.unnumpy(value) for key, value in obj.items() }
     return obj
+
 
   @staticmethod
   def good_float(value : float) -> float :
