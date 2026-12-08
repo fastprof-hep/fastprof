@@ -122,9 +122,10 @@ class Profiler :
     return self.data.model.nll(self.min_pars, self.data)
 
 
-  def gradient(self, hypo : Parameters) -> np.ndarray :
+  def gradient(self, hypo : Parameters, exact : bool = False) -> np.ndarray :
     """Return the derivatives of the negative log-likelihood wrt the POIs
 
+      Note that this is the gradient of the NLL, not 2*NLL.
       Output format: 1D np.ndarray of size `npois`.
 
       Args:
@@ -146,9 +147,10 @@ class Profiler :
     n_tots = n_noms.sum(axis=0)  # shape = (n_bins)
     grad_p = None
     grad_g = None
+    corr = self.grad_corr(hypo) if exact else None
     if model.nbins_poisson > 0 :
       # The code below computes N_tot, to be used in the factor (1 - n_obs/N_tot) that enters the gradient.
-      # This should be just computed as N_tot = (n_nom*k_exp).sum(axis=0), i.e. using the code below
+      # This should be just computed as N_tot = (n_nom*k_exp).sum(axis=0), i.e. using the code below:
       # n_tots_p = self.slice_bins(n_tots, 'p')
       # However it turns out that this is not exactly matching the definition in the profiling: here for the
       # Poisson case, we linearize n_obs/N_tot ~ n_obs/sum_over_samples[n_nom/(1/k)] so that the expression is linear in k
@@ -160,23 +162,51 @@ class Profiler :
       counts_p = self.slice_bins(self.data.counts, 'p')
       grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
       rel_grads_p = self.rel_qty(grad_poi_p, n_tots_p) # shape = (n_bins, n_pois)
-      grad_p = 2*(grad_poi_p.sum(axis=0) - np.einsum('ia,i->a', rel_grads_p, counts_p))
+      grad_p = grad_poi_p.sum(axis=0) - np.einsum('ia,i->a', rel_grads_p, counts_p)
+      # print('njpb grad', grad_p)
+      if exact : print('njpb corr', corr)
       if self.verbosity > 2 :
         print('== Profiler: computing Poisson gradient for hypo :')
         print(hypo)
         print('obtained gradient = ', grad_p)
     if model.nbins_gaussian > 0 :
+      n_noms = model.n_exp(hypo) # shape = (n_samples, n_bins)
+      n_tots = n_noms.sum(axis=0)  # shape = (n_bins)
       n_tots_g = self.slice_bins(n_tots, 'g')
       counts_g = self.slice_bins(self.data.counts, 'g')
-      grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
-      grad_g = 2*(np.einsum('ia,ij,j->a', grad_poi_g, model.poi_hessian, n_tots_g - counts_g))
+      grad_poi_g = self.grad_poi(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
+      grad_g = np.einsum('ia,ij,j->a', grad_poi_g, model.poi_hessian, n_tots_g - counts_g)
       if self.verbosity > 2 :
         print('== Profiler: computing Gaussian gradient for hypo :')
         print(hypo)
         print('obtained gradient = ', grad_g)
-      if grad_p is None : return grad_g
-    if grad_g is None : return grad_p
-    return grad_p + grad_g
+      if grad_p is None : return grad_g + corr if exact else grad_g
+    if grad_g is None : return grad_p + corr if exact else grad_p
+    return grad_p + grad_g + corr if exact else grad_p + grad_g
+
+
+  def grad_corr(self, hypo : Parameters) :
+    # Below is the "small" (?) correction
+    n_noms = model.n_exp(hypo) # shape = (n_samples, n_bins)
+    n_tots = n_noms.sum(axis=0)  # shape = (n_bins)
+    n_noms_p = self.slice_bins(n_noms, 'p', axis=1)
+    n_noms_g = self.slice_bins(n_noms, 'g', axis=1)
+    n_tots_p = self.slice_bins(n_tots, 'p')
+    n_tots_g = self.slice_bins(n_tots, 'g')
+    impacts_p = self.slice_bins(model.impacts, 'p', axis=1)
+    counts_p = self.slice_bins(self.data.counts, 'p')
+    grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
+    grad_poi_g = self.grad_poi(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
+    hess_poi_np_p = self.hess_poi_np(reals, real_vals, 'p')  # shape = (n_bins, n_nps, n_pois)
+    hess_poi_np_g = self.hess_poi_np(reals, real_vals, 'g')  # shape = (n_bins, n_nps, n_pois)
+    rel_grads_p = self.rel_qty(grad_poi_p, n_tots_p) # shape = (n_bins, n_pois)
+    dNdth = - model.constraint_hessian.dot(self.data.aux_obs - hypo.np_values) - self.pq_einsum_poisson(n_noms_p, counts_p, impacts_p)[1]
+    rel_noms_p = np.divide(n_noms_p, n_tots_p[None,:], out=np.zeros_like(n_noms_p), where=n_tots_p[None,:]!=0)
+    delta_noms_p = np.einsum('ki,kip->ip', rel_noms_p, self.slice_bins(impacts, 'p', axis=1), optimize=self.optimize_einsum)
+    delta_n_noms_g = np.einsum('ki,kip->ip', n_noms_g, self.slice_bins(impacts, 'g', axis=1), optimize=self.optimize_einsum)
+    dth = self.theta_hat_grad(hypo.np_values, grad_poi_p, hess_poi_np_p, grad_poi_g, hess_poi_np_g, delta_noms_p, delta_n_noms_g, impacts, n_noms_p, n_noms_g)
+    return np.dot(dNdth, dth)
+
 
 
   def hessian(self, hypo : Parameters) -> np.ndarray :
@@ -344,15 +374,18 @@ class Profiler :
     # k,l : sample indices
     # p,q : NP indices
     n_tots = n_noms.sum(axis=0)
-    rel_noms = np.divide(n_noms, n_tots[None,:], out=np.zeros_like(n_noms), where=n_tots[None,:]!=0)
+    # We need to transpose since n_noms has dimension `n_samples x n_bins`, so an extra dimension
+    # compared to n_tots that comes *before* the n_bins dimension. rel_qty can deal with extra dimensions
+    # *after* the n_bins one, so this works after transpose (which we revert afterwards)
+    rel_noms = self.rel_qty(n_noms.T, n_tots).T
     delta_noms = np.einsum('ki,kip->ip', rel_noms, impacts, optimize=self.optimize_einsum)
     if self.verbosity > 5 :
       print('== Profiler: using Poisson profile matrices')
       print('n_tots = \n', n_tots)
       print('rel_noms = \n', rel_noms)
       print('delta_nom = \n', delta_noms)
-    p = np.einsum('i,ia,ib->ab', counts, delta_noms, delta_noms, optimize=self.optimize_einsum)
-    q = np.einsum('i,ia->a', counts - n_tots, delta_noms, optimize=self.optimize_einsum)
+    p = np.einsum('i,ip,iq->pq', counts, delta_noms, delta_noms, optimize=self.optimize_einsum)
+    q = np.einsum('i,ip->p', counts - n_tots, delta_noms, optimize=self.optimize_einsum)
     return (p,q)
 
 
