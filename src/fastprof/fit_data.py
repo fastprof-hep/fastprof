@@ -56,6 +56,7 @@ class ParValue(POI) :
     self.value = value
     self.error = error
 
+
   def __str__(self) :
     """Provides a description string
 
@@ -70,6 +71,7 @@ class ParValue(POI) :
     if self.unit is not None : s += ' %s' % self.unit
     return s
 
+
   def load_dict(self, sdict) :
     """load object information from a dictionary of markup data
 
@@ -80,9 +82,10 @@ class ParValue(POI) :
         FitParameter: self
     """
     super().load_dict(sdict)
-    self.value     = self.load_field('value'    , sdict,  None, [int, float])
-    self.error     = self.load_field('error'    , sdict,  None, [int, float])
+    self.value = self.load_field('value', sdict,  None, [int, float])
+    self.error = self.load_field('error', sdict,  None, [int, float])
     return self
+
 
   def fill_dict(self, sdict) :
     """Save information to a dictionary of markup data
@@ -121,7 +124,8 @@ class LLHValue(Serializable) :
       for name in pars : self.pars[name] = ParValue(name, value=pars[name])
     self.np_values = {}
     if len(llh.np_values()) > 0 :
-        for name, value in llh.np_values().items() : self.np_values[name] = ParValue(name, value)
+        for name, spec in llh.np_values().items() :
+          self.np_values[name] = ParValue(name, value=spec['value'], error=spec['error'])
     self.nll = nll
     self.llh = llh
 
@@ -142,6 +146,7 @@ class LLHValue(Serializable) :
     minimizer.bounds = { poi_name : (self.pars[poi_name].min_value, self.pars[poi_name].max_value) for poi_name in self.pois }
     return self
 
+
   def load_dict(self, sdict : dict) -> 'LLHValue' :
     """Loads the object data
 
@@ -160,6 +165,7 @@ class LLHValue(Serializable) :
         self.np_values[par.name] = par
     return self
 
+
   def fill_dict(self, sdict : dict) :
     """Saves the object data
 
@@ -168,7 +174,9 @@ class LLHValue(Serializable) :
     """
     sdict['nll'] = self.nll
     sdict['pars'] = { par.name : par.dump_dict() for par in self.pars.values() }
-    if len(self.np_values) > 0 : sdict['np_values'] = { par.name : par.dump_dict() for par in self.np_values.values() }
+    if len(self.np_values) > 0 :
+      sdict['np_values'] = { par.name : par.dump_dict() for par in self.np_values.values() }
+
 
   def __str__(self) -> str :
     """A description string
@@ -513,6 +521,7 @@ class Raster(Serializable) :
     if self.fill_missing : self.compute_tmu()
     return self
 
+
   def fill_dict(self, sdict : dict) :
     """Saves the object data
 
@@ -522,6 +531,7 @@ class Raster(Serializable) :
     sdict[self.name] = []
     for lr in self.lrs.values() :
       sdict[self.name].append(lr.dump_dict())
+
 
   def load_with_asimov(self, filename : str, asimov_key : str = 'asimov') -> 'Raster' :
     """Loads the object data and Asimov information
@@ -536,6 +546,7 @@ class Raster(Serializable) :
     asimov_raster = Raster(asimov_key, llh=self.llh).load(filename)
     self.set_asimov(asimov_raster)
     return self
+
 
   def __str__(self) -> str :
     """Provides a description string for the object
