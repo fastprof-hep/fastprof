@@ -27,10 +27,12 @@ def make_parser() :
   parser.add_argument("input_files"              , type=str  , nargs=1          , help="Name of file containing the pyhf model")
   parser.add_argument("-o", "--output-file"      , type=str  , required=True    , help="Name of output file")
   parser.add_argument("-a", "--analysis"         , type=str  , default=''       , help="Name analysis to use [default: '', the first one]")
+  parser.add_argument("-p", "--pois"             , type=str  , default=''       , help="POIs to use, as poi1,poi2... [default: '', to use all POIs present]")
   parser.add_argument(      "--markup"           , type=str  , default='json'   , help="Output markup flavor (supported : 'json', 'yaml')")
   parser.add_argument("-s", "--sym-same-sign"    , action="store_true"          , help="For same-sign impacts, use the average of impacts (and do not warn)")
   parser.add_argument("-v", "--verbosity"        , type=int  , default=0        , help="Verbosity level")
   return parser
+
 
 def run(argv = None) :
   """
@@ -78,8 +80,12 @@ def run(argv = None) :
   llh_datas = { d['name'] : d for d in hs3['data']          if d['name'] in datas_to_dists }
 
   analysis_pois = set(analysis['parameters_of_interest'])
+  user_pois = {}
+  if options.pois != '' :
+    user_poi_specs = options.pois.replace(' ', '').replace('\n', '').split(',')
+    user_pois = [ par for par in analysis_pois if any([ re.fullmatch(spec, par) for spec in user_poi_specs ]) ]
   try:
-    nominal_values = [ s for s in hs3['parameter_points'] if s['name'] == 'NominalParamValues' or s['name'] == 'default_values' ][0]['parameters']
+    nominal_values = [ s['parameters'] for s in hs3['parameter_points'] if s['name'] == 'NominalParamValues' or s['name'] == 'default_values' ][0]
   except Exception :
     raise KeyError("ERROR: Could not find list of parameter nominal values. Looked for 'NominalParamValues' or 'default_values' in 'parameter_points', but neither is present.")
   nominal_pars = {}
@@ -92,6 +98,16 @@ def run(argv = None) :
     spec['value'] = par['value'] if 'value' in par else None
     nominal_pars[par['name']] = spec
 
+  # Sometimes values are not given in default_values but are present in init_pars, so copy over from there as needed
+  init_values = [ s['parameters'] for s in hs3['parameter_points'] if s['name'] == 'init_pars' ]
+  if len(init_values) > 0 :
+    for par in init_values[0] :
+      if par['name'] not in nominal_pars :
+        nominal_pars[par['name']] = { 'name' : par['name'], 'value' : None, 'const' : None, 'max' : None, 'min' : None }
+      if nominal_pars[par['name']]['value'] is None :
+        nominal_pars[par['name']]['value'] = par['value']
+        nominal_pars[par['name']]['const'] = par['const']
+
   pois = {}
   nps = {}
   auxs = {} # the ones we need
@@ -99,15 +115,16 @@ def run(argv = None) :
   channels = []
 
   for par in poi_domain :
-    if par['name'] not in analysis_pois : continue
-    min_value = par['min'] if 'min' in par else nominal_pars[par['name']]['min']
-    max_value = par['max'] if 'max' in par else nominal_pars[par['name']]['max']
+    if par['name'] not in analysis_pois or (user_pois != {} and par['name'] not in user_pois) : continue
+    min_value = par['min'] if 'min' in par else nominal_pars[par['name']]['min'] if par['name'] in nominal_pars else -np.inf
+    max_value = par['max'] if 'max' in par else nominal_pars[par['name']]['max'] if par['name'] in nominal_pars else +np.inf
     pois[par['name']] = { 'name' : par['name'], 'min_value' : min_value, 'max_value' : max_value, 'initial_value' : nominal_pars[par['name']]['value'] }
   for par in aux_domain :
-    range_min = par['min'] if 'min' in par else nominal_pars[par['name']]['min']
-    range_max = par['max'] if 'max' in par else nominal_pars[par['name']]['max']
+    range_min = par['min'] if 'min' in par else nominal_pars[par['name']]['min'] if par['name'] in nominal_pars else -np.inf
+    range_max = par['max'] if 'max' in par else nominal_pars[par['name']]['max'] if par['name'] in nominal_pars else +np.inf
     hs3_auxs[par['name']] = { 'name' : par['name'], 'min' : range_min, 'max' : range_max }
   for par in np_domain :
+    if par['name'] in analysis_pois : continue # shouldn't happen, but does
     if nominal_pars[par['name']]['const']  : continue
     np_spec = { 'name' : par['name'] }
     np_spec['nominal_value'] = nominal_pars[par['name']]['value']
@@ -121,9 +138,15 @@ def run(argv = None) :
     if len(axes) > 1 :
       raise ValueError('No support (yet) for unrolling bins in more than one dimension')
     binning = axes[0]
-    if binning['nbins'] == 1 : return { 'obs': binning['name'], 'bins' : None }
-    bin_edges = np.linspace(binning['min'], binning['max'], binning['nbins'] + 1, endpoint = True)
-    return { 'obs' : binning['name'], 'bins' : [ { 'lo_edge' : bin_edges[i], 'hi_edge' : bin_edges[i+1] } for i in range(0, len(bin_edges) - 1) ] }
+    if 'edges' in binning :
+      binning['nbins'] = len(binning['edges']) - 1
+    elif 'nbins' in binning and 'min' in binning and 'max' in binning :
+      binning['edges'] = np.linspace(binning['min'], binning['max'], binning['nbins'] + 1, endpoint = True)
+    elif binning['nbins'] == 1 :
+      return { 'obs': binning['name'], 'bins' : None }
+    else :
+      raise KeyError(f'Invalid binning {str(binning)}')
+    return { 'obs' : binning['name'], 'bins' : [ { 'lo_edge' : binning['edges'][i], 'hi_edge' : binning['edges'][i+1] } for i in range(0, len(binning['edges']) - 1) ] }
 
   def compute_symmetric_impact(channel, sample, index, modifier, imp) :
     # Symmetric case : { "+1" : -0.2, "-1" : +0.4 } ==> -0.3
@@ -169,15 +192,18 @@ def run(argv = None) :
         aux = dist['mean']
         # print(f"Warning: constraint '{constraint_name}' reverses the roles of the NP ({par}) and the aux. obs. ({aux}).")
       if aux not in auxs : auxs[aux] = hs3_auxs[aux]
-      add_gaussian(par, aux, dist['sigma'], constraint_name, use_normal)
-      return True
+      return add_gaussian(par, aux, dist['sigma'], constraint_name, use_normal)
     raise ValueError(f"Constraint '{constraint_name}' is of unsupported type '{dist['type']}'.")
 
 
   def add_gaussian(par_name, aux_name, sigma, constraint_name = None, use_normal : bool = False) :
     if constraint_name is None : constraint_name = aux_name
-    if par_name not in nps  : raise KeyError(f"Constraint '{constraint_name}' applied to unknown NP '{par_name}'.")
-    if aux_name not in auxs : raise KeyError(f"Constraint '{constraint_name}' uses unknown aux. obs. '{aux_name}'.")
+    if par_name not in nps  :
+      print(f"Warning: skipping constraint '{constraint_name}' applied to unknown NP '{par_name}'.")
+      return False
+    if aux_name not in auxs :
+      print(f"Warning: skipping constraint '{constraint_name}' uses unknown aux. obs. '{aux_name}'.")
+      return False
     if nps[par_name]['constraint_name'] is not None :
       if nps[par_name]['constraint_name'] != constraint_name :
         print(f"Warning: parameter ''{par_name}' has multiple constraints, keeping the first one ({nps[par_name]['constraint_name']}).")
@@ -216,11 +242,12 @@ def run(argv = None) :
         for modifier in hs3_sample['modifiers'] :
           if modifier['type'] == 'normfactor' :
             par = modifier['parameter']
+            if par not in pois and par not in nps : continue
             if nominal_pars[par]['const'] :
               sample['nominal_yields'] = [ y*nominal_pars[par]['value'] for y in sample['nominal_yields'] ]
             else :
               if 'norm' in sample :
-                raise ValueError(f"Sample {sample['name']} has multiple normfactors, {sample['norm']}, {par}, etc. This is not supported yet, aborting.")
+                print(f"Warning: Sample {sample['name']} has multiple normfactors, {sample['norm']}, {par}, etc. Using {par} for now.")
               sample['norm'] = par
           elif modifier['type'] == 'normsys' :
             # See the pyhf introduction ("Modifiers and constraints" table, and equation above).
@@ -232,17 +259,16 @@ def run(argv = None) :
             if options.verbosity > 2 :
               print(f'  Parameter {modifier['name']} of type {modifier['type']} : impact_up = {modifier['data']['hi']} -> {impact[0]['+1']}')
               print(f'            {modifier['name']} of type {modifier['type']} : impact_dn = {modifier['data']['lo']} -> {impact[0]['-1']}')
-            add_impact(channel, sample, modifier['parameter'], impact)
-            add_constraint(modifier, use_normal=True)
+            if add_constraint(modifier, use_normal=True) : add_impact(channel, sample, modifier['parameter'], impact)
           elif modifier['type'] == 'histosys' :
             # See the pyhf introduction ("Modifiers and constraints" table, and equation above).
             # 'histosys' is the "Correlated Shape" case which defines an additive bin-by-bin correction, correlated across all bins.
             # So we just need to take the additive corrections for each bin, divie by the nominal bin contents to get an impact, subtract 1 and symmetrize.
             # In HS3, this again comes from the modifier itself ('data' block) so this is trivial
             # The associated constraint is again just a normal.
-            impact = [ { "+1" : hi/y - 1, "-1" : lo/y - 1 } for y, hi, lo in zip(nominal_yields,
-                                                                                 modifier['data']['hi']['contents'],
-                                                                                 modifier['data']['lo']['contents']) ]
+            impact = [ { "+1" : hi/y - 1, "-1" : lo/y - 1 } if y != 0 else { "+1" : 0, "-1" : 0 } \
+                       for y, hi, lo in zip(nominal_yields, modifier['data']['hi']['contents'], modifier['data']['lo']['contents']) ]
+
             if options.verbosity > 2 :
               print(f'  Parameter {modifier['name']} of type {modifier['type']} :')
               print(f'    vars_up = {modifier['data']['hi']['contents']}')
@@ -251,8 +277,7 @@ def run(argv = None) :
               print('     -->')
               print(f'    impacts_up = {[ i['+1'] for i in impact ]}')
               print(f'    impacts_dn = {[ i['-1'] for i in impact ]}')
-            add_impact(channel, sample, modifier['parameter'], impact)
-            add_constraint(modifier, use_normal=True)
+            if add_constraint(modifier, use_normal=True) : add_impact(channel, sample, modifier['parameter'], impact)
           elif modifier['type'] == 'shapesys' :
             # See the pyhf introduction ("Modifiers and constraints" table, and equation above).
             # 'shapesys' is the "Uncorrelated Shape" case which defines a multiplicative modifier separately for each bin. So we need a separate NP in each bin b.
@@ -272,12 +297,11 @@ def run(argv = None) :
                            "-1" : -sigma if b == b2 else 0 } for b2 in range(0, len(nominal_yields)) ]
               if options.verbosity > 2 :
                 print(f'  Parameter {par_name} of type {modifier['type']} : impact = {sigma} on bin {b}')
-              add_impact(channel, sample, par_name, impact)
               aux_name = 'aux_' + par_name
               if aux_name not in auxs :
                 auxs[aux_name] = { 'name' : aux_name, 'min' : None, 'max' : None }
                 nominal_pars[aux_name] = nominal_pars[par_name]
-              add_gaussian(par_name, aux_name, sigma = 1)
+              if add_gaussian(par_name, aux_name, sigma = 1) : add_impact(channel, sample, par_name, impact)
           elif modifier['type'] == 'staterror' :
             # See the pyhf introduction ("Modifiers and constraints" table, and equation above).
             # 'staterror' is the "MC Stat. Uncertainty" case which defines a multiplicative modifier separately for each bin.
@@ -294,7 +318,7 @@ def run(argv = None) :
             if modifier['constraint_type'] != 'Poisson' :
               print(f"Warning: staterror modifier '{modifier['name']}' has a non-Poisson constraint type '{modifier['constraint_type']}', conversion to SLLS may not work.")
             for b, par_name in enumerate(modifier['parameters']) :
-              tau_par_guesses = [ nom_par for nom_par in nominal_pars if re.match('nom.*' + par_name, nom_par) and nominal_pars[nom_par]['value'] is not None ]
+              tau_par_guesses = [ nom_par for nom_par in nominal_pars if re.fullmatch('nom.*' + par_name, nom_par) and nominal_pars[nom_par]['value'] is not None ]
               if len(tau_par_guesses) == 0 :
                 print(f"Warning: ignoring staterror modifier '{par_name}' since no suitable uncertainty value was found in the model.")
                 continue
@@ -306,12 +330,11 @@ def run(argv = None) :
                            "-1" : -sigma if b == b2 else 0 } for b2 in range(0, len(nominal_yields)) ]
               if options.verbosity > 2 :
                 print(f'  Parameter {par_name} of type {modifier['type']} : impact = {sigma} on bin {b}')
-              add_impact(channel, sample, par_name, impact)
               aux_name = 'aux_' + par_name
               if aux_name not in auxs :
                 auxs[aux_name] = { 'name' : aux_name, 'min' : None, 'max' : None }
                 nominal_pars[aux_name] = nominal_pars[par_name]
-              add_gaussian(par_name, 'aux_' + par_name, sigma = 1)
+              if add_gaussian(par_name, 'aux_' + par_name, sigma = 1) : add_impact(channel, sample, par_name, impact)
           else :
             raise ValueError(f"Unknown modifier type '{modifier['type']}' in channel '{hs3_channel['name']}'.")
           if options.verbosity > 3 : print(sample)
