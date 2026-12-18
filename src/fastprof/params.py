@@ -193,6 +193,7 @@ class ModelNP(Serializable) :
     self.constraint = constraint
     self.aux_obs = aux_obs
 
+
   def is_free(self) -> bool :
     """Returns if an NP is free (unconstrained) or constrained by an aux. obs.
 
@@ -200,6 +201,7 @@ class ModelNP(Serializable) :
          bool: True for a free parameter, False for a constrained one
     """
     return self.constraint is None
+
 
   def unscaled_value(self, scaled_value : float) -> float :
     """Returns the unscaled value of a NP, for a given scaled value
@@ -213,6 +215,7 @@ class ModelNP(Serializable) :
     """
     return self.nominal_value + scaled_value*self.variation
 
+
   def scaled_value(self, unscaled_value : float) -> float :
     """Returns the scaled value of a NP, for a given unscaled value
 
@@ -225,6 +228,20 @@ class ModelNP(Serializable) :
     """
     return (unscaled_value - self.nominal_value)/self.variation
 
+
+  def unscaled_error(self, scaled_error : float) -> float :
+    """Returns the unscaled error of a NP
+
+      See the class description (:class:`ModelNP`) for an explanation of scaled vs. unscaled.
+
+      Args:
+        scaled_error: the scaled value of the NP
+      Returns:
+        the corresponding unscaled error
+    """
+    return scaled_error*self.variation
+
+
   def scaled_constraint(self) -> float :
     """Returns the scaled value of the NP constraint
 
@@ -234,6 +251,7 @@ class ModelNP(Serializable) :
         the scaled constraint value
     """
     return self.constraint/self.variation
+
 
   def generate_aux(self, value : float) -> float :
     """Randomly generate an aux. obs value for this NP
@@ -249,6 +267,7 @@ class ModelNP(Serializable) :
     if self.constraint is None : return 0
     return np.random.normal(value, self.constraint)
 
+
   def __str__(self) -> str :
     """Return a description string
 
@@ -256,6 +275,7 @@ class ModelNP(Serializable) :
         The object description
     """
     return 'NP ' + self.string_repr(verbosity = 1)
+
 
   def string_repr(self, verbosity : int = 1, pre_indent : str = '', indent : str = '   ') -> str :
     """Return a string representation of the object
@@ -282,6 +302,7 @@ class ModelNP(Serializable) :
       rep += '\n%sdescription = %s' % self.description if self.description is not None else ''
     return rep
 
+
   def load_dict(self, sdict) :
     """Load object information from a dictionary of markup data
 
@@ -304,6 +325,7 @@ class ModelNP(Serializable) :
     else :
       self.aux_obs = None
     return self
+
 
   def fill_dict(self, sdict) :
     """Save information to a dictionary of markup data
