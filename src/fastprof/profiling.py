@@ -625,7 +625,8 @@ class ProfileLikelihood (Likelihood) :
     hypo = Parameters(self.check_pois(self.poi_dict(poi_values), array_output=True), None, pois=self.model.pois, nps=self.model.nps)
     self.prof_nll = self.prof.profile_nll(hypo)
     with np.errstate(all='ignore') : np_errs =  1/np.sqrt(np.diag(self.prof.p)) # p is actually p+Γ, see pq_einsum documentation.
-    self.nps = { par : { 'value' : self.prof.min_pars[par], 'error' : np_errs[i] } for i, par in enumerate(self.model.nps) }
+    self.nps = { par.name : { 'value' : par.unscaled_value(self.prof.min_pars[par.name]),
+                              'error' : par.unscaled_error(np_errs[i]) } for i, par in enumerate(self.model.nps.values()) }
     return self.prof.min_pars
 
 
