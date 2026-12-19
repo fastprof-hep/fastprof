@@ -288,7 +288,7 @@ class Profiler :
          Hessian matrix of the negative log-likelihood wrt the POIs.
     """
     full_hess = self.full_hessian(hypo)
-    return np.linalg.inv(np.linalg.inv(full_hess)[:self.model.npois,:self.model.npois])
+    return np.linalg.inv(np.linalg.inv(full_hess)[:self.data.model.npois,:self.data.model.npois])
 
 
   def full_hessian(self, min_pars) -> np.ndarray :
@@ -801,7 +801,7 @@ class ProfileLikelihood (Likelihood) :
 
 
   def hessian(self, poi_values : np.ndarray) -> np.ndarray :
-    return self.prof.hessian(min_pars)
+    return self.prof.hessian(self.profile_nps(poi_values))
 
 
   def generate(self, poi_values : dict) -> 'ProfileLikelihood' :
