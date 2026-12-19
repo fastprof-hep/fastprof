@@ -208,15 +208,20 @@ class Profiler :
     return np.dot(dNdth, dth)
 
 
-
-  def hessian(self, hypo : Parameters) -> np.ndarray :
+  def hessian_direct(self, hypo : Parameters) -> np.ndarray :
     """Return the Hessian matrix of the negative log-likelihood wrt the POIs
 
       Output format: 2D np.ndarray of size `npois` x `npois`.
 
+      This is a direct computation at the profiled NP values, using the
+      derivatives of the profiled NPs wrt the POIs.
+
+      This is equivalent to the hessian function below, but more complicated and less easy
+      to debug so left here only for reference. Swapping it in for hessian below should not
+      change any results.
+
       Args:
          hypo : parameter values at which to compute the likelihood
-         data : observed dataset for which to compute the likelihood
       Returns:
          Hessian matrix of the negative log-likelihood wrt the POIs.
     """
@@ -270,7 +275,91 @@ class Profiler :
     return hess_p + hess_g
 
 
-  def np_hessian(self, hypo : Parameters) -> np.ndarray :
+  def hessian(self, hypo : Parameters) -> np.ndarray :
+    """Return the Hessian matrix of the negative log-likelihood wrt the POIs
+
+      Output format: 2D np.ndarray of size `npois` x `npois`.
+
+      This is a computation using the full Hessian in POIs and NPs
+
+      Args:
+         hypo : parameter values at which to compute the likelihood
+      Returns:
+         Hessian matrix of the negative log-likelihood wrt the POIs.
+    """
+    full_hess = self.full_hessian(hypo)
+    return np.linalg.inv(np.linalg.inv(full_hess)[:self.model.npois,:self.model.npois])
+
+
+  def full_hessian(self, min_pars) -> np.ndarray :
+    """Return the full Hessian matrix of the negative log-likelihood wrt the POIs and NPs
+
+      Output format: 2D np.ndarray of size (`npois` + `nnps`) x (`npois` + `nnps`).
+
+      This puts together 4 blocks for the POI-POI, POI-NP,NP-POI and NP-NP
+      Hessians.
+
+      Args:
+         hypo : parameter values at which to compute the likelihood
+      Returns:
+         Hessian matrix of the negative log-likelihood wrt the POIs and NPs
+    """
+    hess_pp = self.poi_poi_hessian(min_pars)
+    hess_nn = self.np_np_hessian(min_pars)
+    hess_pn = self.poi_np_hessian(min_pars)
+    return np.block([[hess_pp, hess_pn],[hess_pn.T, hess_nn]])
+
+
+  def poi_poi_hessian(self, hypo : Parameters) -> np.ndarray :
+    """Return the Hessian matrix of the negative log-likelihood wrt the POIs
+
+      Output format: 2D np.ndarray of size `npois` x `npois`.
+
+      This is just the second derivative of the log-likelihood wrt the POIs,
+      ignoring the NPs. It therefore does not require the derivatives of the profiled
+      values wrt the POIs. However to get the full uncertainty on the POIs one needs
+      to complement this with POI-NP and NP-NP blocks to get the full Hessian (see above)
+
+      Args:
+         hypo : parameter values at which to compute the likelihood
+      Returns:
+         Hessian matrix of the negative log-likelihood wrt the POIs.
+    """
+    # The derivative of the NLL is a sum of Poisson and Gaussian terms
+    # For Poisson , dNLL/(dmu_a dmu_b) = sum_i ( H^(a,b)_i - n_i*( H^(a,b)_i - G^(a)_i*G^(b)_i ))
+    # For Gaussian, dNLL/(dmu_a dmu_b) = sum_i ( H^(a,b)_i H_ij (N_j - n_j) + G^(a)_i H_ij G^(b)_j ))
+    # Where N_i the nexp and n_i the observed counts, H_ij is the inverse comvariance of Gaussian bins,
+    # G^(a)_i is the derivative of N_i wrt POI a and H^(a,b)_i its the derivative wrt POIS a and b.
+    model = self.data.model
+    reals = model.reals()
+    real_vals = model.real_vals(hypo)
+    n_noms = model.n_exp(hypo) # shape = (n_samples, n_bins)
+    n_tots = n_noms.sum(axis=0)  # shape = (n_bins)
+    hess_p = None
+    hess_g = None
+    grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
+    grad_poi_g = self.grad_poi(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
+    n_tots_p = self.slice_bins(n_tots, 'p')
+    n_tots_g = self.slice_bins(n_tots, 'g')
+    if model.nbins_poisson > 0 :
+      counts_p = self.slice_bins(self.data.counts, 'p')
+      rel_grad_p = self.rel_qty(grad_poi_p, n_tots_p)  # shape = (n_bins, n_pois)
+      hess_pois_p = self.hess_pois(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois, n_pois)
+      rel_hess_pois_p  = self.rel_qty(hess_pois_p, n_tots_p)  # shape = (n_bins, n_pois, n_pois)
+      hess_p  = hess_pois_p.sum(axis=0)
+      hess_p -= np.einsum('iab,i->ab', rel_hess_pois_p, counts_p, optimize=self.optimize_einsum)
+      hess_p += np.einsum('ia,ib,i->ab', rel_grad_p, rel_grad_p, counts_p, optimize=self.optimize_einsum)
+    if model.nbins_gaussian > 0 :
+      counts_g = self.slice_bins(self.data.counts, 'g')
+      hess_pois_g = self.hess_pois(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois, n_pois)
+      hess_g  = np.einsum('iab,ij,j->ab', hess_pois_g, model.poi_hessian, n_tots_g - counts_g, optimize=self.optimize_einsum)
+      hess_g += np.einsum('ia,ij,jb->ab', grad_poi_g, model.poi_hessian, grad_poi_g, optimize=self.optimize_einsum)
+      if hess_p is None : return hess_g
+    if hess_g is None : return hess_p
+    return hess_p + hess_g
+
+
+  def np_np_hessian(self, hypo : Parameters) -> np.ndarray :
     """Return the Hessian matrix of the negative log-likelihood wrt the NPs
 
       Output format: 2D np.ndarray of size `nnps` x `nnps`.
@@ -282,6 +371,38 @@ class Profiler :
     """
     p, q = self.pq_einsum(hypo)
     return p # This is actually P+Γ, see documentation of pq_einsum
+
+
+  def poi_np_hessian(self, hypo : Parameters) -> np.ndarray :
+    """Return the off-diagonal POI-NP block of the Hessian matrix of the negative log-likelihood
+
+      Output format: 2D np.ndarray of size `npois` x `nnps`.
+
+      Args:
+         hypo : parameter values at which to compute the likelihood
+      Returns:
+         POI-NP block of the Hessian matrix of the negative log-likelihood
+    """
+    model = self.data.model
+    reals = model.reals()
+    real_vals = model.real_vals(hypo)
+    n_noms = model.n_exp(hypo) # shape = (n_samples, n_bins)
+    n_tots = n_noms.sum(axis=0)  # shape = (n_bins)
+    impacts = model.impacts
+    grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
+    grad_poi_g = self.grad_poi(hypo, reals, real_vals, 'g')  # shape = (n_bins, n_pois)
+    hess_poi_np_p = self.hess_poi_np(reals, real_vals, 'p')  # shape = (n_bins, n_nps, n_pois)
+    hess_poi_np_g = self.hess_poi_np(reals, real_vals, 'g')  # shape = (n_bins, n_nps, n_pois)
+    n_noms_p = self.slice_bins(n_noms, 'p', axis=1)
+    n_noms_g = self.slice_bins(n_noms, 'g', axis=1)
+    n_tots_p = self.slice_bins(n_tots, 'p')
+    n_tots_g = self.slice_bins(n_tots, 'g')
+    rel_noms_p = np.divide(n_noms_p, n_tots_p[None,:], out=np.zeros_like(n_noms_p), where=n_tots_p[None,:]!=0)
+    delta_noms_p = np.einsum('ki,kip->ip', rel_noms_p, self.slice_bins(impacts, 'p', axis=1), optimize=self.optimize_einsum)
+    delta_n_noms_g = np.einsum('ki,kip->ip', n_noms_g, self.slice_bins(impacts, 'g', axis=1), optimize=self.optimize_einsum)
+    dp, dq = self.grad_pq(grad_poi_p, hess_poi_np_p, delta_noms_p, n_noms_p,
+                          grad_poi_g, hess_poi_np_g, delta_n_noms_g, impacts)
+    return -dq.T
 
 
   def slice_bins(self, qty : np.ndarray, channel_type, axis = 0) :
@@ -484,22 +605,29 @@ class Profiler :
       Returns:
          Values of dtheta/dPOI (shape `n_nps x n_pois`)
     """
-    model = self.data.model
+    (dp, dq) = self.grad_pq(grads_p, hess_poi_nps_p, delta_noms_p, n_noms_p,
+                            grads_g, hess_poi_nps_g, delta_n_noms_g, impacts)
+    dpth = np.einsum('pqa,q->pa', dp, theta_hat, optimize=self.optimize_einsum)  # shape (n_nps, n_pois)
+    dth = scipy.linalg.solve(self.p, -dpth + dq, assume_a='sym')
+    return dth
+
+
+  def grad_pq(self, grads_p : np.ndarray, hess_poi_nps_p : np.ndarray, delta_noms_p : np.ndarray, n_noms_p : np.ndarray,
+                    grads_g : np.ndarray, hess_poi_nps_g : np.ndarray, delta_n_noms_g : np.ndarray,
+                    impacts : np.ndarray) -> (np.ndarray, np.ndarray) :
     (dp, dq) = (None, None)
-    if model.nbins_poisson > 0 :
+    if self.data.model.nbins_poisson > 0 :
       counts_p = self.slice_bins(self.data.counts, 'p')
-      impacts_p = self.slice_bins(impacts, 'p', 1)
       (dp, dq) = self.grad_pq_poisson(grads_p, hess_poi_nps_p, delta_noms_p, n_noms_p, counts_p)
-    if model.nbins_gaussian > 0 :
+    if self.data.model.nbins_gaussian > 0 :
+      counts_g = self.slice_bins(self.data.counts, 'g')
       impacts_g = self.slice_bins(impacts, 'g', 1)
       (dp_g, dq_g) = self.grad_pq_gaussian(grads_g, hess_poi_nps_g, impacts_g, delta_n_noms_g, counts_g)
       if dp is None :
         (dp, dq) = (dp_g, dq_g)
       else :
         (dp, dq) = (dp + dp_g, dq + dq_g)
-    dpth = np.einsum('pqa,q->pa', dp, theta_hat, optimize=self.optimize_einsum)  # shape (n_nps, n_pois)
-    dth = scipy.linalg.solve(self.p, -dpth + dq, assume_a='sym')
-    return dth
+    return (dp, dq)
 
 
   def grad_pq_poisson(self, grads : np.ndarray, hess_poi_nps : np.ndarray, delta_noms : np.ndarray, n_noms : np.ndarray, counts : np.ndarray) -> (np.ndarray, np.ndarray) :
@@ -605,9 +733,11 @@ class ProfileLikelihood (Likelihood) :
     self.prof = Profiler(self.data, verbosity=self.verbosity)
     self.pois = { poi.name : poi for poi in data.model.pois.values() }
     self.nps = { par.name : { 'value' : par.nominal_value, 'error' : None } for par in data.model.nps.values() }
+    self.nps_set = False
 
 
   def np_values(self) -> dict :
+    self.set_nps()
     return self.nps
 
 
@@ -624,10 +754,27 @@ class ProfileLikelihood (Likelihood) :
     """
     hypo = Parameters(self.check_pois(self.poi_dict(poi_values), array_output=True), None, pois=self.model.pois, nps=self.model.nps)
     self.prof_nll = self.prof.profile_nll(hypo)
-    with np.errstate(all='ignore') : np_errs =  1/np.sqrt(np.diag(self.prof.p)) # p is actually p+Γ, see pq_einsum documentation.
-    self.nps = { par.name : { 'value' : par.unscaled_value(self.prof.min_pars[par.name]),
-                              'error' : par.unscaled_error(np_errs[i]) } for i, par in enumerate(self.model.nps.values()) }
+    self.nps_set = False
     return self.prof.min_pars
+
+
+  def set_nps(self) :
+    """Sets the uncertainties on the NPs
+      Returns:
+        True if the errors are correctly set, False if not
+    """
+    if self.nps_set : return True
+    if self.prof.min_pars is None : return False
+    hess = self.prof.full_hessian(self.prof.min_pars)
+    try :
+      np_errs = np.sqrt(np.diag(np.linalg.inv(hess))[self.model.npois:])
+    except :
+      np_errs = np.array( [ np.nan ] * self.model.nnps )
+    for i, par in enumerate(self.model.nps.values()) :
+      self.nps[par.name]['value'] = par.unscaled_value(self.prof.min_pars[par.name])
+      self.nps[par.name]['error'] = np_errs[i]
+    self.nps_set = True
+    return True
 
 
   def eval_nll(self, poi_values : np.ndarray) -> float :
@@ -654,7 +801,7 @@ class ProfileLikelihood (Likelihood) :
 
 
   def hessian(self, poi_values : np.ndarray) -> np.ndarray :
-    return self.prof.hessian(self.profile_nps(poi_values))
+    return self.prof.hessian(min_pars)
 
 
   def generate(self, poi_values : dict) -> 'ProfileLikelihood' :
