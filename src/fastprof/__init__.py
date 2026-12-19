@@ -18,7 +18,7 @@ from .plot_tools      import PlotNPs, PlotPOIs, PlotParams, PlotImpacts, PlotBan
 from .scans           import UpperLimitScan, PLRScan1D, PLRScan2D, NPScan
 
 import numpy as np
-np.set_printoptions(linewidth=200, precision=4, suppress=True, floatmode='maxprec')
+np.set_printoptions(linewidth=200, precision=4, suppress=True, floatmode='maxprec', threshold=1000)
 
 import matplotlib.pyplot as plt
 plt.ion()
