@@ -9,9 +9,10 @@
 import numpy as np
 import json, yaml
 from abc import abstractmethod
-from inspect import signature
+from inspect import signature, getfullargspec
 
 from .base import Serializable
+from .expressions import Expression, Number, SingleParameter
 
 # -------------------------------------------------------------------------
 class POI (Serializable) :
@@ -360,7 +361,9 @@ class ReparamLikelihood (Likelihood) :
     name          (str)   : the name of the likelihood function
     new_pois      (dict)  : the dict of POI objects for the reparameterized likelihood
     llh           (Likelihood) : the original likelihood
-    reparam       (function) : the function mapping the new POIs to the original ones
+    reparam_eval  (function) : the function mapping the new POIs to the original ones. Returns a dict { old_poi : new_value } of size n_old
+    reparam_grad  (function) : the function mapping the new POIs to the original ones. Returns a 2D array of size n_old x n_new
+    reparam_hess  (function) : the function mapping the new POIs to the original ones. Returns a 3D array of size n_old x n_new x n_new
     description   (str)   : a description string for the object
  """
 
@@ -374,20 +377,20 @@ class ReparamLikelihood (Likelihood) :
     """
     super().__init__(name, new_pois, description, verbosity)
     self.llh = llh
-    if list(signature(reparam_eval).parameters.keys()) != list(self.pois.keys()) :
+    if list(signature(reparam_eval).parameters.keys()) != list(self.pois.keys()) and getfullargspec(reparam_eval).varkw is None :
       raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization eval function {reparam_eval}, {list(signature(reparam_eval).parameters.keys())}.")
     initial_eval = reparam_eval(**{ par.name : par.initial_value for par in self.pois.values() })
     llh.check_pois(initial_eval) # raises an exception if there is a mismatch with the llh POIs
     self.reparam_eval = reparam_eval
     if reparam_grad is not None :
-      if list(signature(reparam_grad).parameters.keys()) != list(self.pois.keys()) :
+      if list(signature(reparam_grad).parameters.keys()) != list(self.pois.keys()) and getfullargspec(reparam_grad).varkw is None :
         raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization gradient function {reparam_grad}, {list(signature(reparam_grad).parameters.keys())}.")
       initial_grad = np.array(reparam_grad(**{ par.name : par.initial_value for par in self.pois.values() }), dtype=float)
       if initial_grad.shape != (len(llh.pois), len(self.pois)) :
         raise KeyError(f"Cannot compute gradient of likelihood {llh.name} using function {reparam_grad} since the function produced a matrix of shape {initial_grad.shape} when the expected shape is {(len(llh.pois), len(self.pois))}.")
     self.reparam_grad = reparam_grad
     if reparam_hess is not None :
-      if list(signature(reparam_hess).parameters.keys()) != list(self.pois.keys()) :
+      if list(signature(reparam_hess).parameters.keys()) != list(self.pois.keys()) and getfullargspec(reparam_hess).varkw is None :
         raise KeyError(f"The list of POIs for likelihood {self.name}, {list(self.pois.keys())} does not match the signature of the reparameterization gradient function {reparam_hess}, {list(signature(reparam_hess).parameters.keys())}.")
       initial_hess = np.array(reparam_hess(**{ par.name : par.initial_value for par in self.pois.values() }), dtype=float)
       if initial_hess.shape != (len(llh.pois), len(self.pois), len(self.pois)) :
@@ -402,11 +405,11 @@ class ReparamLikelihood (Likelihood) :
   def eval_nll(self, poi_values : np.ndarray) -> float :
     """Conpute the -log L value
       Args:
-        poi_values : array of POI values
+        poi_values : array or dict of POI values
     """
-    if isinstance(poi_values, np.ndarray) :
+    if isinstance(poi_values, np.ndarray) : # array case
       pval = self.reparam_eval( *poi_values)
-    else :
+    else : # dict case
       pval = self.reparam_eval(**poi_values)
     nll = self.llh.eval_nll(pval)
     return nll
@@ -455,3 +458,36 @@ class ReparamLikelihood (Likelihood) :
     """
     print(f'WARNING: saving only the base likelihood of reparameterized likelihood {self.name}, not the reparameterization.')
     self.llh.save(filename, flavor)
+
+
+def reparam_llh(llh : Likelihood, new_pois : dict, reparameterization : dict,
+            name : str = 'reparam', description : str = None, verbosity : int = 0) -> ReparamLikelihood :
+  """Utility function to create a reparameterized likelihood from a set of expressions
+
+    For each of the old POIs, an expression should be provided, deriving from `Expression`.
+    This allows to evaluate the old POIs in terms of the new, and also provides
+    gradient and Hessian computations.
+
+    Args
+      llh: the base likelihood
+      new_pois: the set of new POIs
+      reparameterization: expressions for the old POIs in terms of the new POIs
+      name: an optional name string for the output likelihood
+      description: and optional description string for the output likelihood
+      verbosity: an optional verbosity level for the output likelihood
+  """
+  old_pois = reparameterization.keys()
+  reals = { par : SingleParameter(par) for par in new_pois }
+  for par in old_pois :
+    if isinstance(reparameterization[par], (float, int)) : reparameterization[par] = Number(str(reparameterization[par]), reparameterization[par])
+    if isinstance(reparameterization[par], str) : reparameterization[par] = SingleParameter(reparameterization[par])
+  def reparam_eval(*new_pois_args, **new_pois_kw) :
+    real_vals = { par : new_pois_args[i] for i, par in enumerate(new_pois) } if new_pois_kw == {} else new_pois_kw
+    return { par : reparameterization[par].value(real_vals) for par in old_pois }
+  def reparam_grad(*new_pois_args, **new_pois_kw) :
+    real_vals = { par : new_pois_args[i] for i, par in enumerate(new_pois) } if new_pois_kw == {} else new_pois_kw
+    return np.stack([ reparameterization[par].gradient(new_pois, reals, real_vals) for par in old_pois ])
+  def reparam_hess(*new_pois_args, **new_pois_kw) :
+    real_vals = { par : new_pois_args[i] for i, par in enumerate(new_pois) } if new_pois_kw == {} else new_pois_kw
+    return np.stack([ reparameterization[par].hessian(new_pois, reals, real_vals) for par in old_pois ])
+  return ReparamLikelihood(name, llh, new_pois, reparam_eval, reparam_grad, reparam_hess, description, verbosity)

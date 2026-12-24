@@ -1,5 +1,5 @@
 from .base            import Serializable, POIValues
-from .likelihood      import POI, Likelihood, ReparamLikelihood
+from .likelihood      import POI, Likelihood, ReparamLikelihood, reparam_llh
 from .params          import ModelNP, ModelAux, Parameters
 from .expressions     import Expression, Number, SingleParameter, LinearCombination, ProductRatio, Formula, Exponential
 from .norms           import Norm, FixedNorm, ExpressionNorm

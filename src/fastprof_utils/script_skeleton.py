@@ -1,4 +1,4 @@
-from fastprof import Parameters, Model, Data, OptiMinimizer, Profiler, Raster, ParBound, POI, ProfileLikelihood, ReparamLikelihood
+from fastprof import Parameters, Model, Data, OptiMinimizer, Profiler, Raster, ParBound, POI, ProfileLikelihood, ReparamLikelihood, reparam_llh
 from fastprof_utils import process_setval_list, process_setvals, process_pois
 import importlib, os
 
@@ -77,12 +77,14 @@ def make_llh(options) :
   try :
     reparam_module = module_from_file('reparam', options.reparam)
     pois = read_pois(reparam_module.pois)
-    reparam_eval = reparam_module.parameterization
+    reparam      = reparam_module.parameterization
     reparam_grad = reparam_module.jacobian if hasattr(reparam_module, 'jacobian') else None
     reparam_hess = reparam_module.hessian  if hasattr(reparam_module, 'hessian' ) else None
+    if isinstance(reparam, dict) :
+      return reparam_llh(llh, pois, reparam, llh.name + "_reparam_expr", 'Reparameterization of ' + llh.name)
+    return ReparamLikelihood(llh.name + "_reparam", llh, pois, reparam, reparam_grad, reparam_hess, 'Reparameterization of ' + llh.name)
   except Exception as inst :
     raise ValueError(f'ERROR: cannot import reparameterization from module {options.reparam}, failed with exception {inst}')
-  return ReparamLikelihood(llh.name + "_reparam", llh, pois, reparam_eval, reparam_grad, reparam_hess, 'Reparameterization of ' + llh.name)
 
 
 def make_hypos(llh, options) :
