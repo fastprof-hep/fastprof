@@ -206,7 +206,9 @@ class Number(Expression) :
       Returns zeros in this case, since the expression is constant.
 
       Args:
-         real_vals : a dictionary of parameter name: value pairs
+        pars : expression parameters as a dictionary of { name: object } pairs
+        reals: sub-expressions as a dictionary of { name: object } pairs
+        real_vals: values of all reals and pars, as { name: value} pairs
       Returns:
          known gradient, in the form { par_name: dN/dpar }
     """
@@ -427,7 +429,7 @@ class LinearCombination(Expression) :
     Args:
       base_value: the nominal term added to the linear combination
       coeffs : dict specifying the parameters and coefficients of the 
-               linear combination, with entries of the form expr: coeff 
+               linear combination, with entries of the form expr_name (str) : coeff (float)
     """
     super().__init__(name)
     self.base_value = base_value
