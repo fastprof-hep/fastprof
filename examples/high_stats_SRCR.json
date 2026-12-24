@@ -1,0 +1,72 @@
+{
+   "model": {
+      "name": "twin_bins",
+      "POIs": [
+         {
+            "name": "xs_BSM",
+            "min_value": 0.0,
+            "max_value": 30,
+            "initial_value": 10.0
+         }
+      ],
+      "NPs": [
+         {
+            "name": "np_bkg",
+            "nominal_value": 50,
+            "variation": 10
+         }
+      ],
+      "channels": [
+         {
+            "name": "SR",
+            "type": "bin",
+            "samples": [
+               {
+                  "name": "Signal",
+                  "norm": "xs_BSM",
+                  "nominal_yields": 4
+               },
+               {
+                  "name": "Background",
+                  "norm": "np_bkg",
+                  "nominal_yields": 1
+               }
+            ]
+         },
+         {
+            "name": "CR",
+            "type": "bin",
+            "samples": [
+               {
+                  "name": "Background",
+                  "norm": "np_bkg",
+                  "nominal_yields": 20
+               }
+            ]
+        }
+      ]
+   },
+
+   "data": {
+      "channels": [
+         {
+            "name"  : "SR",
+            "counts": 110
+         },
+         {
+            "name"  : "CR",
+            "counts": 1200
+         }
+      ],
+      "aux_obs": [
+         {
+            "name": "aux_lumi",
+            "value": 0.0
+         },
+         {
+            "name": "aux_eff",
+            "value": 0.0
+         }
+      ]
+   }
+}
