@@ -1094,7 +1094,7 @@ class Data (Serializable) :
       try :
         channel = next(dict_channel for dict_channel in sdict['data']['channels'] if dict_channel['name'] == name)
       except:
-        raise ValueError(f"Channel '{name}' defined in model but provided in the data.")
+        raise ValueError(f"Channel '{name}' defined in model but was not provided in the dataset.")
       model_channel.load_dataset_dict(channel, self.counts[offset:offset + model_channel.nbins()])
       offset += model_channel.nbins()
     if 'aux_obs' in sdict['data'] :
