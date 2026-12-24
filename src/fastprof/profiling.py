@@ -766,13 +766,16 @@ class ProfileLikelihood (Likelihood) :
     if self.nps_set : return True
     if self.prof.min_pars is None : return False
     hess = self.prof.full_hessian(self.prof.min_pars)
+    print('njpb hess', hess)
+    print('njpb nprf', np.linalg.inv(hess[self.model.npois:,self.model.npois:]))
+    print('njpb prof', np.linalg.inv(hess)[self.model.npois:,self.model.npois:])
     try :
       np_errs = np.sqrt(np.diag(np.linalg.inv(hess))[self.model.npois:])
     except :
       np_errs = np.array( [ np.nan ] * self.model.nnps )
     for i, par in enumerate(self.model.nps.values()) :
       self.nps[par.name]['value'] = par.unscaled_value(self.prof.min_pars[par.name])
-      self.nps[par.name]['error'] = np_errs[i]
+      self.nps[par.name]['error'] = par.unscaled_error(np_errs[i])
     self.nps_set = True
     return True
 
