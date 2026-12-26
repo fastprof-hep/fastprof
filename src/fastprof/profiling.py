@@ -163,8 +163,7 @@ class Profiler :
       grad_poi_p = self.grad_poi(hypo, reals, real_vals, 'p')  # shape = (n_bins, n_pois)
       rel_grads_p = self.rel_qty(grad_poi_p, n_tots_p) # shape = (n_bins, n_pois)
       grad_p = grad_poi_p.sum(axis=0) - np.einsum('ia,i->a', rel_grads_p, counts_p)
-      # print('njpb grad', grad_p)
-      if exact : print('njpb corr', corr)
+      # if exact : print('njpb corr', corr)
       if self.verbosity > 2 :
         print('== Profiler: computing Poisson gradient for hypo :')
         print(hypo)
@@ -766,11 +765,9 @@ class ProfileLikelihood (Likelihood) :
     if self.nps_set : return True
     if self.prof.min_pars is None : return False
     hess = self.prof.full_hessian(self.prof.min_pars)
-    print('njpb hess', hess)
-    print('njpb nprf', np.linalg.inv(hess[self.model.npois:,self.model.npois:]))
-    print('njpb prof', np.linalg.inv(hess)[self.model.npois:,self.model.npois:])
     try :
-      np_errs = np.sqrt(np.diag(np.linalg.inv(hess))[self.model.npois:])
+      np_variances = np.diag(np.linalg.inv(hess))[self.model.npois:]
+      np_errs = np.sign(np_variances)*np.sqrt(np.abs(np_variances)) # report negative parabolic errors for negative variances
     except :
       np_errs = np.array( [ np.nan ] * self.model.nnps )
     for i, par in enumerate(self.model.nps.values()) :
