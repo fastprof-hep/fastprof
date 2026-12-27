@@ -242,6 +242,20 @@ class ModelNP(Serializable) :
     return scaled_error*self.variation
 
 
+  def scaled_error(self, unscaled_error : float) -> float :
+    """Returns the scaled error of a NP
+
+      See the class description (:class:`ModelNP`) for an explanation of scaled vs. unscaled.
+
+      Args:
+        unscaled_error: the scaled value of the NP
+      Returns:
+        the corresponding unscaled error
+    """
+    return unscaled_error/self.variation
+
+
+
   def scaled_constraint(self) -> float :
     """Returns the scaled value of the NP constraint
 

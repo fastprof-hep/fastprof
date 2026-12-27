@@ -777,11 +777,12 @@ class ProfileLikelihood (Likelihood) :
     """
     self.profile_nps(poi_values)
     full_hess = self.prof.full_hessian(self.prof.min_pars)
-    # Rescale uncertainties to unscaled NPs (not pulls)
+    # Rescale uncertainties to unscaled NPs (not pulls). But this is tricky:
+    # aince we are dealing with the Hessian, which is 1/σ^2, we need to apply the
+    # *inverse* scaling. So we use scaled_error to unscale the Hessian...
     for i, par in enumerate(self.model.nps.values()) :
-      full_hess[self.model.npois + i,self.model.npois:] = par.unscaled_error(full_hess[self.model.npois + i,self.model.npois:])
-    for i, par in enumerate(self.model.nps.values()) :
-      full_hess[self.model.npois:, self.model.npois + i] = par.unscaled_error(full_hess[self.model.npois:, self.model.npois + i])
+      full_hess[self.model.npois + i, :] = par.scaled_error(full_hess[self.model.npois + i, :])
+      full_hess[:, self.model.npois + i] = par.scaled_error(full_hess[:, self.model.npois + i])
     return full_hess
 
 
