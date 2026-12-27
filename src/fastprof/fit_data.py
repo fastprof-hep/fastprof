@@ -107,13 +107,14 @@ class LLHValue(Serializable) :
     nll     (float) : the best-fit NLL value
     llh     (Likelihood) : the likelihood function
   """
-  def __init__(self, name : str = '', nll : float = None, pois : dict = None, llh : Likelihood = None) :
+  def __init__(self, name : str = '', nll : float = None, pois : dict = None, nps : dict = None, llh : Likelihood = None) :
     """Initialize the `LLHValue` object
 
     Args:
       name    : a name for the object
-      pars    : the best-fit parameter values
       nll     : the best-fit NLL value
+      pois    : the best-fit POI values
+      nps     : the best-fit NP values
       llh     : the likelihood function
     """
     super().__init__()
@@ -122,7 +123,6 @@ class LLHValue(Serializable) :
     if pois is not None :
       for name, value in pois.items() : self.pars[name] = ParValue(name, value)
     self.nps = {}
-    nps = llh.nps(pois)
     if nps is not None :
       for name, spec in nps.items() :
         self.nps[name] = ParValue(name, value=spec['value'], error=spec['error'])
