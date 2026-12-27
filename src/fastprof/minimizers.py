@@ -231,6 +231,7 @@ class OptiMinimizer (POIMinimizer) :
       if self.verbosity > 0 : print("== OptiMinimizer: No free parameter of interest, will just evaluate the likelihood.")
       self.method = ''
       self.min_pois = {}
+      self.min_hypo = dict(self.init_pois) # full hypo, including fixed POIs
       self.nfev = 0
       self.min_nll = self.llh.nll(self.init_pois)
       return self.min_nll
