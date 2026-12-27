@@ -269,7 +269,7 @@ def process_nps(spec : str, llh : Likelihood, check_nps = True, verbosity : int 
   specs = spec.replace(' ', '').replace('\n', '').split(',')
   for spec in specs :
     if check_nps : # if we check against the model, can also use regexp
-      llh_nps = llh.np_values().keys()
+      llh_nps = llh.nps()
       matching_nps = [ p for p in llh_nps if re.fullmatch(spec, p) ]
     else :
       matching_nps = [ spec ]

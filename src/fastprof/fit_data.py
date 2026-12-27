@@ -24,7 +24,7 @@ from .minimizers import OptiMinimizer
 
 # -------------------------------------------------------------------------
 class ParValue(POI) :
-  """Class representing a POI value (from a fit result)
+  """Class representing a parameter value (from a fit result)
 
   Attributes:
      name          (str)   : the name of the parameter
@@ -107,8 +107,7 @@ class LLHValue(Serializable) :
     nll     (float) : the best-fit NLL value
     llh     (Likelihood) : the likelihood function
   """
-
-  def __init__(self, name : str = '', nll : float = None, pars : dict = None, llh : Likelihood = None) :
+  def __init__(self, name : str = '', nll : float = None, pois : dict = None, llh : Likelihood = None) :
     """Initialize the `LLHValue` object
 
     Args:
@@ -120,12 +119,13 @@ class LLHValue(Serializable) :
     super().__init__()
     self.name = name
     self.pars = {}
-    if pars is not None :
-      for name in pars : self.pars[name] = ParValue(name, value=pars[name])
-    self.np_values = {}
-    if len(llh.np_values()) > 0 :
-        for name, spec in llh.np_values().items() :
-          self.np_values[name] = ParValue(name, value=spec['value'], error=spec['error'])
+    if pois is not None :
+      for name, value in pois.items() : self.pars[name] = ParValue(name, value)
+    self.nps = {}
+    nps = llh.nps(pois)
+    if nps is not None :
+      for name, spec in nps.items() :
+        self.nps[name] = ParValue(name, value=spec['value'], error=spec['error'])
     self.nll = nll
     self.llh = llh
 
@@ -159,10 +159,10 @@ class LLHValue(Serializable) :
     for par_name, par_dict in sdict['pars'].items() :
       par = ParValue(par_name).load_dict(par_dict)
       self.pars[par.name] = par
-    if 'np_values' in sdict :
-      for par_name, par_dict in sdict['np_values'].items() :
+    if 'nps' in sdict :
+      for par_name, par_dict in sdict['nps'].items() :
         par = ParValue(par_name).load_dict(par_dict)
-        self.np_values[par.name] = par
+        self.nps[par.name] = par
     return self
 
 
@@ -174,8 +174,8 @@ class LLHValue(Serializable) :
     """
     sdict['nll'] = self.nll
     sdict['pars'] = { par.name : par.dump_dict() for par in self.pars.values() }
-    if len(self.np_values) > 0 :
-      sdict['np_values'] = { par.name : par.dump_dict() for par in self.np_values.values() }
+    if len(self.nps) > 0 :
+      sdict['nps'] = { par.name : par.dump_dict() for par in self.nps.values() }
 
 
   def __str__(self) -> str :
@@ -185,7 +185,7 @@ class LLHValue(Serializable) :
       A description string for the object
     """
     s = f" LLH Value '{self.name}' : nll = {self.nll}, POIs :\n" + '\n'.join(['   ' + str(par) for par in self.pars.values() ])
-    if len(self.np_values) > 0 : s += f"\n  NPs :\n" + '\n'.join(['   ' + str(par) for par in self.np_values.values() ])
+    if len(self.nps) > 0 : s += f"\n  NPs :\n" + '\n'.join(['   ' + str(par) for par in self.nps.values() ])
     return s
 
 

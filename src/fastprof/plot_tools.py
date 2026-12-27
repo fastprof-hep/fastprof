@@ -484,7 +484,7 @@ class PlotImpacts :
     impacts = []
     result = self.minimizer.minimize()
     min_pois = dict(self.minimizer.min_pois)
-    min_nps = dict(self.llh.np_values())
+    min_nps = dict(self.llh.nps(min_pois, with_errors=True))
     if self.verbosity > 3 :
       with open('_impact_test_best_fit.json', 'w') as fd :
         json.dump(min_pois.dict(), fd, ensure_ascii=True, indent=3)

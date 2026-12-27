@@ -249,7 +249,7 @@ class OptiMinimizer (POIMinimizer) :
         print('POIs')
         print(pretty_dict({free_pars[i] : f'{current_hypo[i]:10g}' for i in free_idxs }, prefix='  '))
         print('NPs')
-        print(pretty_dict(self.llh.np_values(), prefix='  '))
+        print(pretty_dict(self.llh.nps(current_hypo), prefix='  '))
       if self.verbosity > 1 :
         print(f'== OptiMinimizer: computed NLL = {result} for parameter values:')
         print(pretty_dict({free_pars[i] : f'{current_hypo[i]:10g}' for i in free_idxs }, prefix='  '))

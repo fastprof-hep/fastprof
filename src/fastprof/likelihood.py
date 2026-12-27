@@ -133,8 +133,8 @@ class Likelihood :
   """Class representing a likelihood function
 
   Represents an abstract likelihood function: returns the (log-)likelihood as a function of POI values.
-  Only the POIs are considered, NPs are assumed to be absent or profiled. Their best-fit values and
-  uncertainties can however be accessed using a side effect, using the np_values() member.
+  Only the POIs are considered as parameters. However the best-fit values and uncertainties of NPs
+  can be inspected using the nps() function.
 
   Attributes:
     name          (str)   : the name of the likelihood
@@ -218,34 +218,95 @@ class Likelihood :
     return { poi.name : poi.initial_value for poi in self.pois.values() }
 
 
-  def np_values(self) -> dict :
-    """Returns the best-fit values and uncertainties of NPs
+  def nps(self, poi_values : np.ndarray = None, with_errors : bool = False) :
+    """Returns the central values of the NPs, and optionally uncertainties as well
 
       The 'NPs' in question are any fit parameters apart from the POIs
       declared in the likelihood. This is of course geared towards the
       linear NPs of the ProfileLikelihood implementation, but can in
       principle refer to any other NPs (in the general sense) as well.
 
+      Args:
+        poi_values  : array of POI values
+        with_errors : if True, also compute the uncertainties on the NPs, otherwise errors are set to None.
       Returns:
-        dict mapping each NP par_name to a {'value' : val, 'error': err } payload
+        { par_name : { 'value' : par_value, 'error' : par_error } } dict
     """
-    return {}
+    if poi_values is None : return self.np_names()
+    vals = self.eval_nps(poi_values)
+    if with_errors :
+      full_hess = self.full_hessian(poi_values)
+      try :
+        np_variances = np.diag(np.linalg.inv(full_hess))[len(self.pois):]
+        np_errs = np.sign(np_variances)*np.sqrt(np.abs(np_variances)) # report negative parabolic errors for negative variances
+      except :
+        np_errs = np.array( [ np.nan ] * len(vals) )
+    else :
+      np_errs = np.array( [ None ] * len(vals) )
+    nps = { par : { 'value' : vals[par], 'error' : np_errs[i] } for i, par in enumerate(vals) }
+    return nps
+
+
+  def np_names(self) -> list :
+    """Returns the list of NP names
+      Returns:
+        A list of NP name strings
+    """
+    []
 
 
   @abstractmethod
   def eval_nll(self, poi_values : np.ndarray) -> float :
     """Compute the -2 log L value
+
       Args:
         poi_values : array of POI values
     """
     pass
 
 
+  @abstractmethod
+  def eval_nps(self, poi_values : np.ndarray) -> dict :
+    """Returns the central values of the NPs
+
+      Args:
+        poi_values  : array of POI values
+      Returns:
+        { par_name : par_value } dict containing NP values
+    """
+    pass
+
+
+  @abstractmethod
+  def full_hessian(self, poi_values : np.ndarray) -> np.ndarray :
+    """Returns the full (POIs+NPs) Hessian
+
+      Returns:
+        2D array of dimension (npois + nnps)^2
+    """
+    pass
+
+
   def gradient(self, poi_values : np.ndarray) -> np.ndarray :
+    """Compute the gradient of the negative log likelihood wrt the POIs
+
+      Args:
+        poi_values : array of POI values
+
+      Returns:
+        Array of size `npois` containing the gradients
+    """
     return None
 
 
   def hessian(self, poi_values : np.ndarray) -> np.ndarray :
+    """Compute the Hessian of the negative log likelihood wrt the POIs
+
+      Args:
+        poi_values : array of POI values
+      Returns:
+        Array of size `npois x npois` containing the second derivatives
+    """
     return None
 
 
@@ -398,10 +459,6 @@ class ReparamLikelihood (Likelihood) :
     self.reparam_hess = reparam_hess
 
 
-  def np_values(self) -> dict :
-    return self.llh.np_values()
-
-
   def eval_nll(self, poi_values : np.ndarray) -> float :
     """Conpute the -log L value
       Args:
@@ -437,6 +494,52 @@ class ReparamLikelihood (Likelihood) :
       grad = self.reparam_grad(**poi_values)
       hess = self.reparam_hess(**poi_values)
     return np.einsum('ia,ij,jb->ab', grad, self.llh.hessian(pval), grad) + np.einsum('i,iab->ab', self.llh.gradient(pval), hess)
+
+
+  def np_names(self) -> list :
+    """Returns the list of NP names
+      Returns:
+        A list of NP name strings
+    """
+    self.llh.np_names()
+
+
+  def eval_nps(self, poi_values : np.ndarray) -> dict :
+    """Returns the central values of the NPs
+
+      Args:
+        poi_values  : array of POI values
+      Returns:
+        { par_name : par_value } dict containing NP values
+    """
+    if isinstance(poi_values, np.ndarray) : # array case
+      pval = self.reparam_eval( *poi_values)
+    else : # dict case
+      pval = self.reparam_eval(**poi_values)
+    return self.llh.eval_nps(pval)
+
+
+
+  def full_hessian(self, poi_values : np.ndarray) -> np.ndarray :
+    """Returns the full (POIs+NPs) Hessian
+
+      Returns:
+        2D array of dimension (npois + nnps)^2
+    """
+    if self.reparam_grad is None or self.reparam_hess is None : return None
+    if isinstance(poi_values, np.ndarray) :
+      pval = self.reparam_eval( *poi_values)
+      grad = self.reparam_grad( *poi_values)
+    else :
+      pval = self.reparam_eval(**poi_values)
+      grad = self.reparam_grad(**poi_values)
+    full_hess_base = self.llh.full_hessian(pval)
+    nold = grad.shape[0]
+    hess_pp = np.einsum('ia,ij,jb->ab', grad, full_hess_base[:nold,:nold], grad)
+    hess_pn = np.einsum('ia,ip->ap'   , grad, full_hess_base[:nold,nold:])
+    hess_nn = full_hess_base[nold:,nold:]
+    full_hess_reparam = np.block([[hess_pp, hess_pn],[hess_pn.T, hess_nn]])
+    return full_hess_reparam
 
 
   def generate(self, poi_values) -> Likelihood :

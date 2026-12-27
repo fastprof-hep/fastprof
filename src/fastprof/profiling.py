@@ -731,13 +731,6 @@ class ProfileLikelihood (Likelihood) :
     self.model = data.model
     self.prof = Profiler(self.data, verbosity=self.verbosity)
     self.pois = { poi.name : poi for poi in data.model.pois.values() }
-    self.nps = { par.name : { 'value' : par.nominal_value, 'error' : None } for par in data.model.nps.values() }
-    self.nps_set = False
-
-
-  def np_values(self) -> dict :
-    self.set_nps()
-    return self.nps
 
 
   def profile_nps(self, poi_values : np.ndarray) -> Parameters :
@@ -753,28 +746,43 @@ class ProfileLikelihood (Likelihood) :
     """
     hypo = Parameters(self.check_pois(self.poi_dict(poi_values), array_output=True), None, pois=self.model.pois, nps=self.model.nps)
     self.prof_nll = self.prof.profile_nll(hypo)
-    self.nps_set = False
     return self.prof.min_pars
 
 
-  def set_nps(self) :
-    """Sets the uncertainties on the NPs
+  def np_names(self) -> list :
+    """Returns the list of NP names
       Returns:
-        True if the errors are correctly set, False if not
+        A list of NP name strings
     """
-    if self.nps_set : return True
-    if self.prof.min_pars is None : return False
-    hess = self.prof.full_hessian(self.prof.min_pars)
-    try :
-      np_variances = np.diag(np.linalg.inv(hess))[self.model.npois:]
-      np_errs = np.sign(np_variances)*np.sqrt(np.abs(np_variances)) # report negative parabolic errors for negative variances
-    except :
-      np_errs = np.array( [ np.nan ] * self.model.nnps )
+    return self.model.nps.keys()
+
+
+  def eval_nps(self, poi_values : np.ndarray) -> dict :
+    """Returns the central values of the NPs
+
+      Args:
+        poi_values  : array of POI values
+      Returns:
+        { par_name : par_value } dict containing NP values
+    """
+    self.profile_nps(poi_values)
+    return { par.name : par.unscaled_value(self.prof.min_pars[par.name]) for par in self.model.nps.values() }
+
+
+  def full_hessian(self, poi_values : np.ndarray) -> np.ndarray :
+    """Returns the full (POIs+NPs) Hessian
+
+      Returns:
+        2D array of dimension (npois + nnps)^2
+    """
+    self.profile_nps(poi_values)
+    full_hess = self.prof.full_hessian(self.prof.min_pars)
+    # Rescale uncertainties to unscaled NPs (not pulls)
     for i, par in enumerate(self.model.nps.values()) :
-      self.nps[par.name]['value'] = par.unscaled_value(self.prof.min_pars[par.name])
-      self.nps[par.name]['error'] = par.unscaled_error(np_errs[i])
-    self.nps_set = True
-    return True
+      full_hess[self.model.npois + i,self.model.npois:] = par.unscaled_error(full_hess[self.model.npois + i,self.model.npois:])
+    for i, par in enumerate(self.model.nps.values()) :
+      full_hess[self.model.npois:, self.model.npois + i] = par.unscaled_error(full_hess[self.model.npois:, self.model.npois + i])
+    return full_hess
 
 
   def eval_nll(self, poi_values : np.ndarray) -> float :

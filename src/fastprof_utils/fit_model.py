@@ -88,12 +88,12 @@ def run(argv = None) :
   covmat = llh.covariance_matrix(opti.min_pois, min_pois)
   cormat = llh.correlation_matrix(covmat=covmat) if covmat is not None else None
   errors = llh.parabolic_errors(covmat=covmat, pois=min_pois) if covmat is not None else None
+  nps = llh.nps(min_pois, with_errors=True)
 
   print(f'\n== Best-fit: nll = {opti.min_nll:.5f} @ parameter values')
   print(pretty_dict({ par : '%10g +/- %10g' % (min_pois[par], errors[par] if errors is not None else np.nan) for par in min_pois }, prefix = '  '))
   if options.verbosity > 0 :
     print(f'\n== NP values =')
-    nps = opti.llh.np_values()
     print(pretty_dict({ par : f"{nps[par]['value']: 9f} +/- {nps[par]['error']:8f}" for par in nps }, prefix = '  '))
   if cormat is not None and len(min_pois) > 1 :
     print('\n== Correlation matrix [%s]:' % ', '.join(opti.min_pois.keys()))
@@ -134,12 +134,12 @@ def run(argv = None) :
     if cormat is not None :
       output_data['correlations'] = POI.unnumpy(cormat)
     output_data['NPs'] = {}
-    for par in opti.llh.np_values() :
-      output_data['NPs'][par] = opti.llh.np_values()[par]
+    for par in nps :
+      output_data['NPs'][par] = nps[par]
     with open(output_file + '.json', 'w') as fd :
       json.dump(output_data, fd, ensure_ascii=True, indent=3)
     with open(output_file + '_pars.json', 'w') as fd :
-      json.dump({ 'POIs' : min_pois, 'NPs' : opti.llh.np_values() }, fd, ensure_ascii=True, indent=3)
+      json.dump({ 'POIs' : min_pois, 'NPs' : nps }, fd, ensure_ascii=True, indent=3)
   if options.plot_result :
     plt.ion()
     plt.figure(1)
