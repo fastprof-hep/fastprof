@@ -61,6 +61,15 @@ def run(argv = None) :
   results_file = options.output_file + '_results.json'
   raster_file = options.output_file + '_raster.json'
 
+  nps = None
+  if options.nps is not None :
+    try :
+      nps = options.nps.replace(' ', '').split(',')
+    except Exception as inst :
+      print(inst)
+      print(f"Could not parse NP specification, expected comma-separated list of NP names, got '{options.nps}'.")
+      return
+
   llh = make_llh(options)
   set_pois(llh, options)
   hypos = make_hypos(llh, options)
@@ -88,7 +97,11 @@ def run(argv = None) :
     raster.save(raster_file)
   if options.show_timing : comp_stop_time = time.time()
 
-  if not options.batch_mode : raster.print(keys=[ 'tmu' ], verbosity=options.verbosity + 1)
+  if not options.batch_mode :
+    keys = list(llh.pois.keys())
+    for par in pois : keys.remove(par)
+    if nps is not None : keys.extend(nps)
+    raster.print(keys=keys, verbosity=options.verbosity + 1)
   sdict = {}
 
   try :
@@ -97,15 +110,6 @@ def run(argv = None) :
     print(inst)
     print(f"Could not parse CL/nsigmas specification, expected comma-separated list of float values, got '{options.cl}'.")
     return
-
-  nps = None
-  if options.nps is not None :
-    try :
-      nps = options.nps.replace(' ', '').split(',')
-    except Exception as inst :
-      print(inst)
-      print(f"Could not parse NP specification, expected comma-separated list of NP names, got '{options.nps}'.")
-      return
 
   linestyles = options.linestyle.replace(' ', '').split(',')
   if len(linestyles) == 0 : linestyles = [ 'solid' ]

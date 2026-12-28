@@ -418,6 +418,7 @@ class Raster(Serializable) :
       value = self.lrs[hypo].pvs[key]
       return value if not isinstance(value, tuple) else value[0]
     if key in self.lrs[hypo].hypo_llh.pars : return self.lrs[hypo].hypo_llh.pars[key].value
+    if key in self.lrs[hypo].hypo_llh.nps  : return self.lrs[hypo].hypo_llh.nps[key].value
     if key in self.lrs[hypo].test_statistics : return self.lrs[hypo].test_statistics[key]
     raise KeyError(f"No data found for key '{key}' at hypo '{str(hypo)}' in raster '{self.name}'.")
 
@@ -440,6 +441,7 @@ class Raster(Serializable) :
         if key in self.lrs[hypo].pvs : location = 'pv'
         if key in self.lrs[hypo].test_statistics : location = 'ts'
         if key in self.lrs[hypo].hypo_llh.pars : location = 'pr'
+        if key in self.lrs[hypo].hypo_llh.nps : location = 'np'
       if location is None : return False
     return True if location is not None else False
 
@@ -614,8 +616,12 @@ class Raster(Serializable) :
       if verbosity > 1 : keys.extend([ 'tmu' ] + [ 'best_' + k for k in self.pois.keys() ])
     s = ''
     for key in keys :
-      s += '| %-15s ' % key
-      if not other is None and not key in self.pois.keys() : s += '| %-15s ' % ('%s (%s)' % (key, other.name))
+      key_name = key[:15]
+      s += f'| {key_name:<15s} '
+      if other is not None and key in self.pois.keys() :
+        key_name = f'{key} ({other.name})'
+        key_name = key_name[:15]
+        s += f'| {key_name:<15s} '
     for hypo, lr in self.lrs.items() :
       s += '\n'
       for key in keys :

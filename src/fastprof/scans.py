@@ -71,7 +71,7 @@ class Scan :
     self.name = name
     if calculator : calculator.fill_all_pv(raster)
     if not raster.is_filled(key) :
-      raise KeyError("No entry with key '%s' found in raster '%s'." % (key, raster.name))
+      raise KeyError(f"No entry with key '{key}' found in raster '{raster.name}'.")
     self.key = key
 
   def find_poi(self, poi_name : str, index : int = 0) -> POI :
@@ -121,9 +121,11 @@ class Scan :
       raw_value = lr.test_statistics[key]
     elif key in lr.hypo_llh.pars:
       raw_value = lr.hypo_llh.pars[key].value
+    elif key in lr.hypo_llh.nps:
+      raw_value = lr.hypo_llh.nps[key].value
     else :
       print(lr)
-      raise KeyError("No data for key '%s' in PLR data '%s', available data above." % (key, lr.name))
+      raise KeyError(f"No data for key '{key}' in PLR data '{lr.name}', please check available data in the listing above.")
     if not isinstance(raw_value, tuple) or len(raw_value) < 2 :
       if variation == 0 :
         return raw_value

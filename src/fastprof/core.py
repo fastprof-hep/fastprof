@@ -519,7 +519,7 @@ class Model (Serializable) :
           delta_poi = ntot[self.nbins_poisson:] - data.counts[self.nbins_poisson:]
           result += 0.5*np.linalg.multi_dot((delta_poi + nexp0, self.poi_hessian, delta_poi - nexp0))
       if not no_constraints :
-         result += 0.5*np.linalg.multi_dot((delta_nps, self.constraint_hessian, delta_nps))
+        result += 0.5*np.linalg.multi_dot((delta_nps, self.constraint_hessian, delta_nps))
       if math.isnan(result) : result = np.inf
       if self.verbosity > 3 :
         print(f'INFO: computed NLL = {result} for parameter values\n{pars}')
