@@ -230,7 +230,7 @@ class Model (Serializable) :
         print('Relevant NPs:')
         for i in range(0, len(self.nps)) :
           if np.any(self.impacts[:,:,i] <= -1) : print(list(self.nps.values())[i].name)
-    if self.verbosity > 0 : sys.stderr.write('\n')
+    if self.verbosity > 1 : sys.stderr.write('\n')
     self.ref_yields = self.n_exp(self.ref_pars)
 
 
