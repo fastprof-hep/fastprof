@@ -30,6 +30,7 @@ def make_parser() :
   parser.add_argument("-s", "--scaled-values"     , action='store_true'          , help="Indicates that the values provided with --nps are scaled (i.e. as pulls)")
   parser.add_argument("-i", "--min-np-impact"     , type=float, default=None     , help="Prune away NPs with an impact below the specified threshold")
   parser.add_argument("-z", "--min-sample-signif" , type=float, default=None     , help="Prune away samples with significance below the specified threshold")  
+  parser.add_argument(      "--method"       , type=str, default='merge_existing', help="Method for sample pruning (merge_together, merge_existing or just prune)")
   parser.add_argument("-v", "--verbosity"         , type=int  , default=0        , help="Verbosity level")
   parser.epilog = "NP values can be specified directly in the -p/--nps argument as par1=val1,par2=val2..., or a file containing the values can be specified using the -f/--par-file option. In the latter case, -p/--nps should only provide a comma-separated list of NPs, par1,par2,... By default NP values are unscaled (i.e. in their original form), but scaled values (i.e. pulls) can be used by activating the --scaled-values flag"
   return parser
@@ -45,7 +46,8 @@ def run(argv = None) :
   if options.output_file.endswith('.json') : options.output_file = options.output_file[:-5]
 
   if options.min_sample_signif is not None :
-    SamplePruner(llh.model, options.verbosity).prune(options.min_sample_signif)
+    llh.model = SamplePruner(llh.model, options.verbosity).prune(options.min_sample_signif, options.method)
+    llh.data.model = llh.model
 
   if options.nps is not None :
     if options.par_file is not None :

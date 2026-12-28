@@ -435,7 +435,7 @@ class SampleMerger :
 
     Args:
       model : the model on which to operate.
-      samples_to_merge : list of names of channels to merge.
+      samples_to_merge : list of names of samples to merge.
       merged_name : name of the merged channel.
       merged_norm : the normalization of the merged sample, as a POI or expression name
       channels : list of channels in which to operate (if None, all channels)
@@ -470,8 +470,13 @@ class SampleMerger :
       if channel not in self.model.channels :
         print(f"ERROR: unknown channel '{channel}'.")
         return False
-    if self.merged_norm not in self.model.pois and self.merged_norm not in self.model.expressions :
+    try :
+      self.merged_norm = float(self.merged_norm)
+    except :
+      pass
+    if self.merged_norm not in self.model.pois and self.merged_norm not in self.model.expressions and not isinstance(self.merged_norm, (int, float)) :
       print(f"ERROR: provided sample normalization '{self.merged_norm}' is neither a model POI nor an expression.")
+      return False
     return True
 
 
@@ -487,6 +492,7 @@ class SampleMerger :
       the merged Model
     """
     if not self.check() : return None
+    ref_vals = self.model.real_vals(self.model.ref_pars)
     samples_to_merge = {}
     merged_samples = {}
     for channel in self.channels :
@@ -497,17 +503,18 @@ class SampleMerger :
       nominal_norm = self.nominal_norm
       if nominal_norm is None :
         nominal_norm = samples[samples_to_merge[channel][0]].nominal_norm
-      merged_yields = np.sum(np.array([ samples[sample].nominal_yields*nominal_norm/samples[sample].nominal_norm for sample in samples_to_merge[channel] ], dtype=float), axis=0)
+      merged_yields = np.sum(np.array([ samples[sample].yields(ref_vals)*nominal_norm/samples[sample].nominal_norm for sample in samples_to_merge[channel] ], dtype=float), axis=0)
       merged_nps = sorted(set().union(*[ samples[sample].impacts.keys() for sample in samples_to_merge[channel] ]))
       merged_impacts = {}
       for par in merged_nps :
-        merged_impacts[par] = np.sum(np.array([ samples[sample].impact(par)*samples[sample].nominal_yields*nominal_norm/samples[sample].nominal_norm/merged_yields for sample in samples_to_merge[channel] ], dtype=float), axis=0)
+        merged_impacts[par] = np.sum(np.array([ samples[sample].impact(par)*samples[sample].yields(ref_vals)*nominal_norm/samples[sample].nominal_norm/merged_yields for sample in samples_to_merge[channel] ], dtype=float), axis=0)
       if self.verbosity > 0 :
         print(f"In channel '{channel}': merging into '{self.merged_name}' with norm '{self.merged_norm}', norminal = {nominal_norm}, total yield = {np.sum(merged_yields)}")
       if self.verbosity > 1 :
         for sample in samples_to_merge[channel] :
           print(f"- {sample} : norm {samples[sample].norm}, nominal = {samples[sample].nominal_norm}, total yield = {np.sum(samples[sample].nominal_yields)}")
-      merged_samples[channel] = Sample(self.merged_name, ExpressionNorm(self.merged_norm), nominal_norm=nominal_norm,
+      norm = FixedNorm(self.merged_norm) if isinstance(self.merged_norm, (int, float)) else ExpressionNorm(self.merged_norm)
+      merged_samples[channel] = Sample(self.merged_name, norm, nominal_norm=nominal_norm,
                                       nominal_yields=merged_yields, impacts=merged_impacts)
       # for sample in samples_to_merge[channel] :
       #   s = self.model.channels[channel].samples[sample]
@@ -535,7 +542,8 @@ class SampleMerger :
     if self.verbosity > 1 :
       print('Creating merged model')
     merged_model = Model(self.model.name, self.model.pois, self.model.nps, self.model.aux_obs, merged_channels, self.model.expressions,
-                         self.model.use_exp_impacts, self.model.variations, self.model.description, self.model.verbosity)
+                         self.model.use_exp_impacts, self.model.variations, self.model.description, self.verbosity)
+    merged_model.verbosity = self.model.verbosity # Do it later to avoid printouts in the command above
     return merged_model
 
 
@@ -860,29 +868,59 @@ class SamplePruner :
     self.verbosity = verbosity
 
 
-  def prune(self, min_signif : float = 1E-3) -> Model :
+  def prune(self, min_signif : float = 1E-3, method = 'merge_existing') -> Model :
     """Perform the pruning
 
     Args:
       min_signif : the significance threshold below which samples are pruned
+    method : can be 'merge_existing' (merge into the lowest-Z sample), 'merge_together' (merge pruned sample into a single one) or 'prune' (just remove)
     Returns:
       the pruned model
     """
     changed = False
+    ref_vals = self.model.real_vals(self.model.ref_pars)
     for channel in self.model.channels.values() :
-      total_nominal_yields = np.zeros(channel.nbins())
-      for sample in channel.samples.values() : total_nominal_yields += sample.nominal_yields
+      total_yields = np.zeros(channel.nbins())
+      for sample in channel.samples.values() :
+        total_yields += sample.yields(ref_vals)
+      to_keep = {}
       to_remove = []
       for sample in channel.samples.values() :
-        z = counting_significance(sample.nominal_yields, total_nominal_yields)
+        z = counting_significance(sample.yields(ref_vals), total_yields)
         if z < min_signif :
           to_remove.append(sample.name)
           if self.verbosity > 0 :
-            print("Pruning away sample '%s' in channel '%s', significance = %g < %g." % (sample.name, channel.name, z, min_signif))
+            print(f"Pruning away sample '{sample.name}' in channel '{channel.name}', significance = {z} < {min_signif}.")
           changed = True
-        elif self.verbosity > 1 :
-          print("Keeping sample '%s' in channel '%s', significance = %g >= %g." % (sample.name, channel.name, z, min_signif))
-      for sample_name in to_remove : channel.samples.pop(sample_name)
+        else :
+          to_keep[sample.name] = z
+          if self.verbosity > 1 :
+            print(f"Keeping sample '{sample.name}' in channel '{channel.name}', significance = {z} >= {min_signif}.")
+      if len(to_remove) == 0 :
+        continue
+      if len(to_remove) == 1 and method == 'merge_together' :
+        print(f"Warning: sample {to_remove[0]} is the only sample with significance < {min_signif} in channel '{channel.name}'. Since method {method} was selected, nothing to be done.")
+        continue
+      if len(to_keep) == 0 :
+        print(f"All samples in channel '{channel.name}' to be pruned away, removing channel")
+        self.model.channels.pop(channel.name)
+        continue
+      if method == 'prune' :
+        for sample_name in to_remove : channel.samples.pop(sample_name)
+      elif method == 'merge_together' or method == 'merge_existing' :
+        if method == 'merge_existing' :
+          existing = min(to_keep, key=to_keep.get)
+          to_remove.insert(0, existing)
+          merged_name = existing + '+merged'
+          if self.verbosity > 0 :
+            print(f"Merging {len(to_remove) - 1} sample(s) with significance < {min_signif} with sample '{existing}' in channel '{channel.name}'.")
+        else :
+          merged_name = to_remove[0] + '+merged'
+          if self.verbosity > 0 :
+            print(f"Merging {len(to_remove)} sample(s) with significance < {min_signif} into sample '{merged_name}' in channel '{channel.name}'.")
+        self.model = SampleMerger(self.model, to_remove, merged_name, 1, [ channel.name ], 1, self.verbosity).merge()
+      else :
+        raise ValueError(f"Unknown pruning method '{method}' (should be 'merge_existing', 'merge_together' or 'prune')")
     if changed : self.model.set_internal_vars()
     return self.model
 
