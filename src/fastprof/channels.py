@@ -114,7 +114,7 @@ class Channel(Serializable) :
     return 'Channel ' + self.string_repr(verbosity = 1)
 
 
-  def string_repr(self, verbosity : int = 1, pre_indent : str = '', indent : str = '   ') -> str :
+  def string_repr(self, verbosity : int = 1, pre_indent : str = '', indent : str = '   ', show_samples : bool = True) -> str :
     """Return a string representation of the object
 
       Same as __str__ but with options
@@ -127,10 +127,10 @@ class Channel(Serializable) :
       Returns:
         the description string
     """
-    rep = '%s%s' % (pre_indent,  self.name)
+    rep = pre_indent + self.name + f', {len(self.samples)} samples'
     if verbosity >= 1 :
-      rep += ' : %g bins' % self.nbins()
-    if verbosity > 0 :
+      rep += f', {self.nbins()} bin(s)'
+    if verbosity > 0 and show_samples :
       for sample in self.samples.values() : rep += '\n%s  o Sample ' % pre_indent + sample.string_repr(verbosity, pre_indent=pre_indent+'    ', indent=indent)
     return rep
 
@@ -452,7 +452,7 @@ class BinnedRangeChannel(Channel) :
       sdict['bins'].append(bin_data)
 
 
-  def string_repr(self, verbosity = 1, pre_indent = '', indent = '   ') :
+  def string_repr(self, verbosity = 1, pre_indent = '', indent = '   ', show_samples : bool = True) :
     """Return a string representation of the object
 
       Same as __str__ but with options.
@@ -465,16 +465,17 @@ class BinnedRangeChannel(Channel) :
       Returns:
         the description string
     """
-    rep = '%s%s' % (pre_indent,  self.name)
+    rep = pre_indent +  self.name + f', {len(self.samples)} samples'
     unit = ' %s' % self.obs_unit if self.obs_unit is not None and self.obs_unit != '' else ''
     if verbosity == 1 :
-      rep += ' : %g bins from %s = %g%s to %g%s' % (self.nbins(), self.obs_name, self.bins[0]['lo_edge'], unit, self.bins[-1]['hi_edge'], unit)
+      rep += f', {self.nbins()} bin(s) from {self.obs_name} = {self.bins[0]['lo_edge']}{unit} to {self.bins[-1]['hi_edge']}{unit}'
     elif verbosity >= 2 :
-        rep += ' : %g bins along observable %s' % (self.nbins(), self.obs_name)
+        rep += f', {self.nbins()} bin(s) along observable {self.obs_name} :'
         for i, b in enumerate(self.bins) :
-          rep += '\n%sbin %2d : [ %g%s, %g%s ]' % (pre_indent + indent, i, b['lo_edge'], unit, b['hi_edge'], unit)
-    if verbosity > 0 :
-      for sample in self.samples.values() : rep += '\n%s  o Sample ' % pre_indent + sample.string_repr(verbosity, pre_indent=pre_indent+'    ', indent=indent)
+          rep += '\n' + f'{pre_indent + indent}bin {i:2d} : [ {b['lo_edge']}{unit}, {b['hi_edge']}{unit} ]'
+    if verbosity > 0 and show_samples :
+      for sample in self.samples.values() :
+        rep += '\n%s  o Sample ' % pre_indent + sample.string_repr(verbosity, pre_indent=pre_indent+'    ', indent=indent)
     return rep
 
 
@@ -603,7 +604,7 @@ class MultiBinChannel(Channel) :
       sdict['bins'].append(bin_data)
 
 
-  def string_repr(self, verbosity = 1, pre_indent = '', indent = '   ') :
+  def string_repr(self, verbosity = 1, pre_indent = '', indent = '   ', show_samples : bool = True) :
     """Return a string representation of the object
 
       Same as __str__ but with options.
@@ -616,14 +617,14 @@ class MultiBinChannel(Channel) :
       Returns:
         the description string
     """
-    rep = '%s%s' % (pre_indent,  self.name)
+    rep = pre_indent +  self.name + f', {len(self.samples)} samples'
     if verbosity == 1 :
-      rep += ' : %g bins (%s)' % (self.nbins(), ','.join(self.bins))
+      rep += f', {self.nbins()} bin(s) ({','.join(self.bins)})'
     elif verbosity >= 2 :
-      rep += ' : %g bins : '
+      rep += f', {self.nbins()} bin(s) : '
       for i, b in enumerate(self.bins) :
-        rep += '\n%sbin%d : %s' % (pre_indent + indent, i, b)
-    if verbosity > 0 :
+        rep += '\n' + f'{pre_indent + indent}bin{i} : {b}'
+    if verbosity > 0 and show_samples :
       for sample in self.samples.values() : rep += '\n%s  o Sample ' % pre_indent + sample.string_repr(verbosity, pre_indent=pre_indent+'    ', indent=indent)
     return rep
 

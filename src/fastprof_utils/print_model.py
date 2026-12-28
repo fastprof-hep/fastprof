@@ -23,11 +23,12 @@ def make_parser() :
   parser.add_argument("-m", "--model-file"       , type=str  , required=True   , help="Name of markup file defining model")
   parser.add_argument("-d", "--data-file"        , type=str  , default=''      , help="Name of markup file defining the dataset (optional, otherwise taken from model file)")
   parser.add_argument("-v", "--verbosity"        , type=int  , default=1       , help="Verbosity level")
-  parser.add_argument("-p", "--no-pois"          , action='store_true'         , help="Show POI information.")
-  parser.add_argument("-n", "--no-nps"           , action='store_true'         , help="Show NP information.")
-  parser.add_argument("-a", "--no-aux"           , action='store_true'         , help="Show Aux obs information.")
-  parser.add_argument("-c", "--no-channels"      , action='store_true'         , help="Show channel information.")
-  parser.add_argument("-t", "--no-data"          , action='store_true'         , help="Show data information.")
+  parser.add_argument("-p", "--no-pois"          , action='store_true'         , help="Do not show POI information.")
+  parser.add_argument("-n", "--no-nps"           , action='store_true'         , help="Do not show NP information.")
+  parser.add_argument("-a", "--no-aux"           , action='store_true'         , help="Do not show Aux obs information.")
+  parser.add_argument("-c", "--no-channels"      , action='store_true'         , help="Do not show channel information.")
+  parser.add_argument("-s", "--no-samples"       , action='store_true'         , help="Do not show sample information.")
+  parser.add_argument("-t", "--no-data"          , action='store_true'         , help="Do not show data information.")
   parser.add_argument("-i", "--large-impacts"    , type=float, default=None    , help="Print impacts larger than the provided value")
   return parser
 
@@ -45,7 +46,7 @@ def run(argv = None) :
     print('Model')
     print('=====')
     print(llh.model.string_repr(verbosity=options.verbosity, show_pois=not options.no_pois, show_nps=not options.no_nps,
-                                show_aux=not options.no_aux, show_channels=not options.no_channels))
+                                show_aux=not options.no_aux, show_channels=not options.no_channels, show_samples=not options.no_samples))
   if options.large_impacts :
     print('Large impacts')
     current_channel = None

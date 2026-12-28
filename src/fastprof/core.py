@@ -905,7 +905,8 @@ class Model (Serializable) :
 
 
   def string_repr(self, verbosity : int = 1, pre_indent : str = '', indent : str = '   ',
-                  show_pois : bool = True, show_nps : bool = True, show_aux : bool = True, show_channels : bool = True) -> str :
+                  show_pois : bool = True, show_nps : bool = True, show_aux : bool = True,
+                  show_channels : bool = True, show_samples : bool = True) -> str :
     """Return a string representation of the object
 
       Same as __str__ but with options
@@ -946,10 +947,10 @@ class Model (Serializable) :
     if show_channels :
       rep += f'\n{pre_indent}Channels ({len(self.channels)})'
       if verbosity == 0 :
-        rep += ' : ' + ', '.join([ channel.string_repr(verbosity) for channel in self.channels.values() ])
+        rep += ' : ' + ', '.join([ channel.string_repr(verbosity, show_samples=show_samples) for channel in self.channels.values() ])
       else :
         for channel in self.channels.values() :
-          rep += '\n - ' + channel.string_repr(verbosity, indent='   ')
+          rep += '\n - ' + channel.string_repr(verbosity, indent='   ', show_samples=show_samples)
     rep += f"\n{pre_indent}description = {self.description if self.description is not None else ''}"
     return rep
 
