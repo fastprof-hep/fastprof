@@ -1,14 +1,14 @@
 INFO: Using model from file doc/tutorials/counting_limit/inputs/single_bin.json.
 INFO: Using observed dataset from file doc/tutorials/counting_limit/inputs/single_bin.json.
 | xs_BSM          | pv              | cls             | clb             
-| 1               | 0.541126        | 0.715401        | 0.756395        
-| 3               | 0.237333        | 0.326446        | 0.72702         
-| 5               | 0.0998285       | 0.1406          | 0.710016        
-| 7               | 0.0412492       | 0.0590879       | 0.698099        
-| 9               | 0.0169057       | 0.0245375       | 0.688975        
-| 15              | 0.00115275      | 0.00171994      | 0.670227        
-| 25              | 1.37743e-05     | 2.11331e-05     | 0.651788        
-CL_s [asymptotic] :  xs_BSM < 7.38162 +5.03506 -2.9746 @ 95% CL
+| 1               | 0.541114        | 0.715436        | 0.756341        
+| 3               | 0.237456        | 0.326651        | 0.726942        
+| 5               | 0.100037        | 0.140916        | 0.709904        
+| 7               | 0.0414569       | 0.0593981       | 0.69795         
+| 9               | 0.0170693       | 0.0247817       | 0.688786        
+| 15              | 0.00119532      | 0.00178431      | 0.669904        
+| 25              | 1.58328e-05     | 2.43138e-05     | 0.651188        
+CL_s [asymptotic] :  xs_BSM < 7.39535 +5.07192 -2.98425 @ 95% CL
 WARNING: Number of -2 sigma crossings (0) does not match the number of nominal crossings (1), returning [].
 In CLsb [asymptotic] limit computation, no crossings found for CL_{s+b} = 0.95 vs. xs_BSM.
 Running with POI {'xs_BSM': 25.0}, bounds {'xs_BSM': 0 <= xs_BSM <= 30}, and 1 iteration(s).
@@ -21,32 +21,32 @@ xs_BSM = 9
 xs_BSM = 15
 xs_BSM = 25
 Processing sampling distribution for hypo xs_BSM = 1
-Generating POI hypothesis {'xs_BSM': 1.0} (1 of 7), starting at 2025-09-01 09:58:34.566903. Full gen hypo = 
-Done with POI hypothesis {'xs_BSM': 1.0}, end time 2025-09-01 09:58:36.706448. Generated 500 good toys (500 total), elapsed time = 2.13952 s
+Generating POI hypothesis {'xs_BSM': 1.0} (1 of 7), starting at 2026-12-28 11:43:59.037420.
+Done with POI hypothesis {'xs_BSM': 1.0}, end time 2026-12-28 11:44:01.906586. Generated 500 good toys (500 total), elapsed time = 2.86914 s
 Done
 Processing sampling distribution for hypo xs_BSM = 3
-Generating POI hypothesis {'xs_BSM': 3.0} (2 of 7), starting at 2025-09-01 09:58:36.706848. Full gen hypo = 
-Done with POI hypothesis {'xs_BSM': 3.0}, end time 2025-09-01 09:58:38.377477. Generated 500 good toys (500 total), elapsed time = 1.67061 s
+Generating POI hypothesis {'xs_BSM': 3.0} (2 of 7), starting at 2026-12-28 11:44:01.907014.
+Done with POI hypothesis {'xs_BSM': 3.0}, end time 2026-12-28 11:44:04.204300. Generated 500 good toys (500 total), elapsed time = 2.29726 s
 Done
 Processing sampling distribution for hypo xs_BSM = 5
-Generating POI hypothesis {'xs_BSM': 5.0} (3 of 7), starting at 2025-09-01 09:58:38.377887. Full gen hypo = 
-Done with POI hypothesis {'xs_BSM': 5.0}, end time 2025-09-01 09:58:40.055349. Generated 500 good toys (500 total), elapsed time = 1.67745 s
+Generating POI hypothesis {'xs_BSM': 5.0} (3 of 7), starting at 2026-12-28 11:44:04.204705.
+Done with POI hypothesis {'xs_BSM': 5.0}, end time 2026-12-28 11:44:06.251852. Generated 500 good toys (500 total), elapsed time = 2.04713 s
 Done
 Processing sampling distribution for hypo xs_BSM = 7
-Generating POI hypothesis {'xs_BSM': 7.0} (4 of 7), starting at 2025-09-01 09:58:40.055711. Full gen hypo = 
-Done with POI hypothesis {'xs_BSM': 7.0}, end time 2025-09-01 09:58:41.401421. Generated 500 good toys (500 total), elapsed time = 1.34569 s
+Generating POI hypothesis {'xs_BSM': 7.0} (4 of 7), starting at 2026-12-28 11:44:06.252221.
+Done with POI hypothesis {'xs_BSM': 7.0}, end time 2026-12-28 11:44:08.190396. Generated 500 good toys (500 total), elapsed time = 1.93816 s
 Done
 Processing sampling distribution for hypo xs_BSM = 9
-Generating POI hypothesis {'xs_BSM': 9.0} (5 of 7), starting at 2025-09-01 09:58:41.401728. Full gen hypo = 
-Done with POI hypothesis {'xs_BSM': 9.0}, end time 2025-09-01 09:58:42.704053. Generated 500 good toys (500 total), elapsed time = 1.30231 s
+Generating POI hypothesis {'xs_BSM': 9.0} (5 of 7), starting at 2026-12-28 11:44:08.190763.
+Done with POI hypothesis {'xs_BSM': 9.0}, end time 2026-12-28 11:44:10.085738. Generated 500 good toys (500 total), elapsed time = 1.89495 s
 Done
 Processing sampling distribution for hypo xs_BSM = 15
-Generating POI hypothesis {'xs_BSM': 15.0} (6 of 7), starting at 2025-09-01 09:58:42.704393. Full gen hypo = 
-Done with POI hypothesis {'xs_BSM': 15.0}, end time 2025-09-01 09:58:43.944300. Generated 500 good toys (500 total), elapsed time = 1.23989 s
+Generating POI hypothesis {'xs_BSM': 15.0} (6 of 7), starting at 2026-12-28 11:44:10.085986.
+Done with POI hypothesis {'xs_BSM': 15.0}, end time 2026-12-28 11:44:11.919506. Generated 500 good toys (500 total), elapsed time = 1.8335 s
 Done
 Processing sampling distribution for hypo xs_BSM = 25
-Generating POI hypothesis {'xs_BSM': 25.0} (7 of 7), starting at 2025-09-01 09:58:43.944596. Full gen hypo = 
-Done with POI hypothesis {'xs_BSM': 25.0}, end time 2025-09-01 09:58:45.628368. Generated 500 good toys (500 total), elapsed time = 1.68376 s
+Generating POI hypothesis {'xs_BSM': 25.0} (7 of 7), starting at 2026-12-28 11:44:11.919886.
+Done with POI hypothesis {'xs_BSM': 25.0}, end time 2026-12-28 11:44:14.320752. Generated 500 good toys (500 total), elapsed time = 2.40084 s
 Done
 Processing CL_b sampling distributions for hypos: 
 xs_BSM = 1
@@ -57,63 +57,63 @@ xs_BSM = 9
 xs_BSM = 15
 xs_BSM = 25
 Processing sampling distribution for hypo xs_BSM = 1
-Generating POI hypothesis {'xs_BSM': 0} (1 of 7), starting at 2025-09-01 09:58:45.628778. Full gen hypo = 
-Done with POI hypothesis {'xs_BSM': 0}, end time 2025-09-01 09:58:48.111541. Generated 500 good toys (500 total), elapsed time = 2.48275 s
+Generating POI hypothesis {'xs_BSM': 0} (1 of 7), starting at 2026-12-28 11:44:14.321161.
+Done with POI hypothesis {'xs_BSM': 0}, end time 2026-12-28 11:44:17.698415. Generated 500 good toys (500 total), elapsed time = 3.37724 s
 Done
 Processing sampling distribution for hypo xs_BSM = 3
-Generating POI hypothesis {'xs_BSM': 0} (2 of 7), starting at 2025-09-01 09:58:48.111939. Full gen hypo = 
-Done with POI hypothesis {'xs_BSM': 0}, end time 2025-09-01 09:58:50.685362. Generated 500 good toys (500 total), elapsed time = 2.5734 s
+Generating POI hypothesis {'xs_BSM': 0} (2 of 7), starting at 2026-12-28 11:44:17.698860.
+Done with POI hypothesis {'xs_BSM': 0}, end time 2026-12-28 11:44:21.024608. Generated 500 good toys (500 total), elapsed time = 3.32573 s
 Done
 Processing sampling distribution for hypo xs_BSM = 5
-Generating POI hypothesis {'xs_BSM': 0} (3 of 7), starting at 2025-09-01 09:58:50.685770. Full gen hypo = 
-Done with POI hypothesis {'xs_BSM': 0}, end time 2025-09-01 09:58:53.212183. Generated 500 good toys (500 total), elapsed time = 2.5264 s
+Generating POI hypothesis {'xs_BSM': 0} (3 of 7), starting at 2026-12-28 11:44:21.035753.
+Done with POI hypothesis {'xs_BSM': 0}, end time 2026-12-28 11:44:24.458633. Generated 500 good toys (500 total), elapsed time = 3.42286 s
 Done
 Processing sampling distribution for hypo xs_BSM = 7
-Generating POI hypothesis {'xs_BSM': 0} (4 of 7), starting at 2025-09-01 09:58:53.212452. Full gen hypo = 
-Done with POI hypothesis {'xs_BSM': 0}, end time 2025-09-01 09:58:55.701764. Generated 500 good toys (500 total), elapsed time = 2.48929 s
+Generating POI hypothesis {'xs_BSM': 0} (4 of 7), starting at 2026-12-28 11:44:24.459038.
+Done with POI hypothesis {'xs_BSM': 0}, end time 2026-12-28 11:44:27.824738. Generated 500 good toys (500 total), elapsed time = 3.36568 s
 Done
 Processing sampling distribution for hypo xs_BSM = 9
-Generating POI hypothesis {'xs_BSM': 0} (5 of 7), starting at 2025-09-01 09:58:55.702161. Full gen hypo = 
-Done with POI hypothesis {'xs_BSM': 0}, end time 2025-09-01 09:58:58.425175. Generated 500 good toys (500 total), elapsed time = 2.723 s
+Generating POI hypothesis {'xs_BSM': 0} (5 of 7), starting at 2026-12-28 11:44:27.825145.
+Done with POI hypothesis {'xs_BSM': 0}, end time 2026-12-28 11:44:31.183986. Generated 500 good toys (500 total), elapsed time = 3.35883 s
 Done
 Processing sampling distribution for hypo xs_BSM = 15
-Generating POI hypothesis {'xs_BSM': 0} (6 of 7), starting at 2025-09-01 09:58:58.425563. Full gen hypo = 
-Done with POI hypothesis {'xs_BSM': 0}, end time 2025-09-01 09:59:00.923364. Generated 500 good toys (500 total), elapsed time = 2.49779 s
+Generating POI hypothesis {'xs_BSM': 0} (6 of 7), starting at 2026-12-28 11:44:31.184243.
+Done with POI hypothesis {'xs_BSM': 0}, end time 2026-12-28 11:44:34.573309. Generated 500 good toys (500 total), elapsed time = 3.38905 s
 Done
 Processing sampling distribution for hypo xs_BSM = 25
-Generating POI hypothesis {'xs_BSM': 0} (7 of 7), starting at 2025-09-01 09:59:00.923714. Full gen hypo = 
-Done with POI hypothesis {'xs_BSM': 0}, end time 2025-09-01 09:59:03.414327. Generated 500 good toys (500 total), elapsed time = 2.4906 s
+Generating POI hypothesis {'xs_BSM': 0} (7 of 7), starting at 2026-12-28 11:44:34.573718.
+Done with POI hypothesis {'xs_BSM': 0}, end time 2026-12-28 11:44:37.922559. Generated 500 good toys (500 total), elapsed time = 3.34882 s
 Done
 | xs_BSM          | sampling_cls_-2 | sampling_cls_-1 | sampling_cls_+0 | sampling_cls_+1 | sampling_cls_+2 | pv              | cls             | clb             
-| 1               | 0.603622        | 0.624146        | 0.706827        | 0.789989        | 0.972973        | 0.541126        | 0.715401        | 0.756395        
-| 3               | 0.219178        | 0.240437        | 0.273292        | 0.43292         | 0.646878        | 0.237333        | 0.326446        | 0.72702         
-| 5               | 0.0176991       | 0.0578778       | 0.0674157       | 0.186982        | 0.412666        | 0.0998285       | 0.1406          | 0.710016        
-| 7               | 0               | 0.0251572       | 0.0320856       | 0.0775558       | 0.232891        | 0.0412492       | 0.0590879       | 0.698099        
-| 9               | 0               | 0.0202361       | 0.0241692       | 0.0497175       | 0.135107        | 0.0169057       | 0.0245375       | 0.688975        
-| 15              | 0               | 0               | 0               | 0.00448934      | 0.00664452      | 0.00115275      | 0.00171994      | 0.670227        
-| 25              | 0               | 0               | 0               | 0               | 0               | 1.37743e-05     | 2.11331e-05     | 0.651788        
+| 1               | 0.604128        | 0.623256        | 0.707819        | 0.790445        | 0.976744        | 0.541114        | 0.715436        | 0.756341        
+| 3               | 0.219178        | 0.240185        | 0.273292        | 0.43292         | 0.646878        | 0.237456        | 0.326651        | 0.726942        
+| 5               | 0.018018        | 0.0571429       | 0.0674157       | 0.186541        | 0.410623        | 0.100037        | 0.140916        | 0.709904        
+| 7               | 0               | 0.0251046       | 0.0320856       | 0.0775558       | 0.232891        | 0.0414569       | 0.0593981       | 0.69795         
+| 9               | 0               | 0.0201681       | 0.0241327       | 0.0497175       | 0.135107        | 0.0170693       | 0.0247817       | 0.688786        
+| 15              | 0               | 0               | 0               | 0.00448934      | 0.00664452      | 0.00119532      | 0.00178431      | 0.669904        
+| 25              | 0               | 0               | 0               | 0               | 0               | 1.58328e-05     | 2.43138e-05     | 0.651188        
 | xs_BSM          | sampling_pv_-2  | sampling_pv_-1  | sampling_pv_+0  | sampling_pv_+1  | sampling_pv_+2  | pv              | cls             | clb             
-| 1               | 0.016           | 0.126           | 0.302           | 0.602           | 0.912           | 0.541126        | 0.715401        | 0.756395        
-| 3               | 0.012           | 0.044           | 0.124           | 0.358           | 0.632           | 0.237333        | 0.326446        | 0.72702         
-| 5               | 0.002           | 0.008           | 0.032           | 0.158           | 0.404           | 0.0998285       | 0.1406          | 0.710016        
-| 7               | 0               | 0.004           | 0.018           | 0.066           | 0.228           | 0.0412492       | 0.0590879       | 0.698099        
-| 9               | 0               | 0.002           | 0.012           | 0.04            | 0.132           | 0.0169057       | 0.0245375       | 0.688975        
-| 15              | 0               | 0               | 0               | 0.004           | 0.006           | 0.00115275      | 0.00171994      | 0.670227        
-| 25              | 0               | 0               | 0               | 0               | 0               | 1.37743e-05     | 2.11331e-05     | 0.651788        
+| 1               | 0.014           | 0.126           | 0.3             | 0.602           | 0.912           | 0.541114        | 0.715436        | 0.756341        
+| 3               | 0.012           | 0.044           | 0.124           | 0.358           | 0.632           | 0.237456        | 0.326651        | 0.726942        
+| 5               | 0.002           | 0.008           | 0.032           | 0.158           | 0.402           | 0.100037        | 0.140916        | 0.709904        
+| 7               | 0               | 0.004           | 0.018           | 0.066           | 0.228           | 0.0414569       | 0.0593981       | 0.69795         
+| 9               | 0               | 0.002           | 0.012           | 0.04            | 0.132           | 0.0170693       | 0.0247817       | 0.688786        
+| 15              | 0               | 0               | 0               | 0.004           | 0.006           | 0.00119532      | 0.00178431      | 0.669904        
+| 25              | 0               | 0               | 0               | 0               | 0               | 1.58328e-05     | 2.43138e-05     | 0.651188        
 | xs_BSM          | sampling_pv     | sampling_cls    | sampling_clb    | pv              | cls             | clb             
-| 1               | 0.596           | 0.719807        | 0.828           | 0.541126        | 0.715401        | 0.756395        
-| 3               | 0.286           | 0.362025        | 0.79            | 0.237333        | 0.326446        | 0.72702         
-| 5               | 0.124           | 0.155           | 0.8             | 0.0998285       | 0.1406          | 0.710016        
-| 7               | 0.058           | 0.0716049       | 0.81            | 0.0412492       | 0.0590879       | 0.698099        
-| 9               | 0.036           | 0.0440098       | 0.818           | 0.0169057       | 0.0245375       | 0.688975        
-| 15              | 0.002           | 0.00252525      | 0.792           | 0.00115275      | 0.00171994      | 0.670227        
-| 25              | 0               | 0               | 0.788           | 1.37743e-05     | 2.11331e-05     | 0.651788        
-CLs [sampling] :  xs_BSM < 8.3925 @ 95% CL
-CLsb [sampling] :  xs_BSM < 7.52293 @ 95% CL
+| 1               | 0.596           | 0.719807        | 0.828           | 0.541114        | 0.715436        | 0.756341        
+| 3               | 0.286           | 0.362025        | 0.79            | 0.237456        | 0.326651        | 0.726942        
+| 5               | 0.122           | 0.152882        | 0.798           | 0.100037        | 0.140916        | 0.709904        
+| 7               | 0.058           | 0.0716049       | 0.81            | 0.0414569       | 0.0593981       | 0.69795         
+| 9               | 0.038           | 0.0464548       | 0.818           | 0.0170693       | 0.0247817       | 0.688786        
+| 15              | 0.002           | 0.00252525      | 0.792           | 0.00119532      | 0.00178431      | 0.669904        
+| 25              | 0               | 0               | 0.782           | 1.58328e-05     | 2.43138e-05     | 0.651188        
+CLs [sampling] :  xs_BSM < 8.58389 @ 95% CL
+CLsb [sampling] :  xs_BSM < 7.57242 @ 95% CL
 Reducing interpolation order to 2 to match the number of available points while computing Expected limit band, -2 sigma band nominal.
 Root-finding not supported yet for non-cubic splines, failing in computation Expected limit band, -2 sigma band nominal.
 In Expected limit band, -2 sigma band limit computation, no crossings found for sampling_cls_-2 = 0.95 vs. xs_BSM.
-Expected limit band, -1 sigma band :  xs_BSM < 5.25087 @ 95% CL
-Expected limit band, +0 sigma band :  xs_BSM < 5.5925 @ 95% CL
-Expected limit band, +1 sigma band :  xs_BSM < 8.96027 @ 95% CL
-Expected limit band, +2 sigma band :  xs_BSM < 11.8693 @ 95% CL
+Expected limit band, -1 sigma band :  xs_BSM < 5.22836 @ 95% CL
+Expected limit band, +0 sigma band :  xs_BSM < 5.59265 @ 95% CL
+Expected limit band, +1 sigma band :  xs_BSM < 8.96049 @ 95% CL
+Expected limit band, +2 sigma band :  xs_BSM < 11.8562 @ 95% CL

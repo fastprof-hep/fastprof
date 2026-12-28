@@ -3,7 +3,7 @@ INFO: Using observed dataset from file examples/multi_channel_scan_data.json.
 Producing a PLR scan with 20000 hypotheses from xs_BSM = 0.0 to xs_BSM = 2.499875
 and imposing bounds :
   0 <= xs_BSM <= 10
-xs_BSM = 1.09459 +0.91665 -0.680165 @ 68.3% CL
-##           Setup time : 0.0110838 s
-##     Computation time : 67.2245 s
-## Post-processing time : 30.4373 s
+xs_BSM = 1.09533 +0.926919 -0.681398 @ 68.3% CL
+##           Setup time : 0.00738931 s
+##     Computation time : 64.7746 s
+## Post-processing time : 13.484 s
