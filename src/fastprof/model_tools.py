@@ -375,7 +375,7 @@ class ChannelMerger :
           merged_channels[self.merged_name] = BinnedRangeChannel(self.merged_name, merged_bins, self.obs_name, self.obs_unit, self.merged_samples)    
         merged_added = True
     new_model = Model(self.model.name, self.model.pois, self.model.nps, self.model.aux_obs, merged_channels, self.model.expressions,
-                      self.model.use_linear_nps, self.model.variations, self.model.description, self.model.verbosity)
+                      self.model.use_exp_impacts, self.model.variations, self.model.description, self.model.verbosity)
     new_data = merge_data(merged_model)
     return new_data
  
@@ -535,7 +535,7 @@ class SampleMerger :
     if self.verbosity > 1 :
       print('Creating merged model')
     merged_model = Model(self.model.name, self.model.pois, self.model.nps, self.model.aux_obs, merged_channels, self.model.expressions,
-                         self.model.use_linear_nps, self.model.variations, self.model.description, self.model.verbosity)
+                         self.model.use_exp_impacts, self.model.variations, self.model.description, self.model.verbosity)
     return merged_model
 
 

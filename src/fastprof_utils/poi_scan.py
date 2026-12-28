@@ -38,7 +38,7 @@ def make_parser() :
   parser.add_argument("-b", "--best-fit-mode" , type=str  , default='single'  , help="Best-fit computation: at all points (all), at best point (single) or just the best fixed fit (best_fixed)")
   parser.add_argument("-p", "--poi"           , type=str  , default=None      , help="List of POI changes, in the form var1=[val1]:[min1:max1],var2=val2:[min2:max2],...")
   parser.add_argument("-n", "--nps"           , type=str  , default=None      , help="List of NPs to plot alongside the NLL")
-  parser.add_argument(      "--linear-nps"    , action='store_true'           , help="Use linear NP impacts")
+  parser.add_argument(      "--exp-impacts"   , action='store_true'           , help="Use exponential NP impact")
   parser.add_argument(      "--regularize"    , type=float, default=None      , help="Set loose constraints at specified N_sigmas on free NPs to avoid flat directions")
   parser.add_argument(      "--cutoff"        , type=float, default=None      , help="Cutoff to regularize the impact of NPs")
   parser.add_argument(      "--marker"        , type=str  , default='+'       , help="Marker type for plots")

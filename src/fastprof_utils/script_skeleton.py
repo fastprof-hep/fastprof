@@ -4,8 +4,8 @@ import importlib, os
 
 
 def make_model(options) :
-  use_linear_nps = True if hasattr(options, 'linear_nps') and options.linear_nps == True else False
-  model = Model.create(options.model_file, verbosity=options.verbosity, use_linear_nps=use_linear_nps)
+  use_exp_impacts = True if hasattr(options, 'exp_impacts') and options.exp_impacts == True else False
+  model = Model.create(options.model_file, verbosity=options.verbosity, use_exp_impacts=use_exp_impacts)
   if model is None : raise ValueError('ERROR: No valid model definition found in file %s.' % options.model_file)
   print('INFO: Using model from file %s.' % options.model_file)
   if hasattr(options, 'regularize') and options.regularize is not None : model.set_gamma_regularization(options.regularize)

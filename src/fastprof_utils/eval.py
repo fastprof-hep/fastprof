@@ -31,7 +31,7 @@ def make_parser() :
   parser.add_argument("-p", "--nps"           , type=str  , default=None     , help="List of NPs to output")
   parser.add_argument("-o", "--output-file"   , type=str  , default=None     , help="Name of output file")
   parser.add_argument("-x", "--overwrite"     , action='store_true'          , help="Force a repeat of the computation, ignoring data in output file if it already exists.")
-  parser.add_argument(      "--linear-nps"    , action='store_true'          , help="Use linear NP impacts")
+  parser.add_argument(      "--exp-impacts"   , action='store_true'          , help="Use exponential NP impact")
   parser.add_argument("-i", "--iterations"    , type=int  , default=1        , help="Number of iterations to perform for NP computation")
   parser.add_argument(      "--regularize"    , type=float, default=None     , help="Set loose constraints at specified N_sigmas on free NPs to avoid flat directions")
   parser.add_argument(      "--cutoff"        , type=float, default=None     , help="Cutoff to regularize the impact of NPs")

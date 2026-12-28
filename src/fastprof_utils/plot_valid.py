@@ -165,10 +165,10 @@ def run(argv = None) :
       else :
         sgs = [ gs[i//nc, i % nc] ]
       pars = model.expected_pars(data.poi_value)
-      model.use_linear_nps = True
+      model.use_exp_impacts = False
       vars_lin = [ nexp_var(pars, par, x)[b]/nexp0[b] - 1 for x in cont_x ]
       rvar_lin = [ -((nexp_var(pars, par, x)[b] - nexp0[b])/nexp0[b])**2 for x in cont_x ]
-      model.use_linear_nps = False
+      model.use_exp_impacts = True
       vars_nli = [ nexp_var(pars, par, x)[b]/nexp0[b] - 1 for x in cont_x ]
       rvar_nli = [ -((nexp_var(pars, par, x)[b] - nexp0[b])/nexp0[b])**2 for x in cont_x ]
 

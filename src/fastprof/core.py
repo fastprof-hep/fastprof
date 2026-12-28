@@ -92,8 +92,7 @@ class Model (Serializable) :
      ref_pars (Parameters) : reference values of the parameters : initial value of the POIs and nominal value of the NPs
      ref_yields (np.ndarray) : Bin yields computed at the reference values of the parameters specified in `ref_pars`.
      np_variations (np.array): variations of the unscaled NPs (see the description of :class:`fastprof.elements.ModelNP` for details)
-     use_linear_nps (bool): compute yield variations using an exponential form (False, default) or a linear
-        form (True).
+     use_exp_impacts (bool): compute yield variations using an exponential form (True) instead of the linear form (False, default).
      cutoff (float): regularization term that caps the relative variations in event yields
      variations (list) : list of NP variations to use (default: [-1, 1])
      verbosity (int) : verbosity level of the output
@@ -107,7 +106,7 @@ class Model (Serializable) :
   """
 
   def __init__(self, name : str = '', pois : dict = None, nps : dict = None, aux_obs : dict = None, channels : dict = None,
-               expressions : dict = None, use_linear_nps : bool = False,
+               expressions : dict = None, use_exp_impacts : bool = False,
                variations : list = None,
                description : str = None, verbosity : int = 0) :
     """Initialize a Model object
@@ -118,7 +117,7 @@ class Model (Serializable) :
         aux_obs  : the model aux. obs., as a dict mapping names to :class:`fastprof.elements.ModelAux` objects
         channels : the model channels, as a dict mapping channel names to :class:`fastprof.elements.Channel` objects
         expressions      : the model expressions as a dict mapping names to :class:`fastprof.elements.Expression` objects
-        use_linear_nps   : option to use the linear (True) or exp (False) form of NP impact on yields (see class description, default: False)
+        use_exp_impacts  : option to use the exponential form of NP impact on yields (see class description, default: False)
         variations : list of NP variations to consider (default: None -- use 1)
         description : a description string for the model
         verbosity : verbosity level of the output
@@ -136,7 +135,7 @@ class Model (Serializable) :
     self.aux_obs = { par.name : par for par in aux_obs.values() } if aux_obs is not None else {}
     self.channels = { channel.name : channel for channel in channels.values() } if channels is not None else {}
     self.expressions = { expr.name : expr for expr in expressions.values() } if expressions is not None else {}
-    self.use_linear_nps = use_linear_nps
+    self.use_exp_impacts = use_exp_impacts
     self.cutoff = 0
     self.variations = variations
     self.verbosity = verbosity
@@ -158,7 +157,7 @@ class Model (Serializable) :
     """
     clone = Model(name=name if name is not None else self.name, pois=self.pois, nps=self.nps, aux_obs=self.aux_obs,
                   channels={ channel.name : channel.clone() for channel in self.channels.values() },
-                  expressions=self.expressions, use_linear_nps=self.use_linear_nps, variations=self.variations,
+                  expressions=self.expressions, use_exp_impacts=self.use_exp_impacts, variations=self.variations,
                   description=self.description, verbosity=self.verbosity)
     if set_internal_vars : clone.set_internal_vars()
     return clone
@@ -224,9 +223,9 @@ class Model (Serializable) :
         for channel in self.channels.values() :
           imp_list.append(self.samples[(channel.name, s)].impact(par) if s < len(channel.samples) else np.zeros(channel.nbins()))
         self.impacts[s, :, p] = np.concatenate(imp_list) # TODO: check here that there is some non-zero impact, can indicate trouble for later
-    if np.any(self.impacts <= -1) :
-      self.use_linear_nps = True
-      print('Warning: switching to fully linear NPs to avoid math exceptions when computing log(1 + impact) with impact < -1.')
+    if self.use_exp_impacts and np.any(self.impacts <= -1) :
+      self.use_exp_impacts = False
+      print('Warning: forcing fully linear impacts to avoid math exceptions when computing log(1 + impact) with impact < -1 in the exponential impact scheme.')
       if self.verbosity > 0 : 
         print('Relevant NPs:')
         for i in range(0, len(self.nps)) :
@@ -362,10 +361,10 @@ class Model (Serializable) :
       if self.verbosity > 3 :
         print('impacts = ', self.impacts)
         print('pars.nps = ', pars.np_values)
-    if self.use_linear_nps :
-      return 1 + scale*self.impacts.dot(pars.np_values)
-    else :
+    if self.use_exp_impacts :
       return np.exp(np.log(1 + scale*self.impacts).dot(pars.np_values))
+    else :
+      return 1 + scale*self.impacts.dot(pars.np_values)
 
 
   def cut_k_exp(self, pars, scale : int = +1) :
@@ -743,7 +742,7 @@ class Model (Serializable) :
 
   @staticmethod
   def create(filename : str, verbosity : int = 0, flavor : str = None,
-             use_linear_nps : bool = False) -> 'Model' :
+             use_exp_impacts : bool = False) -> 'Model' :
     """Shortcut method to instantiate a model from a markup file
 
       Same behavior as creating a default model and loading from the file,
@@ -753,11 +752,11 @@ class Model (Serializable) :
          filename : name of a markup file containing the model definition
          verbosity: level of verbosity (0=minimal)
          flavor   : input markup flavor (currently supported: 'json' [default], 'yaml')
-         use_linear_nps: if `True`, use linear NP impacts (see :meth:`Model.__init__`)
+         use_exp_impacts: if `True`, use exponential NP impacts (see :meth:`Model.__init__`)
       Returns:
          the created model
     """
-    return Model(use_linear_nps=use_linear_nps, verbosity=verbosity).load(filename, flavor=flavor)
+    return Model(use_exp_impacts=use_exp_impacts, verbosity=verbosity).load(filename, flavor=flavor)
 
 
   @staticmethod

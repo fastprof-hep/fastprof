@@ -31,7 +31,7 @@ def make_parser() :
   parser.add_argument(      "--ftol"          , type=float, default=1E-5      , help="Minimization tolerance on the function value")
   parser.add_argument(      "--gtol"          , type=float, default=1E-5      , help="Minimization tolerance on the gradient value")
   parser.add_argument(      "--num-grad"      , action='store_true'           , help="Force the use of a numerical gradient computation")
-  parser.add_argument(      "--linear-nps"    , action='store_true'           , help="Use linear NP impact")
+  parser.add_argument(      "--exp-impacts"   , action='store_true'           , help="Use exponential NP impact")
   parser.add_argument("-o", "--output-file"   , type=str  , required=True     , help="Name of output file")
   parser.add_argument(      "--par"           , type=str  , required=True     , help="Parameter of interest on which to compute impacts")
   parser.add_argument("-n", "--max_npar"      , type=int  , default=20        , help="Maximum number of NPs to plot")
