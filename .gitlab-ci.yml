@@ -11,59 +11,59 @@ default:
 fit_covmat:
   script:
     - testing/fit_covmat/run.sh > out.log
-    - testing/fit_covmat/diff.sh out.log testing/fit_covmat/ref.log
+    - testing/fit_covmat/diff.sh testing/fit_covmat/ref.log out.log
 
 single_bin_limit:
   script:
     - testing/single_bin_limit/run.sh > out.log
-    - testing/single_bin_limit/diff.sh out.log testing/single_bin_limit/ref.log
+    - testing/single_bin_limit/diff.sh testing/single_bin_limit/ref.log out.log
 
 multi_channel_limit:
   script:
     - testing/multi_channel_limit/run.sh > out.log
-    - testing/multi_channel_limit/diff.sh out.log testing/multi_channel_limit/ref.log
+    - testing/multi_channel_limit/diff.sh testing/multi_channel_limit/ref.log out.log
 
 poi_scan_1d:
   script:
     - testing/poi_scan_1d/run.sh > out.log
-    - testing/poi_scan_1d/diff.sh out.log testing/poi_scan_1d/ref.log
+    - testing/poi_scan_1d/diff.sh testing/poi_scan_1d/ref.log out.log
 
 poi_scan_2d:
   script:
     - testing/poi_scan_2d/run.sh > out.log
-    - testing/poi_scan_2d/diff.sh out.log testing/poi_scan_2d/ref.log
+    - testing/poi_scan_2d/diff.sh testing/poi_scan_2d/ref.log out.log
 
 poi_scan_timing:
   script:
     - testing/poi_scan_timing/run.sh > out.log
-    - testing/poi_scan_timing/diff.sh out.log testing/poi_scan_timing/ref.log
+    - testing/poi_scan_timing/diff.sh testing/poi_scan_timing/ref.log out.log
 
 reparam:
   script:
     - testing/reparam/run.sh > out.log
-    - testing/reparam/diff.sh out.log testing/reparam/ref.log
+    - testing/reparam/diff.sh testing/reparam/ref.log out.log
 
 reparam_llh:
   script:
     - testing/reparam_llh/run.sh > out.log
-    - testing/reparam_llh/diff.sh out.log testing/reparam_llh/ref.log
+    - testing/reparam_llh/diff.sh testing/reparam_llh/ref.log out.log
 
 model_merge:
   script:
     - testing/model_merge/run.sh > out.log
-    - testing/model_merge/diff.sh out.log testing/model_merge/ref.log
+    - testing/model_merge/diff.sh testing/model_merge/ref.log out.log
 
 sample_merge:
   script:
     - testing/sample_merge/run.sh > out.log
-    - testing/sample_merge/diff.sh out.log testing/sample_merge/ref.log
+    - testing/sample_merge/diff.sh testing/sample_merge/ref.log out.log
 
 prune_nps:
   script:
     - testing/prune_nps/run.sh > out.log
-    - testing/prune_nps/diff.sh out.log testing/prune_nps/ref.log
+    - testing/prune_nps/diff.sh testing/prune_nps/ref.log out.log
 
 check_expressions:
   script:
     - testing/check_expressions/run.sh > out.log
-    - testing/check_expressions/diff.sh out.log testing/check_expressions/ref.log
+    - testing/check_expressions/diff.sh testing/check_expressions/ref.log out.log
