@@ -85,10 +85,20 @@ def run(argv = None) :
     return
 
   # Recompute everything -- information from the fit result is unreliable (using L-BGFS-B method)
-  covmat = llh.covariance_matrix(opti.min_pois, min_pois)
-  cormat = llh.correlation_matrix(covmat=covmat) if covmat is not None else None
-  errors = llh.parabolic_errors(covmat=covmat, pois=min_pois) if covmat is not None else None
-  nps = llh.nps(min_pois, with_errors=True)
+  try :
+    covmat = llh.covariance_matrix(opti.min_pois, min_pois)
+    cormat = llh.correlation_matrix(covmat=covmat) if covmat is not None else None
+    errors = llh.parabolic_errors(covmat=covmat, pois=min_pois) if covmat is not None else None
+    nps = llh.nps(min_pois, with_errors=True)
+  except np.linalg.LinAlgError as inst :
+    print(inst)
+    print('Warning: could not compute full covariance matrix, no errors will be reported.')
+    covmat = None
+    cormat = None
+    errors = None
+    nps = llh.nps(min_pois)
+    for par in nps.values() : par['error'] = np.nan # change from None
+
 
   print(f'\n== Best-fit: nll = {opti.min_nll:.5f} @ parameter values')
   print(pretty_dict({ par : '%10g +/- %10g' % (min_pois[par], errors[par] if errors is not None else np.nan) for par in min_pois }, prefix = '  '))
