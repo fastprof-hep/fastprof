@@ -468,7 +468,7 @@ class BinnedRangeChannel(Channel) :
     rep = pre_indent +  self.name + f', {len(self.samples)} samples'
     unit = ' %s' % self.obs_unit if self.obs_unit is not None and self.obs_unit != '' else ''
     if verbosity == 1 :
-      rep += f', {self.nbins()} bin(s) from {self.obs_name} = {self.bins[0]['lo_edge']}{unit} to {self.bins[-1]['hi_edge']}{unit}'
+      rep += f", {self.nbins()} bin(s) from {self.obs_name} = {self.bins[0]['lo_edge']}{unit} to {self.bins[-1]['hi_edge']}{unit}"
     elif verbosity >= 2 :
         rep += f', {self.nbins()} bin(s) along observable {self.obs_name} :'
         for i, b in enumerate(self.bins) :
