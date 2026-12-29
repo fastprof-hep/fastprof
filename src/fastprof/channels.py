@@ -619,7 +619,7 @@ class MultiBinChannel(Channel) :
     """
     rep = pre_indent +  self.name + f', {len(self.samples)} samples'
     if verbosity == 1 :
-      rep += f', {self.nbins()} bin(s) ({','.join(self.bins)})'
+      rep += f", {self.nbins()} bin(s) ({','.join(self.bins)})"
     elif verbosity >= 2 :
       rep += f', {self.nbins()} bin(s) : '
       for i, b in enumerate(self.bins) :
