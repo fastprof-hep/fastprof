@@ -472,7 +472,7 @@ class BinnedRangeChannel(Channel) :
     elif verbosity >= 2 :
         rep += f', {self.nbins()} bin(s) along observable {self.obs_name} :'
         for i, b in enumerate(self.bins) :
-          rep += '\n' + f'{pre_indent + indent}bin {i:2d} : [ {b['lo_edge']}{unit}, {b['hi_edge']}{unit} ]'
+          rep += '\n' + f"{pre_indent + indent}bin {i:2d} : [ {b['lo_edge']}{unit}, {b['hi_edge']}{unit} ]"
     if verbosity > 0 and show_samples :
       for sample in self.samples.values() :
         rep += '\n%s  o Sample ' % pre_indent + sample.string_repr(verbosity, pre_indent=pre_indent+'    ', indent=indent)
