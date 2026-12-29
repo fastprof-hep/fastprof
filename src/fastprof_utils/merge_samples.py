@@ -11,6 +11,7 @@ from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
 import matplotlib.pyplot as plt
 import numpy as np
 import json
+import re
 
 from fastprof import Model, Data, SampleMerger, ModelReparam
 from fastprof_utils import make_model, make_data, process_pois, process_expressions
@@ -63,16 +64,22 @@ def run(argv = None) :
 
   merges = []
   try:
-    sample_specs = options.samples.replace(' ', '').replace('\n', '').split(',')
-    for sample_spec in sample_specs :
-      splits = sample_spec.split(':')
+    merge_specs = options.samples.replace(' ', '').replace('\n', '').split(',')
+    for merge_spec in merge_specs :
+      splits = merge_spec.split(':')
       channels = splits[0].split('|')
       if channels == [''] : channels = None
       merge_spec = splits[1]
       norm_name = splits[2]
       merge_splits = merge_spec.split('=')
       merged_name = merge_splits[0]
-      merged_samples = merge_splits[1].split('+')
+      sample_specs = merge_splits[1].split('+')
+      merged_samples = []
+      for channel in model.channels.values() :
+        if channels is not None and channel.name not in channels : continue
+        for sample in channel.samples :
+          if any([ re.fullmatch(sample_spec, sample) for sample_spec in sample_specs ]) :
+            merged_samples.append(sample)
       merges.append({ 'name' : merged_name, 'channels' : channels, 'norm' : norm_name, 'samples' : merged_samples })
   except Exception as inst :
     print(inst)
