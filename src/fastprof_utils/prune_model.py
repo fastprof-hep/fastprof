@@ -11,6 +11,7 @@ from argparse import ArgumentParser, ArgumentDefaultsHelpFormatter
 import matplotlib.pyplot as plt
 import numpy as np
 import json
+import re
 
 from fastprof import Model, Data, NPPruner, SamplePruner
 from fastprof_utils import make_llh, process_setvals, process_nps
@@ -31,6 +32,7 @@ def make_parser() :
   parser.add_argument("-i", "--min-np-impact"     , type=float, default=None     , help="Prune away NPs with an impact below the specified threshold")
   parser.add_argument("-z", "--min-sample-signif" , type=float, default=None     , help="Prune away samples with significance below the specified threshold")  
   parser.add_argument(      "--method"       , type=str, default='merge_existing', help="Method for sample pruning (merge_together, merge_existing or just prune)")
+  parser.add_argument("-c", "--channels"          , type=str  , default=None     , help="Channels to prune [chan1,chan2...]")
   parser.add_argument("-v", "--verbosity"         , type=int  , default=0        , help="Verbosity level")
   parser.epilog = "NP values can be specified directly in the -p/--nps argument as par1=val1,par2=val2..., or a file containing the values can be specified using the -f/--par-file option. In the latter case, -p/--nps should only provide a comma-separated list of NPs, par1,par2,... By default NP values are unscaled (i.e. in their original form), but scaled values (i.e. pulls) can be used by activating the --scaled-values flag"
   return parser
@@ -44,6 +46,18 @@ def run(argv = None) :
 
   llh = make_llh(options)
   if options.output_file.endswith('.json') : options.output_file = options.output_file[:-5]
+
+  if options.channels is not None :
+    channel_specs = options.channels.replace(' ', '').replace('\n', '').split(',')
+    to_remove = {}
+    for channel_spec in channel_specs :
+      matching = [ channel for channel in llh.model.channels if re.fullmatch(channel_spec, channel) ]
+      if len(matching) == 0 :
+        raise KeyError(f"No channels matching pattern '{channel_spec}'.")
+      if options.verbosity > 0 :
+        print(f"Removing channel '{match}'.")
+      for match in matching : del llh.model.channels[match]
+
 
   if options.min_sample_signif is not None :
     llh.model = SamplePruner(llh.model, options.verbosity).prune(options.min_sample_signif, options.method)
